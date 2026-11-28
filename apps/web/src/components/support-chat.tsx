@@ -116,6 +116,15 @@ export function SupportChat() {
     }).catch(() => undefined)
   }, [])
 
+  // Design-gap #7: the sidebar support card opens this chat — the
+  // floating widget is the chat, so the card dispatches this event
+  // instead of linking to a second chat page.
+  useEffect(() => {
+    const openChat = () => setOpen(true)
+    window.addEventListener('affilayer:open-chat', openChat)
+    return () => window.removeEventListener('affilayer:open-chat', openChat)
+  }, [])
+
   useEffect(() => {
     if (!ticketId || !open) return
     let alive = true

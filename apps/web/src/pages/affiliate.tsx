@@ -7,8 +7,8 @@ import { Icon } from '../components/icons'
 import type { IconName } from '../components/icons'
 import { BarChart, LineChart } from '../components/charts'
 import { useAuth } from '../lib/auth'
-import { acceptTeamInvite, applyToOffer, cancelTeamInvite, conversionCommission, createTicket, declineTeamInvite, getBankDetails, getClicks, getConversions, getLedgerEntries, getMyAffiliateProfile, getMyOfferApplications, getMyPendingInvites, getMyPostbackConfigs, getMyTeamInvites, getMyTeamMembers, getNpPayouts, getOffers, getPayouts, getStats, getTickets, inviteTeamMember, leaveTeam, offerCommissionLabel, offerHeadline, offerPayoutBadge, offerPayoutLabel, offerPayoutPlain, removeTeamMember, requestPayout, resultNoun, saveBankDetails, savePostbackConfig, savePayoutWallet, sumCommissions } from '../lib/data'
-import type { OfferApplication, PostbackConfig, ReportFilters, TeamInvite, TeamMember } from '../lib/data'
+import { acceptTeamInvite, applyToOffer, cancelTeamInvite, conversionCommission, createTicket, declineTeamInvite, getAnnouncements, getBankDetails, getClicks, getConversions, getLedgerEntries, getMyAffiliateProfile, getMyOfferApplications, getMyPendingInvites, getMyPostbackConfigs, getMyTeamInvites, getMyTeamMembers, getNpPayouts, getOfferClickCounts, getOffers, getPayouts, getStats, getTickets, inviteTeamMember, leaveTeam, offerCommissionLabel, offerHeadline, offerPayoutBadge, offerPayoutLabel, offerPayoutPlain, removeTeamMember, requestPayout, resultNoun, saveBankDetails, savePostbackConfig, savePayoutWallet, sumCommissions } from '../lib/data'
+import type { Announcement, OfferApplication, PostbackConfig, ReportFilters, TeamInvite, TeamMember } from '../lib/data'
 import { looksLikeTrc20, validatePayoutAddress } from '../lib/payments'
 import { NETWORK_SETTINGS } from '../lib/network-settings'
 import { FAQ_GROUPS } from '../lib/faq-data'
@@ -138,6 +138,9 @@ export function AffiliateDashboard() {
         <Link to={nextStep.to} className="mt-2 inline-block text-sm font-semibold text-amber-700">{nextStep.link} →</Link>
         <Link to="/app/affiliate/guide" className="ml-4 mt-2 inline-block text-sm font-semibold text-amber-700">Getting-started guide →</Link>
       </div>
+      {/* Running-Plan Phase 2 (2.4): announcements — dated, real offers
+          and payouts only. */}
+      <AnnouncementsFeed />
       {/* New-System Phase 1 (1.1 + 1.5): real support presence — the
           admin-controlled flag, read live. Never a fake green dot, no
           hours claim (none exist on record), no response-time promise. */}
@@ -291,11 +294,141 @@ export function AffiliateGuide() {
           </Card>
         )
       })}
+      <Card title="New to affiliate marketing?">
+        <p className="text-sm leading-relaxed text-slate-600">The newcomer pack explains your first week in plain words — what you do, and what the team does for you while you do it.</p>
+        <Link to="/app/affiliate/newcomer" className={`${btnCls} mt-3 inline-block`}>Read the newcomer pack →</Link>
+      </Card>
       <Card title="Stuck on a step?">
         <p className="text-sm leading-relaxed text-slate-600">Check the FAQ first — most money and account questions are answered there. Otherwise open a ticket and a person will answer — describe what you tried and what you saw.</p>
         <div className="mt-3 flex flex-wrap gap-3">
           <Link to="/app/affiliate/faq" className="inline-block rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700">Read the FAQ →</Link>
           <Link to="/app/affiliate/tickets" className="inline-block rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700">Open a ticket →</Link>
+        </div>
+      </Card>
+    </div>
+  )
+}
+
+/** Running-Plan Phase 2 (2.1) — who may run live traffic. An
+ *  approved standalone affiliate, or a team member (whose links
+ *  carry the team head's approved code). A pending standalone
+ *  account may browse offers and stats, but must not create a live
+ *  tracking link — the Worker enforces the same rule at click time
+ *  (migration 022: a pending code's click is a 403, never recorded). */
+function canRunLive(user: { status?: string; teamContext?: unknown } | null): boolean {
+  if (!user) return false
+  return !!user.teamContext || user.status === 'approved'
+}
+
+/** Design-gap #6 — offer state that reads at a glance: live, on
+ *  request and coming soon each get a distinct colour AND label,
+ *  never the same badge in different words.
+ *  - Live ("Open", green): no approval needed, link works now.
+ *  - On request (amber): approval needed, no application yet.
+ *  - Requested (sky): application sent, waiting for review.
+ *  - Approved (emerald outline): application approved, link works.
+ *  Coming-soon cards keep their own grey dashed style below. */
+export function OfferStatusBadge({ offer, application }: { offer: Offer; application?: OfferApplication | null }) {
+  if (application?.status === 'approved') {
+    return <span className="shrink-0 rounded-full border border-emerald-600 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800">Approved — you can run it</span>
+  }
+  if (application?.status === 'pending') {
+    return <span className="shrink-0 rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800">Requested — waiting for review</span>
+  }
+  if (offer.approvalRequired) {
+    return <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">On request</span>
+  }
+  return <span className="shrink-0 rounded-full bg-green-50 px-2 py-0.5 text-xs font-semibold text-green-700">Open</span>
+}
+
+/** Running-Plan Phase 2 (2.4) — announcements feed. Published posts
+ *  only, newest first, dated. Posts name real offers, payouts and
+ *  dates only — nothing here is invented. */
+export function AnnouncementsFeed() {
+  const { data: posts, loading } = useLoad(getAnnouncements, [] as Announcement[])
+  if (loading) return null
+  if (posts.length === 0) return null
+  return (
+    <Card title="News from AffiLayer">
+      <ul className="space-y-3">
+        {posts.map((p) => (
+          <li key={p.id} className="rounded-xl border border-slate-100 px-3 py-3">
+            <p className="text-sm font-semibold text-slate-900">{p.title}</p>
+            <p className="mt-0.5 text-xs text-slate-500">{p.createdAt.slice(0, 10)}</p>
+            <p className="mt-1 text-sm leading-relaxed text-slate-600">{p.body}</p>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}
+
+/** Running-Plan Phase 2 (2.5) — newcomer pack. Copy only: welcome
+ *  steps + what the manager does in week one. No bonus, no lower
+ *  payout threshold — those cost real money and stay out. Every
+ *  claim here is the real process as the Getting-started guide
+ *  already states it. */
+export function AffiliateNewcomerPack() {
+  const { user } = useAuth()
+  const isMember = !!user?.teamContext
+  const steps = [
+    { title: 'Confirm your email', text: 'Click the confirmation link we emailed you when you signed up. You cannot log in until your email is confirmed.' },
+    { title: 'Complete your profile', text: 'Tell us who you are and where your traffic comes from — a website, a social account, a channel, or anywhere else you share links. You do not need a website to join.' },
+    { title: 'Add a payout method', text: 'A USDT wallet on the TRON network (TRC20), or your bank details. You can add this now or later — but nothing can be paid out until one is saved.' },
+    { title: 'Pick one offer', text: 'Browse the Offers page and start with one offer your audience already wants. Each offer shows what it pays, which countries it accepts, and what the visitor has to do.' },
+    { title: 'Make your first tracking link', text: 'Open Tracking links, pick your offer, and copy the link it makes. That link is yours — anyone who clicks it is counted as yours.' },
+    { title: 'Share it where your audience already is', text: 'A post, a video description, a message, a website. Clicks and results show up in Reports, so you can see what is working.' },
+  ]
+  const managerDoes = [
+    { title: 'Reviews your application by hand', text: 'A person reads every application — nothing is approved automatically. Most complete applications are decided the same day.' },
+    { title: 'Answers your questions', text: 'Open a ticket any time and a person replies — describe what you tried and what you saw. The FAQ answers the money questions first.' },
+    { title: 'Checks your first results', text: 'Every result is reviewed before it pays — approved results earn, the rest pay nothing. If a result is turned down, it shows in your Earnings with its status.' },
+  ]
+  return (
+    <div className="space-y-4">
+      <Card title="Welcome to AffiLayer — your first week">
+        <p className="text-sm leading-relaxed text-slate-600">
+          AffiLayer is a network that connects you with offers to promote — VPNs, security tools, payment services and more.
+          You share a tracking link, people click it, and when they buy or sign up you earn a commission. Payouts are $50 minimum,
+          in USDT (TRC20) or by bank transfer, paid monthly (Net-30). This pack is your first week, in order.
+        </p>
+        {isMember && <p className="mt-3 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-800">You are on a team — your team head handles approval and payouts. Your steps are the same, but your links use the team's code and earnings go to the team.</p>}
+      </Card>
+      <Card title="Your steps">
+        <ol className="space-y-3">
+          {steps.map((s, i) => (
+            <li key={s.title} className="flex gap-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-amber-600 via-amber-500 to-amber-400 text-sm font-bold text-[#0B1220]">{i + 1}</span>
+              <div>
+                <p className="text-sm font-semibold text-slate-900">{s.title}</p>
+                <p className="mt-0.5 text-sm leading-relaxed text-slate-600">{s.text}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <Link to="/app/affiliate/guide" className={`${btnCls} mt-4 inline-block`}>Open the full getting-started guide →</Link>
+      </Card>
+      <Card title="What your manager does in week one">
+        <ul className="space-y-3">
+          {managerDoes.map((m) => (
+            <li key={m.title} className="flex gap-3">
+              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700"><Icon name="check" className="h-4 w-4" /></span>
+              <div>
+                <p className="text-sm font-semibold text-slate-900">{m.title}</p>
+                <p className="mt-0.5 text-sm leading-relaxed text-slate-600">{m.text}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </Card>
+      <Card title="When do I get paid?">
+        <p className="text-sm leading-relaxed text-slate-600">
+          When your approved balance reaches $50, request a payout on the Payouts page. Approved money becomes payable 30 days
+          after the end of the month it was approved in — that is Net-30. Until 25 February 2027 you earn the full rate on every offer.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-3">
+          <Link to="/app/affiliate/offers" className={`${btnCls} inline-block`}>Browse offers →</Link>
+          <Link to="/app/affiliate/faq" className="inline-block rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700">Read the FAQ →</Link>
         </div>
       </Card>
     </div>
@@ -428,44 +561,253 @@ const COMING_SOON_CJ: ComingSoonOffer[] = [
   { name: 'TikTok Shop US', payout: 'Rate confirmed at launch', category: 'E-commerce', countries: 'United States' },
 ]
 
+/** Display ranking for the imported set in Coming soon (Sojib, top-50
+ *  imported scope): best-first by fixed payout — highest first; on
+ *  equal payout, Tier-1 Europe GEOs first (AT, NO, FR, DE, UK, IT,
+ *  ES, NL, CH, SE, DK, FI, IE, BE, CZ, PT, EE). Governs ONLY the
+ *  imported (paused) set below the live offers — the 6 live
+ *  offers keep their existing order. Payouts are parsed from the
+ *  stored payout text (€X.XX) — nothing invented, nothing reordered
+ *  among the live offers. */
+const TIER1_EUROPE = ['AT', 'NO', 'FR', 'DE', 'UK', 'IT', 'ES', 'NL', 'CH', 'SE', 'DK', 'FI', 'IE', 'BE', 'CZ', 'PT', 'EE']
+function sortImportedByPayout(list: ComingSoonOffer[]): ComingSoonOffer[] {
+  const payoutOf = (c: ComingSoonOffer) => {
+    const m = c.payout.match(/€\s*([\d.]+)/)
+    return m ? parseFloat(m[1]) : 0
+  }
+  const tierOf = (c: ComingSoonOffer) => {
+    const codes = (c.countries ?? '').split(',').map((s) => s.trim().toUpperCase())
+    const idx = codes.map((code) => TIER1_EUROPE.indexOf(code)).filter((i) => i >= 0)
+    return idx.length > 0 ? Math.min(...idx) : TIER1_EUROPE.length
+  }
+  return [...list].sort((a, b) => payoutOf(b) - payoutOf(a) || tierOf(a) - tierOf(b))
+}
+
+/** Promo collections (Running-Plan Phase 2, 2.2 + design-gap #4).
+ *  Derived from real data only — no grouping column, no invented
+ *  membership. Fresh = the 3 most recently added live offers.
+ *  Most popular = the 3 live offers with the most recorded clicks
+ *  (migration 036 RPC — network-wide, not per-affiliate). Country
+ *  specials = a country with 2+ live offers targeting it
+ *  specifically; none exist today (every live offer takes all
+ *  countries), so no country card shows. A collection with no real
+ *  offers is never rendered. The choice lives in the URL
+ *  (?collection=fresh|popular|…) so it can be shared. */
+type PromoCollection = { id: string; title: string; blurb: string; icon: IconName; gradient: string; offerIds: string[] }
+function promoCollections(offers: Offer[], clickCounts: Map<string, number>): PromoCollection[] {
+  const active = offers.filter((o) => o.status === 'active')
+  const out: PromoCollection[] = []
+  const fresh = [...active].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '')).slice(0, 3)
+  if (fresh.length > 0) {
+    out.push({ id: 'fresh', title: 'Fresh offers', blurb: 'The newest live offers', icon: 'sparkle', gradient: 'from-[#1e1b4b] to-[#294ffc]', offerIds: fresh.map((o) => o.id) })
+  }
+  const popular = [...active]
+    .filter((o) => (clickCounts.get(o.id) ?? 0) > 0)
+    .sort((a, b) => (clickCounts.get(b.id) ?? 0) - (clickCounts.get(a.id) ?? 0))
+    .slice(0, 3)
+  if (popular.length > 0) {
+    out.push({ id: 'popular', title: 'Most popular', blurb: 'The most-clicked live offers', icon: 'chart', gradient: 'from-[#312e81] to-[#2e8cff]', offerIds: popular.map((o) => o.id) })
+  }
+  const byCountry = new Map<string, Offer[]>()
+  active.forEach((o) => {
+    const specific = (o.countries ?? []).filter((c) => c !== 'ALL')
+    if (specific.length === 0 || specific.length > 3) return
+    specific.forEach((c) => {
+      const list = byCountry.get(c) ?? []
+      list.push(o)
+      byCountry.set(c, list)
+    })
+  })
+  ;[...byCountry.entries()]
+    .filter(([, list]) => list.length >= 2)
+    .sort((a, b) => b[1].length - a[1].length)
+    .slice(0, 2)
+    .forEach(([code, list]) => {
+      out.push({ id: `country-${code.toLowerCase()}`, title: `${code} specials`, blurb: `Live offers for ${code}`, icon: 'globe', gradient: 'from-[#0f766e] to-[#2e8cff]', offerIds: list.map((o) => o.id) })
+    })
+  return out
+}
+
 export function AffiliateOffers() {
   const { user } = useAuth()
   const { data: offers, loading } = useLoad(getOffers, [] as Offer[])
+  const { data: applications } = useLoad(getMyOfferApplications, [] as OfferApplication[])
+  const { data: clickCounts } = useLoad(getOfferClickCounts, new Map<string, number>())
+  const [searchParams, setSearchParams] = useSearchParams()
   const [q, setQ] = useState('')
   const [vertical, setVertical] = useState('')
+  // Design-gap #3 — Cards / List toggle, remembered in this browser.
+  const [view, setView] = useState<'cards' | 'list'>(() => {
+    try { return localStorage.getItem('affilayer-offers-view') === 'list' ? 'list' : 'cards' } catch { return 'cards' }
+  })
+  const setOffersView = (v: 'cards' | 'list') => {
+    setView(v)
+    try { localStorage.setItem('affilayer-offers-view', v) } catch { /* storage unavailable */ }
+  }
+  const [requesting, setRequesting] = useState('')
+  const [requestError, setRequestError] = useState('')
+  const [apps, setApps] = useState<OfferApplication[]>([])
+  useEffect(() => { setApps(applications) }, [applications])
+  const appFor = (offerId: string) => apps.find((a) => a.offerId === offerId) ?? null
+  // Phase 2.3 — request path: applies to the offer, which lands as a
+  // pending application row for the advertiser to decide. Never an
+  // approval — applyToOffer records 'pending' for approval-required
+  // offers and the admin decides.
+  const requestAccess = async (offer: Offer) => {
+    setRequesting(offer.id)
+    setRequestError('')
+    const r = await applyToOffer(offer)
+    setRequesting('')
+    if (r.error) { setRequestError(r.error); return }
+    trackEvent('offer_applied', { offer_id: offer.id, offer_name: offer.name })
+    setApps(await getMyOfferApplications())
+  }
+  const live = canRunLive(user)
+  const collections = promoCollections(offers, clickCounts)
+  const activeCollection = collections.find((c) => c.id === searchParams.get('collection'))
   const filtered = offers.filter((o) => (!q || o.name.toLowerCase().includes(q.toLowerCase())) && (!vertical || o.vertical === vertical))
-  const active = filtered.filter((o) => o.status === 'active')
-  const comingSoon = [...COMING_SOON_NAMED, ...COMING_SOON_MOBIDEA, ...COMING_SOON_CJ]
+  const active = filtered.filter((o) => o.status === 'active' && (!activeCollection || activeCollection.offerIds.includes(o.id)))
+  const comingSoon = [...COMING_SOON_NAMED, ...sortImportedByPayout(COMING_SOON_MOBIDEA), ...COMING_SOON_CJ]
   // Gambling Smartlink: renders only once a Gambling offer is active.
   // Team members share their head's code (same pattern as the promo kit).
   const gamblingActive = offers.filter((o) => o.status === 'active' && isGamblingOffer(o))
   const gamblingCode = user?.teamContext?.parentCode ?? user?.affiliateCode ?? ''
+  /** Phase 2.1 + 2.3 — one action per offer state. The request path
+   *  is open to every account (the advertiser decides); a live
+   *  tracking link is not — a pending account sees the activation
+   *  step instead of a link button. */
+  const offerActions = (o: Offer) => {
+    const app = appFor(o.id)
+    if (app?.status === 'pending') {
+      return <span className="text-sm font-semibold text-sky-800">Requested — waiting for review</span>
+    }
+    if (o.approvalRequired && !app) {
+      return (
+        <button type="button" className={btnCls} disabled={requesting === o.id} onClick={() => requestAccess(o)}>
+          {requesting === o.id ? 'Requesting…' : 'Request access'}
+        </button>
+      )
+    }
+    if (!live) {
+      return <Link to="/pending" className="text-sm font-semibold text-amber-700">Complete activation to make a live link →</Link>
+    }
+    return <Link to={`/app/affiliate/tracking-links?offer=${o.id}`} className={btnCls}>Get tracking link</Link>
+  }
+  /** Design-gap #3 — GEO as code chips, devices as labelled chips.
+   *  There is no OS column on offers, so no OS is shown or invented. */
+  const geoChips = (o: Offer) => {
+    const codes = (o.countries ?? []).filter((c) => c !== 'ALL')
+    if (codes.length === 0) return <span className="text-xs text-slate-500">All countries</span>
+    return (
+      <span className="flex flex-wrap gap-1">
+        {codes.slice(0, 4).map((c) => <span key={c} className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-700">{c}</span>)}
+        {codes.length > 4 && <span className="text-xs text-slate-500">+{codes.length - 4}</span>}
+      </span>
+    )
+  }
+  const deviceChips = (o: Offer) => {
+    const devices = o.devices ?? []
+    if (devices.length === 0) return <span className="text-xs text-slate-500">All devices</span>
+    return (
+      <span className="flex flex-wrap gap-1">
+        {devices.map((d) => <span key={d} className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold capitalize text-slate-700">{d}</span>)}
+      </span>
+    )
+  }
   return (
     <div className="space-y-4">
       {gamblingActive.length > 0 && gamblingCode && (
         <Card title="Gambling Smartlink">
           <p className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-800">{GAMBLING_SMARTLINK_LINE}</p>
           <p className="mt-2 text-sm text-slate-600">You earn 22.5%–45% of net revenue, depending on the brand. Paid in USDT (TRC20) once your approved balance reaches $50, Net-30.</p>
-          <p className="mt-3 break-all rounded-lg bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900">{smartLink(gamblingCode, GAMBLING_SMARTLINK_CODE)}</p>
-          <CopyButton text={smartLink(gamblingCode, GAMBLING_SMARTLINK_CODE)} label="Copy smartlink" className="mt-3" />
+          {live ? (
+            <>
+              <p className="mt-3 break-all rounded-lg bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900">{smartLink(gamblingCode, GAMBLING_SMARTLINK_CODE)}</p>
+              <CopyButton text={smartLink(gamblingCode, GAMBLING_SMARTLINK_CODE)} label="Copy smartlink" className="mt-3" />
+            </>
+          ) : (
+            <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Your account is not approved yet, so this link is hidden — a live link cannot run until activation is complete. <Link to="/pending" className="font-semibold underline">Check approval status →</Link></p>
+          )}
+        </Card>
+      )}
+      {collections.length > 0 && (
+        <Card title="Collections">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {collections.map((c) => {
+              const selected = activeCollection?.id === c.id
+              return (
+                <Link
+                  key={c.id}
+                  to={`/app/affiliate/offers?collection=${c.id}`}
+                  aria-current={selected ? 'true' : undefined}
+                  className={`block overflow-hidden rounded-xl border text-left shadow-sm ${selected ? 'border-amber-500 ring-2 ring-amber-500/40' : 'border-slate-200'}`}
+                >
+                  {/* Design-gap #4 — clean, brand-safe tile: gradient +
+                      icon, no photos, no provider imagery. */}
+                  <div className={`flex h-20 items-center gap-3 bg-gradient-to-r px-4 ${c.gradient} text-white`}>
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15">
+                      <Icon name={c.icon} className="h-5 w-5" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-base font-bold">{c.title}</span>
+                      <span className="block text-xs text-white/80">{c.blurb}</span>
+                    </span>
+                  </div>
+                  <span className="block bg-white px-4 py-2 text-sm text-slate-600">{c.offerIds.length} offer{c.offerIds.length === 1 ? '' : 's'} — tap to filter</span>
+                </Link>
+              )
+            })}
+          </div>
         </Card>
       )}
       <Card title="Offers">
-        <div className="mb-4 flex gap-2">
+        <div className="mb-4 flex flex-wrap items-center gap-2">
           <input className={inputCls} placeholder="Search offers…" aria-label="Search offers" value={q} onChange={(e) => setQ(e.target.value)} />
           <select className={inputCls} value={vertical} onChange={(e) => setVertical(e.target.value)}>
             <option value="">All categories</option>
             {[...new Set(offers.map((o) => o.vertical))].map((v) => <option key={v}>{v}</option>)}
           </select>
+          <div className="ml-auto flex rounded-lg border border-slate-300 p-0.5" role="group" aria-label="Offers view">
+            <button type="button" onClick={() => setOffersView('cards')} aria-pressed={view === 'cards'} className={`rounded-md px-3 py-1.5 text-sm font-semibold ${view === 'cards' ? 'bg-slate-900 text-white' : 'text-slate-700'}`}>Cards</button>
+            <button type="button" onClick={() => setOffersView('list')} aria-pressed={view === 'list'} className={`rounded-md px-3 py-1.5 text-sm font-semibold ${view === 'list' ? 'bg-slate-900 text-white' : 'text-slate-700'}`}>List</button>
+          </div>
         </div>
+        {activeCollection && (
+          <p className="mb-3 text-sm text-slate-600">
+            Showing: <span className="font-semibold text-slate-900">{activeCollection.title}</span>{' '}
+            <button type="button" className="font-semibold text-amber-700" onClick={() => setSearchParams({})}>Clear filter ×</button>
+          </p>
+        )}
+        {requestError && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{requestError}</p>}
         {loading ? <p className="py-2 text-sm text-slate-500">Loading offers…</p>
-        : active.length === 0 ? <Empty text="No offers match your filters. Clear the search or pick a different category." /> : (
+        : active.length === 0 ? <Empty text="No offers match your filters. Clear the search or pick a different category." />
+        : view === 'list' ? (
+          <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-sm">
+            <thead><tr className="text-left text-slate-500"><th className="py-2">Offer</th><th>Payout</th><th>GEO</th><th>Devices</th><th>Status</th><th /></tr></thead>
+            <tbody>{active.map((o) => (
+              <tr key={o.id} className="border-t border-slate-100 align-top">
+                <td className="py-2 pr-2">
+                  <Link to={`/app/affiliate/offers/${o.id}`} className="font-semibold text-slate-900 hover:text-amber-700">{o.name}</Link>
+                  <span className="block text-xs text-slate-500">{o.vertical ?? '—'} · {offerTargeting(o)}</span>
+                </td>
+                <td className="py-2 pr-2">
+                  <span className="font-semibold text-slate-900">{offerHeadline(o)}</span>
+                  <span className="block text-xs text-slate-500">{offerPayoutPlain(o)}</span>
+                </td>
+                <td className="py-2 pr-2">{geoChips(o)}</td>
+                <td className="py-2 pr-2">{deviceChips(o)}</td>
+                <td className="py-2 pr-2"><OfferStatusBadge offer={o} application={appFor(o.id)} /></td>
+                <td className="whitespace-nowrap py-2 text-right">{offerActions(o)}</td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+        ) : (
           <div className="grid gap-4 sm:grid-cols-2">
             {active.map((o) => (
               <div key={o.id} className="flex flex-col rounded-xl border border-slate-200 bg-white p-4">
                 <div className="flex items-start justify-between gap-2">
                   <h3 className="text-base font-semibold text-slate-900">{o.name}</h3>
-                  <span className="shrink-0 rounded-full bg-green-50 px-2 py-0.5 text-xs font-semibold text-green-700">Open</span>
+                  <OfferStatusBadge offer={o} application={appFor(o.id)} />
                 </div>
                 <p className="mt-2 text-2xl font-bold text-slate-900">{offerHeadline(o)}</p>
                 <p className="mt-0.5 text-sm text-slate-600">{offerPayoutPlain(o)}</p>
@@ -474,9 +816,9 @@ export function AffiliateOffers() {
                 )}
                 <p className="mt-2 text-sm text-slate-500">{o.vertical ?? '—'} · {countriesText(o)}</p>
                 <p className="mt-1 text-sm text-slate-500" title="Who this offer accepts: devices, payout model, and the action that earns.">{offerTargeting(o)}</p>
-                <div className="mt-3 flex flex-wrap gap-2">
+                <div className="mt-3 flex flex-wrap items-center gap-2">
                   <Link to={`/app/affiliate/offers/${o.id}`} className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700">View</Link>
-                  <Link to={`/app/affiliate/tracking-links?offer=${o.id}`} className={btnCls}>Get tracking link</Link>
+                  {offerActions(o)}
                 </div>
               </div>
             ))}
@@ -545,7 +887,11 @@ const STEP_ICONS = {
 function AffiliatePromoKit({ offer }: { offer: Offer }) {
   const { user } = useAuth()
   const code = user?.teamContext?.parentCode ?? user?.affiliateCode ?? ''
-  const url = code ? trackingLink(code, offer.id) : ''
+  // Phase 2.1 — no live link for a pending account: the templates
+  // carry a tracking link, so the whole kit stays hidden until
+  // activation is complete (the Worker would refuse the click anyway).
+  const live = canRunLive(user)
+  const url = live && code ? trackingLink(code, offer.id) : ''
   const payout = offerPayoutPlain(offer)
   const headline = offerHeadline(offer)
   const [done, setDone] = useState<string[]>([])
@@ -576,7 +922,8 @@ function AffiliatePromoKit({ offer }: { offer: Offer }) {
     <Card title="Promote this offer">
       <p className="text-sm text-slate-600">Everything below is ready to use — your tracking link is already built into every template. Copy, paste, share.</p>
       {user?.teamContext && <p className="mt-3 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-800">These templates use your team head's code — clicks and earnings go to the team.</p>}
-      {!url && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Your affiliate code is not available on this account yet, so a working link cannot be generated. Please contact support@affilayer.com.</p>}
+      {!live && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Your account is not approved yet — the banners and bio lines below stay hidden until activation is complete, because every template carries your live tracking link. <Link to="/pending" className="font-semibold underline">Check approval status →</Link></p>}
+      {live && !url && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Your affiliate code is not available on this account yet, so a working link cannot be generated. Please contact support@affilayer.com.</p>}
       {url && (
         <>
           <p className="mt-4 text-sm font-semibold text-slate-900">Your code: <span className="font-mono">{code}</span></p>
@@ -709,16 +1056,18 @@ export function AffiliateOfferDetail() {
         <div><dt className="text-slate-500">Where you can promote it</dt><dd>{(offer.trafficSources ?? []).join(', ') || 'Anywhere — ask the team if unsure'}</dd></div>
         <div><dt className="text-slate-500">Limits</dt><dd>{offer.capDaily != null ? `At most ${offer.capDaily} results a day` : 'No daily limit'}{offer.capTotal != null ? `, ${offer.capTotal} in total` : ''}.</dd></div>
         <div><dt className="text-slate-500">Do you need approval first?</dt><dd>{isMember ? (offer.approvalRequired ? 'Yes — your team head applies for the team. You use the team\'s link.' : 'No — you can start right away.') : (offer.approvalRequired ? 'Yes — apply below and the advertiser reviews it.' : 'No — you can start right away.')}</dd></div>
-        <div><dt className="text-slate-500">Status</dt><dd>{offer.status === 'active' ? 'Open' : offer.status === 'paused' ? 'Paused' : offer.status}</dd></div>
+        <div><dt className="text-slate-500">Status</dt><dd><OfferStatusBadge offer={offer} application={application} /></dd></div>
       </dl>
       {application
         ? <p className="mt-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">{application.status === 'approved' ? 'You are approved to run this offer.' : application.status === 'pending' ? 'Application submitted. You will be notified when the advertiser reviews it.' : `Application status: ${application.status}.`}</p>
-        : !isMember && <button className={`${btnCls} mt-4`} onClick={apply} disabled={applying}>{applying ? 'Submitting…' : offer.approvalRequired ? 'Apply for this offer' : 'Join this offer'}</button>}
+        : !isMember && <button className={`${btnCls} mt-4`} onClick={apply} disabled={applying}>{applying ? 'Submitting…' : offer.approvalRequired ? 'Request access' : 'Join this offer'}</button>}
       {applyError && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{applyError}</p>}
       <div className="mt-4 rounded-lg bg-amber-50 px-3 py-3">
         <p className="text-sm font-semibold text-slate-900">Get your tracking link</p>
         <p className="mt-1 text-sm text-slate-600">{isMember ? 'Your tracking link sends people there — clicks and earnings go to the team. Pick this offer, copy your link, and share it anywhere you promote.' : 'Your tracking link sends people there — and counts them as yours. Pick this offer, copy your link, and share it anywhere you promote.'}</p>
-        <Link to={`/app/affiliate/tracking-links?offer=${offer.id}`} className={`${btnCls} mt-3 inline-block`}>Get your tracking link →</Link>
+        {canRunLive(user)
+          ? <Link to={`/app/affiliate/tracking-links?offer=${offer.id}`} className={`${btnCls} mt-3 inline-block`}>Get your tracking link →</Link>
+          : <p className="mt-3 rounded-lg bg-white px-3 py-2 text-sm text-amber-800">Your account is not approved yet, so no live link is made here — complete activation first. <Link to="/pending" className="font-semibold underline">Check approval status →</Link></p>}
       </div>
     </Card>
     {offer.status === 'active' && <AffiliatePromoKit offer={offer} />}
@@ -756,9 +1105,13 @@ export function AffiliateTrackingLinks() {
   // (their own code does not work while they are on a team).
   const isMember = !!user?.teamContext
   const code = user?.teamContext?.parentCode ?? user?.affiliateCode ?? ''
+  // Phase 2.1 — a pending account browses and picks, but no live link
+  // is built: the URL stays empty until activation is complete. The
+  // Worker would refuse the click anyway (migration 022 → 403).
+  const live = canRunLive(user)
   const url = useMemo(
-    () => (offerId && code ? trackingLink(code, offerId, subs) : ''),
-    [offerId, code, subs],
+    () => (offerId && code && live ? trackingLink(code, offerId, subs) : ''),
+    [offerId, code, subs, live],
   )
   const [copied, setCopied] = useState(false)
   // PostHog tracking_link_generated (27 Nov 2026): the copy click is
@@ -774,6 +1127,7 @@ export function AffiliateTrackingLinks() {
     <Card title="Tracking link generator">
       <p className="mb-4 text-sm text-slate-500">{isMember ? 'Your tracking link is the team\'s web address for one offer. Anyone who clicks it is counted for the team — if they buy or sign up, the team earns the commission.' : 'Your tracking link is your own web address for one offer. Anyone who clicks it is counted as yours — if they buy or sign up, you earn the commission.'}</p>
       {isMember && <p className="mb-4 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-800">This link uses your team head's code — clicks and earnings go to the team.</p>}
+      {!live && <p className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Your account is not approved yet — pick an offer below to see how it works, but no live link is made until activation is complete. Confirm your email, then wait for review. <Link to="/pending" className="font-semibold underline">Check approval status →</Link></p>}
       <div className="space-y-3">
         <div><label className="mb-1 block text-sm font-medium" htmlFor="tlg-offer">Offer</label>
           <select id="tlg-offer" className={`${inputCls} w-full`} value={offerId} onChange={(e) => setOfferId(e.target.value)}>

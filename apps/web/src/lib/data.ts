@@ -788,6 +788,71 @@ export async function sendSupportMessage(ticketId: string, body: string, sender:
 }
 
 // ---------------------------------------------------------------------------
+// Running-Plan Phase 2 — Activation (2.2 + 2.4).
+// Announcements: admin posts, affiliates read published rows only
+// (migration 036 RLS). Every post must state a verified fact.
+// offer_click_counts(): aggregate network-wide clicks per offer for
+// the "Most popular" collection — clicks RLS shows an affiliate only
+// their own rows, so the app cannot rank from getClicks().
+// ---------------------------------------------------------------------------
+
+export interface Announcement {
+  id: string
+  title: string
+  body: string
+  published: boolean
+  createdAt: string
+}
+
+function mapAnnouncement(r: Row): Announcement {
+  return {
+    id: String(r.id), title: String(r.title ?? ''), body: String(r.body ?? ''),
+    published: Boolean(r.published), createdAt: String(r.created_at ?? ''),
+  }
+}
+
+/** Published announcements, newest first — the affiliate dashboard feed. */
+export async function getAnnouncements(): Promise<Announcement[]> {
+  if (!isSupabaseConfigured || !supabase) return []
+  const { data, error } = await supabase.from('announcements').select('*').eq('published', true).order('created_at', { ascending: false })
+  if (error || !data) return []
+  return (data as Row[]).map(mapAnnouncement)
+}
+
+/** All announcements, newest first — admin only (RLS). */
+export async function getAllAnnouncements(): Promise<Announcement[]> {
+  if (!isSupabaseConfigured || !supabase) return []
+  const { data, error } = await supabase.from('announcements').select('*').order('created_at', { ascending: false })
+  if (error || !data) return []
+  return (data as Row[]).map(mapAnnouncement)
+}
+
+/** Post an announcement (admin only — RLS rejects anyone else). */
+export async function createAnnouncement(title: string, body: string): Promise<{ error?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { error: 'Announcements are not available right now.' }
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'You are not signed in.' }
+  const { error } = await supabase.from('announcements').insert({ title: title.trim(), body: body.trim(), published: true, created_by: user.id })
+  return error ? { error: error.message } : {}
+}
+
+/** Hide / show an announcement (admin only — RLS rejects anyone else). */
+export async function setAnnouncementPublished(id: string, published: boolean): Promise<{ error?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { error: 'Announcements are not available right now.' }
+  const { error } = await supabase.from('announcements').update({ published }).eq('id', id)
+  return error ? { error: error.message } : {}
+}
+
+/** Network-wide click totals per offer (aggregate only — no affiliate
+ *  identity). Drives the "Most popular" promo collection. */
+export async function getOfferClickCounts(): Promise<Map<string, number>> {
+  if (!isSupabaseConfigured || !supabase) return new Map()
+  const { data, error } = await supabase.rpc('offer_click_counts')
+  if (error || !data) return new Map()
+  return new Map((data as { offer_id: string; clicks: number }[]).map((r) => [String(r.offer_id), Number(r.clicks) || 0]))
+}
+
+// ---------------------------------------------------------------------------
 // New-System Phase 2 — Auto-approval engine, REVIEW MODE ONLY (2.1–2.5).
 // The check scores a signup against the approved rules (email confirmed
 // + no fraud signals) and logs its verdict. It NEVER changes a signup's

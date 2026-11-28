@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
 import { Card, Empty, Stat } from '../components/layout'
 import { BarChart } from '../components/charts'
-import { buildDailyClickSeries, conversionCommission, creditDepositManually, decideConversion, decidePayout, decideProfile, getAllDeposits, getAuditLogs, getAutoApprovalChecks, getAutoApprovalSettings, getCampaigns, getClicks, getConversions, getLedgerEntries, getNpPayouts, getOffers, getPayouts, getProfiles, getReconciliations, getStats, getSupportAvailability, getSupportMessages, getTeamSummary, getTickets, offerPayoutLabel, recordProviderCredit, releasePayoutReservation, reverseConversion, runAutoApprovalCheck, sendSupportMessage, setAutoApproveEnabled, setReconciliationStatus, setSupportAvailability, updateOfferStatus } from '../lib/data'
-import type { AuditLogEntry, AutoApprovalCheck, AutoApprovalSettings, ProviderReconciliation, SupportMessage } from '../lib/data'
+import { buildDailyClickSeries, conversionCommission, createAnnouncement, creditDepositManually, decideConversion, decidePayout, decideProfile, getAllAnnouncements, getAllDeposits, getAuditLogs, getAutoApprovalChecks, getAutoApprovalSettings, getCampaigns, getClicks, getConversions, getLedgerEntries, getNpPayouts, getOffers, getPayouts, getProfiles, getReconciliations, getStats, getSupportAvailability, getSupportMessages, getTeamSummary, getTickets, offerPayoutLabel, recordProviderCredit, releasePayoutReservation, reverseConversion, runAutoApprovalCheck, sendSupportMessage, setAnnouncementPublished, setAutoApproveEnabled, setReconciliationStatus, setSupportAvailability, updateOfferStatus } from '../lib/data'
+import type { Announcement, AuditLogEntry, AutoApprovalCheck, AutoApprovalSettings, ProviderReconciliation, SupportMessage } from '../lib/data'
 import { executePayout, getCustodyBalance, refreshPayoutStatus, verifyPayout } from '../lib/payments'
 import { NETWORK_SETTINGS } from '../lib/network-settings'
 import { supabase } from '../lib/supabase'
@@ -965,6 +966,61 @@ export function AdminTickets() {
                 )}
               </div>
             )}
+          </div>
+        ))}
+      </Card>
+    </div>
+  )
+}
+
+/** Running-Plan Phase 2 (2.4) — announcements admin. Post a short
+ *  update affiliates see on their dashboard, or hide one. Every post
+ *  must state a verified fact — a real offer, payout or date — never
+ *  an invented number. Published rows are visible to affiliates
+ *  (migration 036 RLS); only admins can post or hide. */
+export function AdminAnnouncements() {
+  const [posts, setPosts] = useState<Announcement[]>([])
+  const [title, setTitle] = useState('')
+  const [body, setBody] = useState('')
+  const [error, setError] = useState('')
+  const [saved, setSaved] = useState(false)
+  const load = () => { getAllAnnouncements().then(setPosts) }
+  useEffect(load, [])
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!title.trim() || !body.trim()) { setError('Title and text are both needed.'); return }
+    const r = await createAnnouncement(title, body)
+    if (r.error) { setError(r.error); return }
+    setTitle('')
+    setBody('')
+    setError('')
+    setSaved(true)
+    load()
+  }
+  const flip = async (p: Announcement) => {
+    const r = await setAnnouncementPublished(p.id, !p.published)
+    if (r.error) { setError(r.error); return }
+    setError('')
+    load()
+  }
+  return (
+    <div className="space-y-4">
+      <Card title="Post an announcement">
+        <p className="mb-3 text-sm text-slate-500">Shows on the affiliate dashboard, newest first, with its date. Post only verified facts — a real offer, payout or date. Never an invented number.</p>
+        <form onSubmit={submit} className="space-y-3">
+          <input className={`${inputCls} w-full`} placeholder="Title" aria-label="Title" required value={title} onChange={(e) => setTitle(e.target.value)} />
+          <textarea className={`${inputCls} w-full`} rows={4} placeholder="Text — plain words, real facts only…" aria-label="Announcement text" required value={body} onChange={(e) => setBody(e.target.value)} />
+          {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+          {saved && <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">Announcement posted.</p>}
+          <button className={btnCls}>Post announcement</button>
+        </form>
+      </Card>
+      <Card title="All announcements">
+        {posts.length === 0 ? <Empty text="No announcements yet." /> : posts.map((p) => (
+          <div key={p.id} className="border-b border-slate-100 py-3 text-sm last:border-0">
+            <p className="font-semibold text-slate-900">{p.title} <span className="ml-2 font-normal text-slate-500">· {p.createdAt.slice(0, 10)} · {p.published ? 'Published' : 'Hidden'}</span></p>
+            <p className="mt-1 text-slate-600">{p.body}</p>
+            <button className="mt-2 font-semibold text-amber-700" onClick={() => flip(p)}>{p.published ? 'Hide' : 'Publish'}</button>
           </div>
         ))}
       </Card>

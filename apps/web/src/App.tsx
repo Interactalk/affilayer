@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useRef } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import type { ReactNode } from 'react'
-import { AppLayout, PageLoader } from './components/layout'
+import { AppLayout, ActivationBanner, PageLoader } from './components/layout'
 import type { DashboardNavItem } from './components/layout'
 import { SupportChat } from './components/support-chat'
 import { useAuth, roleHome } from './lib/auth'
@@ -56,6 +56,7 @@ const AffiliateProfile = lazy(() => import('./pages/affiliate').then((m) => ({ d
 const AffiliateTickets = lazy(() => import('./pages/affiliate').then((m) => ({ default: m.AffiliateTickets })))
 const AffiliateTeam = lazy(() => import('./pages/affiliate').then((m) => ({ default: m.AffiliateTeam })))
 const AffiliateGuide = lazy(() => import('./pages/affiliate').then((m) => ({ default: m.AffiliateGuide })))
+const AffiliateNewcomerPack = lazy(() => import('./pages/affiliate').then((m) => ({ default: m.AffiliateNewcomerPack })))
 const AffiliateFaq = lazy(() => import('./pages/affiliate').then((m) => ({ default: m.AffiliateFaq })))
 const AdvertiserDashboard = lazy(() => import('./pages/advertiser').then((m) => ({ default: m.AdvertiserDashboard })))
 const AdvertiserCampaigns = lazy(() => import('./pages/advertiser').then((m) => ({ default: m.AdvertiserCampaigns })))
@@ -80,6 +81,7 @@ const AdminCompliance = lazy(() => import('./pages/admin').then((m) => ({ defaul
 const AdminAuditLogs = lazy(() => import('./pages/admin').then((m) => ({ default: m.AdminAuditLogs })))
 const AdminSettings = lazy(() => import('./pages/admin').then((m) => ({ default: m.AdminSettings })))
 const AdminTickets = lazy(() => import('./pages/admin').then((m) => ({ default: m.AdminTickets })))
+const AdminAnnouncements = lazy(() => import('./pages/admin').then((m) => ({ default: m.AdminAnnouncements })))
 
 function RequireAuth({ roles, children }: { roles: Role[]; children: ReactNode }) {
   const { user, loading } = useAuth()
@@ -156,6 +158,7 @@ const adminNav: DashboardNavItem[] = [
   { to: '/app/admin/audit-logs', label: 'Audit logs', icon: 'eye' },
   { to: '/app/admin/settings', label: 'Settings', icon: 'settings' },
   { to: '/app/admin/tickets', label: 'Tickets', icon: 'ticket' },
+  { to: '/app/admin/announcements', label: 'Announcements', icon: 'megaphone' },
 ]
 
 function SkipLink() {
@@ -252,7 +255,10 @@ function AffiliateLayout() {
   // affiliate page — instant FAQ answers, tickets when a person is
   // needed. It is affiliate-only; advertisers/admins have their own
   // screens and do not get the floating widget.
-  return (<><AppLayout nav={nav} title="Affiliate" /><SupportChat /></>)
+  // Running-Plan Phase 2: the activation banner (2.1) rides on every
+  // affiliate page, the balance shows in the top bar (gap #2), and
+  // the sidebar support card (gap #7) sits under the nav.
+  return (<><AppLayout nav={nav} title="Affiliate" banner={<ActivationBanner />} showBalance supportCard /><SupportChat /></>)
 }
 
 export default function App() {
@@ -321,6 +327,7 @@ export default function App() {
           <Route path="/app/affiliate" element={<RequireAuth roles={['affiliate']}><AffiliateLayout /></RequireAuth>}>
             <Route index element={<AffiliateDashboard />} />
             <Route path="guide" element={<AffiliateGuide />} />
+            <Route path="newcomer" element={<AffiliateNewcomerPack />} />
             <Route path="offers" element={<AffiliateOffers />} />
             <Route path="offers/:id" element={<AffiliateOfferDetail />} />
             <Route path="my-campaigns" element={<AffiliateMyCampaigns />} />
@@ -362,6 +369,7 @@ export default function App() {
             <Route path="audit-logs" element={<AdminAuditLogs />} />
             <Route path="settings" element={<AdminSettings />} />
             <Route path="tickets" element={<AdminTickets />} />
+            <Route path="announcements" element={<AdminAnnouncements />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>

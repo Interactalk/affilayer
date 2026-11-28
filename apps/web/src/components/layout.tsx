@@ -2,7 +2,8 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useAuth } from '../lib/auth'
-import { getFirstSteps, saveFirstSteps } from '../lib/data'
+import { getConversions, getFirstSteps, getLedgerEntries, getOffers, saveFirstSteps, sumCommissions } from '../lib/data'
+import { useSupportAvailability } from './support-chat'
 import { Icon } from './icons'
 import type { IconName } from './icons'
 import { useLocale, useT, localizePath, basePath, LOCALES, LOCALIZED_BASE_PATHS } from '../lib/i18n'
@@ -386,7 +387,94 @@ function DashboardNavList({ nav, mobile, onNavigate }: { nav: DashboardNavItem[]
   return <>{out}</>
 }
 
-export function AppLayout({ nav, title }: { nav: DashboardNavItem[]; title: string }) {
+/** Running-Plan Phase 2 (2.1) — demo/preview mode banner. Shows on
+ *  every affiliate page while the account is not approved, and says
+ *  what to do next instead of just "complete the activation".
+ *  Team members never see it: they stay pending by design and are
+ *  not waiting for any review. */
+export function ActivationBanner() {
+  const { user } = useAuth()
+  if (!user || user.role !== 'affiliate' || user.teamContext || user.status === 'approved') return null
+  if (user.status === 'rejected') {
+    return (
+      <div className="border-b border-red-200 bg-red-50 px-4 py-3" role="status">
+        <p className="mx-auto max-w-7xl text-sm text-red-800">
+          <span className="font-semibold">Your application was not approved.</span>{' '}
+          Message the team and we will tell you why.{' '}
+          <Link to="/app/affiliate/tickets" className="font-semibold underline">Message the team →</Link>
+        </p>
+      </div>
+    )
+  }
+  return (
+    <div className="border-b border-amber-300 bg-amber-50 px-4 py-3" role="status">
+      <p className="mx-auto max-w-7xl text-sm text-slate-800">
+        <span className="font-semibold">Complete activation to run live traffic.</span>{' '}
+        {user.emailConfirmed
+          ? 'Your email is confirmed — your application is under review by a person. We will email you the decision; most complete applications are decided the same day.'
+          : 'First click the confirmation link we emailed you — then a person reviews your application. Until then you can browse offers and stats, but you cannot make a live tracking link.'}{' '}
+        <Link to="/pending" className="font-semibold text-amber-700 underline">Check approval status →</Link>
+      </p>
+    </div>
+  )
+}
+
+/** Design-gap #2 — the affiliate's balance in the top bar on every
+ *  page. Reads the SAME balance the dashboard shows: approved
+ *  conversions only, ledger commission (sumCommissions) — never a
+ *  second computation. Team members see their own pre-team balance,
+ *  exactly like the dashboard balance card. */
+export function TopBarBalance() {
+  const { user } = useAuth()
+  const [balance, setBalance] = useState<number | null>(null)
+  useEffect(() => {
+    if (!user) return
+    Promise.all([getConversions(), getLedgerEntries(), getOffers()]).then(([convs, ledger, os]) => {
+      const mine = convs.filter((c) => c.status === 'approved' && c.affiliateId === user.id)
+      setBalance(sumCommissions(mine, ledger, os))
+    }).catch(() => undefined)
+  }, [user?.id])
+  return (
+    <Link to="/app/affiliate/earnings" className="flex items-center gap-1.5 rounded-full bg-slate-800 px-3 py-1.5 text-sm font-semibold text-white hover:bg-slate-700" title="Your approved balance — see your earnings">
+      <Icon name="wallet" className="h-4 w-4 text-amber-400" />
+      Balance: {balance === null ? '…' : `$${balance.toFixed(2)}`}
+    </Link>
+  )
+}
+
+/** Design-gap #7 — support always visible: a sidebar card reading
+ *  the Phase 1 presence flag (support_settings.is_available), linked
+ *  to Tickets and to the in-app chat. Tickets stays under HELP; this
+ *  card is in addition, not a move. No hours, no response-time
+ *  promise — none exist on record. */
+export function SupportSidebarCard() {
+  const available = useSupportAvailability()
+  return (
+    <div className="rounded-xl bg-white p-4 shadow-sm">
+      <p className="flex items-center gap-2 text-sm font-bold text-slate-900">
+        <span className="rounded-lg bg-amber-500/10 p-1.5 text-amber-700"><Icon name="headset" className="h-4 w-4" /></span>
+        Support — Your help assistant
+      </p>
+      <p className="mt-2 flex items-center gap-2 text-sm text-slate-600">
+        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${available ? 'bg-green-600' : 'bg-slate-400'}`} aria-hidden />
+        {available === null ? 'Checking if support is online…' : available ? 'Support is online' : 'Support is offline right now — leave a message and a person will reply.'}
+      </p>
+      <div className="mt-3 flex flex-col gap-2">
+        <button
+          type="button"
+          className="rounded-lg bg-gradient-to-r from-amber-600 via-amber-500 to-amber-400 px-3 py-2 text-sm font-semibold text-[#0B1220]"
+          onClick={() => window.dispatchEvent(new CustomEvent('affilayer:open-chat'))}
+        >
+          Open the chat
+        </button>
+        <Link to="/app/affiliate/tickets" className="rounded-lg border border-slate-300 px-3 py-2 text-center text-sm font-semibold text-slate-700">Open a ticket →</Link>
+        <Link to="/app/affiliate/faq" className="text-center text-sm font-semibold text-amber-700">Read the FAQ →</Link>
+      </div>
+    </div>
+  )
+}
+
+export function AppLayout({ nav, title, banner, showBalance = false, supportCard = false }: { nav: DashboardNavItem[]; title: string; banner?: ReactNode; showBalance?: boolean; supportCard?: boolean }) {
   const { user, signOut } = useAuth()
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -408,6 +496,7 @@ export function AppLayout({ nav, title }: { nav: DashboardNavItem[]; title: stri
             <Logo />
           </div>
           <div className="flex items-center gap-3 text-sm">
+            {showBalance && <TopBarBalance />}
             <span className="hidden items-center gap-2 sm:flex">
               <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-amber-600 via-amber-500 to-amber-400 text-sm font-bold text-[#0B1220]" aria-hidden>
                 {initial}
@@ -431,11 +520,15 @@ export function AppLayout({ nav, title }: { nav: DashboardNavItem[]; title: stri
           </nav>
         )}
       </header>
+      {banner}
       <div className="mx-auto flex max-w-7xl gap-6 px-4 py-6">
         <aside className="hidden w-56 shrink-0 md:block">
-          <nav className="sticky top-[68px] space-y-1 rounded-xl bg-white p-3 shadow-sm" aria-label="Dashboard">
-            <DashboardNavList nav={nav} />
-          </nav>
+          <div className="sticky top-[68px] space-y-4">
+            <nav className="space-y-1 rounded-xl bg-white p-3 shadow-sm" aria-label="Dashboard">
+              <DashboardNavList nav={nav} />
+            </nav>
+            {supportCard && <SupportSidebarCard />}
+          </div>
         </aside>
         <main id="main-content" className="min-w-0 flex-1">
           <h1 className="mb-4 text-2xl font-bold">{title}</h1>
