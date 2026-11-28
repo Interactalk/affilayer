@@ -117,15 +117,15 @@ export const FAQ_GROUPS: { group: string; items: { q: string; a: string }[] }[] 
     items: [
       {
         q: 'How and when do I get paid?',
-        a: 'Payouts are manual and admin-approved. The default schedule is Net30: approved commissions become payable 30 days after the end of the month in which they were approved. Worked example: a commission approved in November becomes payable 30 days after 30 November. You request a payout from your dashboard when your balance is payable, and our team processes it after review.',
+        a: 'Payouts are manual and admin-approved, paid in USDT (TRC20) or by bank transfer. The default schedule is Net-30: approved commissions become payable 30 days after the end of the month in which they were approved. Worked example: a commission approved in November becomes payable 30 days after 30 November. You request a payout from your dashboard once your payable balance passes $50, and our team processes it after review.',
       },
       {
         q: 'Which payout methods are available?',
-        a: 'The payout methods available to your account are shown in your dashboard payment profile. We do not publish a fixed list here because methods depend on your country and account setup.',
+        a: 'USDT (TRC20) or bank transfer — those are the two payout methods, for every affiliate. There is no PayPal. You set your wallet address or bank details in your dashboard payment profile before your first payout, and payouts are manual and admin-approved.',
       },
       {
         q: 'Is there a minimum payout?',
-        a: 'Minimum payout thresholds are set in your account settings and shown on the payouts page before you request a payout. Balances below the threshold stay in your account until they reach it.',
+        a: '$50. Balances below $50 stay in your account until they reach it. Payouts are paid in USDT (TRC20) or by bank transfer and become payable Net-30 — 30 days after the end of the month in which the commissions were approved.',
       },
     ],
   },
