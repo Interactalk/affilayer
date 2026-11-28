@@ -28,6 +28,11 @@ const ORGANIZATION = {
   '@type': 'Organization',
   name: 'AffiLayer',
   url: `${SITE_URL}/`,
+  sameAs: [
+    'https://www.youtube.com/@affilayer',
+    'https://medium.com/@affilayer',
+    'https://t.me/Affilayer',
+  ],
   email: 'support@affilayer.com',
   description:
     'A global CPA affiliate network. Direct offers and SmartLink routing, with full-funnel tracking and an auditable commission ledger.',
