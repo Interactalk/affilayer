@@ -251,6 +251,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
               <span className="text-[#8A97A8]">{t('home.follow.title')}: </span>
               <a href="https://www.youtube.com/@affilayer" target="_blank" rel="noreferrer" aria-label="YouTube — @affilayer" title="YouTube — @affilayer" className="text-amber-400 hover:text-amber-300"><Icon name="youtube" className="h-5 w-5" /></a>
               <a href="https://medium.com/@affilayer" target="_blank" rel="noreferrer" aria-label="Medium — @affilayer" title="Medium — @affilayer" className="text-amber-400 hover:text-amber-300"><Icon name="medium" className="h-5 w-5" /></a>
+              <a href="https://t.me/Affilayer" target="_blank" rel="noreferrer" aria-label="Telegram — @Affilayer" title="Telegram — @Affilayer" className="text-amber-400 hover:text-amber-300"><Icon name="telegram" className="h-5 w-5" /></a>
             </p>
           </div>
           <div>

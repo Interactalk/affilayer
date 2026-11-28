@@ -645,8 +645,9 @@ function PromoVideo() {
   )
 }
 
-/** Follow AffiLayer — the only confirmed social handles are YouTube and
- *  Medium (both @affilayer). No other network is listed: no handle on record. */
+/** Follow AffiLayer — confirmed social handles: YouTube and Medium
+ *  (both @affilayer) plus Telegram @Affilayer (t.me/Affilayer).
+ *  No other network is listed: no handle on record. */
 function FollowAffiLayer() {
   const t = useT()
   return (
@@ -675,6 +676,17 @@ function FollowAffiLayer() {
           >
             <Icon name="medium" className="h-4 w-4" />
             Medium — @affilayer
+          </a>
+          <a
+            href="https://t.me/Affilayer"
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Telegram — @Affilayer"
+            title="Telegram — @Affilayer"
+            className="pill-btn-outline inline-flex items-center gap-2"
+          >
+            <Icon name="telegram" className="h-4 w-4" />
+            Telegram — @Affilayer
           </a>
         </div>
       </Reveal>

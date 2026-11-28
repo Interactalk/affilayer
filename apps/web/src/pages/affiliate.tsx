@@ -1154,6 +1154,11 @@ export function AffiliateTickets() {
           <button className={btnCls}>Submit ticket</button>
         </form>
         {sent && <p className="mt-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">Ticket submitted.</p>}
+        <p className="mt-3 flex items-center gap-2 text-sm text-slate-600">
+          <Icon name="telegram" className="h-4 w-4" />
+          Need a faster reply? Message the support admin on Telegram:{' '}
+          <a href="https://t.me/teefop" target="_blank" rel="noreferrer" className="font-semibold text-amber-600 underline">@teefop</a>
+        </p>
       </Card>
       <Card title="My tickets">
         {tickets.length === 0 ? <Empty text="No messages yet. If something is unclear or broken, send us a message — we reply by email." /> : tickets.map((t) => (
