@@ -2,9 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Card, Empty, FirstSteps, Stat } from '../components/layout'
+import { Icon } from '../components/icons'
+import type { IconName } from '../components/icons'
 import { BarChart, LineChart } from '../components/charts'
 import { useAuth } from '../lib/auth'
-import { acceptTeamInvite, applyToOffer, cancelTeamInvite, conversionCommission, createTicket, declineTeamInvite, getBankDetails, getClicks, getConversions, getLedgerEntries, getMyAffiliateProfile, getMyOfferApplications, getMyPendingInvites, getMyPostbackConfigs, getMyTeamInvites, getMyTeamMembers, getNpPayouts, getOffers, getPayouts, getStats, getTickets, inviteTeamMember, leaveTeam, offerCommissionLabel, offerHeadline, offerPayoutLabel, offerPayoutPlain, removeTeamMember, requestPayout, resultNoun, saveBankDetails, savePostbackConfig, savePayoutWallet, sumCommissions } from '../lib/data'
+import { acceptTeamInvite, applyToOffer, cancelTeamInvite, conversionCommission, createTicket, declineTeamInvite, getBankDetails, getClicks, getConversions, getLedgerEntries, getMyAffiliateProfile, getMyOfferApplications, getMyPendingInvites, getMyPostbackConfigs, getMyTeamInvites, getMyTeamMembers, getNpPayouts, getOffers, getPayouts, getStats, getTickets, inviteTeamMember, leaveTeam, offerCommissionLabel, offerHeadline, offerPayoutBadge, offerPayoutLabel, offerPayoutPlain, removeTeamMember, requestPayout, resultNoun, saveBankDetails, savePostbackConfig, savePayoutWallet, sumCommissions } from '../lib/data'
 import type { OfferApplication, PostbackConfig, ReportFilters, TeamInvite, TeamMember } from '../lib/data'
 import { looksLikeTrc20, validatePayoutAddress } from '../lib/payments'
 import { NETWORK_SETTINGS } from '../lib/network-settings'
@@ -135,10 +137,10 @@ export function AffiliateDashboard() {
         <Link to="/app/affiliate/guide" className="ml-4 mt-2 inline-block text-sm font-semibold text-amber-700">Getting-started guide →</Link>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Clicks" value={String(stats.clicks)} sub="People who clicked your links" icon="chart" />
+        <Stat label="Clicks" value={String(stats.clicks)} sub={isMember ? 'People who clicked your team links' : 'People who clicked your links'} icon="chart" />
         <Stat label="Results" value={String(stats.conversions)} sub="Clicks that turned into a sale, sign-up or install" icon="check" />
-        <Stat label="Approved results" value={String(stats.approved)} sub="Confirmed — these earn you money" icon="shield" />
-        <Stat label="Revenue" value={`$${stats.revenue.toFixed(2)}`} sub={stats.clicks === 0 ? 'No clicks yet — share your tracking link to start earning.' : `About $${stats.epc.toFixed(2)} earned per click · ${(stats.cr * 100).toFixed(1)}% of clicks become a result`} icon="wallet" />
+        <Stat label="Approved results" value={String(stats.approved)} sub={isMember ? 'Confirmed — these earn money for the team' : 'Confirmed — these earn you money'} icon="shield" />
+        <Stat label="Revenue" value={`$${stats.revenue.toFixed(2)}`} sub={stats.clicks === 0 ? 'No clicks yet — share your tracking link to start earning.' : `About $${stats.epc.toFixed(2)} earned per click · ${stats.clicks} clicks, ${stats.conversions} results`} icon="wallet" />
       </div>
       <Card title="Your balance">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -157,12 +159,27 @@ export function AffiliateDashboard() {
       </div>
       <Card title="Active offers">
         {offersLoading ? <p className="py-2 text-sm text-slate-500">Loading offers…</p>
-        : offers.filter((o) => o.status === 'active').length === 0 ? <Empty text="No open offers right now — check back soon." /> : offers.filter((o) => o.status === 'active').map((o) => (
-          <div key={o.id} className="flex items-center justify-between border-b border-slate-100 py-2 text-sm last:border-0">
-            <span>{o.name} — {offerPayoutPlain(o)}</span>
-            <Link to={`/app/affiliate/offers/${o.id}`} className="font-semibold text-amber-700">View →</Link>
+        : offers.filter((o) => o.status === 'active').length === 0 ? <Empty text="No open offers right now — check back soon." /> : (
+          <div className="space-y-2">
+            {offers.filter((o) => o.status === 'active').map((o) => (
+              <div key={o.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-100 px-3 py-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#1e1b4b] to-[#294ffc] text-white">
+                  <Icon name={offerIcon(o)} className="h-5 w-5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-slate-900">{o.name}</p>
+                  <p className="text-xs text-slate-500">{o.vertical ?? 'Offer'} · {countriesText(o)}</p>
+                </div>
+                <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">{offerPayoutBadge(o)}</span>
+                <div className="flex shrink-0 items-center gap-3">
+                  <Link to={`/app/affiliate/tracking-links?offer=${o.id}`} className="rounded-lg bg-gradient-to-r from-amber-600 via-amber-500 to-amber-400 px-3 py-1.5 text-xs font-semibold text-[#0B1220]">Get link</Link>
+                  <Link to={`/app/affiliate/offers/${o.id}`} className="text-sm font-semibold text-amber-700">View →</Link>
+                </div>
+              </div>
+            ))}
+            <p className="pt-1 text-center text-sm"><Link to="/app/affiliate/offers" className="font-semibold text-amber-700">Browse all offers →</Link></p>
           </div>
-        ))}
+        )}
       </Card>
     </div>
   )
@@ -171,7 +188,12 @@ export function AffiliateDashboard() {
 export function AffiliateGuide() {
   const { user } = useAuth()
   const isMember = !!user?.teamContext
-  const steps = [
+  // A team member's real job is only three steps — pick an offer, make
+  // a link with the team head's code, share it. Steps 1–3 (confirm
+  // email, profile, payout method) and 7 (get paid) belong to the team
+  // head, so members never see them — a member following a dead link
+  // to a page they cannot open is the defect this fixes.
+  const steps: { title: string; text: string; to: string; link: string; member?: boolean; memberText?: string }[] = [
     {
       title: 'Confirm your email',
       text: 'We emailed you a confirmation link when you signed up. Click it — you cannot log in until your email is confirmed. After that, a person reviews your application; most complete applications are decided the same day.',
@@ -195,18 +217,22 @@ export function AffiliateGuide() {
       text: 'Browse the Offers page. Each offer shows what it pays, which countries it accepts, and what the visitor has to do — buy, sign up, or install. Start with one offer your audience already wants.',
       to: '/app/affiliate/offers',
       link: 'Browse offers',
+      member: true,
     },
     {
       title: 'Make your first tracking link',
       text: 'Open the Tracking links page, pick your offer, and copy the link it makes. That link is yours — anyone who clicks it is counted as yours, and if they buy or sign up, you earn the commission. The tags are optional labels so you can tell clicks apart.',
+      memberText: 'Open the Tracking links page, pick your offer, and copy the link it makes. That link uses your team head\'s code — clicks and results count for the team. The tags are optional labels so you can tell clicks apart.',
       to: '/app/affiliate/tracking-links',
       link: 'Make a tracking link',
+      member: true,
     },
     {
       title: 'Share the link',
       text: 'Share it where your audience already is — a post, a video description, a message, a website. Clicks and results show up in Reports, so you can see what is working.',
       to: '/app/affiliate/reports',
       link: 'See your reports',
+      member: true,
     },
     {
       title: 'Get paid',
@@ -215,23 +241,36 @@ export function AffiliateGuide() {
       link: 'Request a payout',
     },
   ]
+  const shownSteps = isMember ? steps.filter((s) => s.member) : steps
   return (
     <div className="space-y-4">
       <Card title="Getting started">
-        <p className="text-sm text-slate-600">Seven steps from a new account to your first payout. Each step links to the page that does it — nothing here is a demo, and every number is the real term.</p>
+        <p className="text-sm text-slate-600">{isMember ? 'Three steps from your team link to your first result. Each step links to the page that does it.' : 'Seven steps from a new account to your first payout. Each step links to the page that does it — nothing here is a demo, and every number is the real term.'}</p>
         {isMember && (
-          <p className="mt-3 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-800">You are on a team — your team head handles approval and payouts. Your steps start at step 4: pick an offer and make a link with the team's code.</p>
+          <p className="mt-3 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-800">You are on a team — your team head handles approval and payouts. Your steps are below: pick an offer, make a link with the team's code, and share it.</p>
         )}
       </Card>
-      {steps.map((s, i) => (
-        <Card key={s.title} title={`${i + 1}. ${s.title}`}>
-          <p className="text-sm text-slate-600">{s.text}</p>
-          <Link to={s.to} className="mt-3 inline-block text-sm font-semibold text-amber-700">{s.link} →</Link>
-        </Card>
-      ))}
+      {shownSteps.map((s, i) => {
+        // Honest progress only: the one step with tracked real state
+        // is email confirmation. Every other step shows as a plain
+        // numbered step — never marked done without evidence.
+        const isDone = !isMember && i === 0 && !!user?.emailConfirmed
+        return (
+          <Card key={s.title}>
+            <div className="flex gap-4">
+              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-base font-bold ${isDone ? 'bg-green-600 text-white' : 'bg-gradient-to-br from-amber-600 via-amber-500 to-amber-400 text-[#0B1220]'}`}>{isDone ? '✓' : i + 1}</span>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-base font-bold text-slate-900">{s.title}{isDone ? <span className="ml-2 text-sm font-semibold text-green-700">Done</span> : null}</h3>
+                <p className="mt-1 text-sm leading-relaxed text-slate-600">{isMember && s.memberText ? s.memberText : s.text}</p>
+                <Link to={s.to} className={`${btnCls} mt-3 inline-block`}>{s.link} →</Link>
+              </div>
+            </div>
+          </Card>
+        )
+      })}
       <Card title="Stuck on a step?">
-        <p className="text-sm text-slate-600">Open a ticket and a person will answer — describe what you tried and what you saw.</p>
-        <Link to="/app/affiliate/tickets" className="mt-3 inline-block text-sm font-semibold text-amber-700">Open a ticket →</Link>
+        <p className="text-sm leading-relaxed text-slate-600">Open a ticket and a person will answer — describe what you tried and what you saw.</p>
+        <Link to="/app/affiliate/tickets" className="mt-3 inline-block rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700">Open a ticket →</Link>
       </Card>
     </div>
   )
@@ -256,6 +295,21 @@ const isGamblingOffer = (o: Offer) => o.vertical === 'Gambling'
 
 function countriesText(o: Offer): string {
   return !o.countries || o.countries.length === 0 || o.countries.includes('ALL') ? 'All countries' : o.countries.join(', ')
+}
+
+/** Small mark per offer on the dashboard card — a shield for security
+ *  offers, a banknote for money offers, a link for smartlinks, a tag
+ *  for everything else. Unknown verticals fall back to the tag. */
+function offerIcon(o: Offer): IconName {
+  const byVertical: Record<string, IconName> = {
+    VPN: 'shield',
+    Security: 'shield',
+    Finance: 'banknote',
+    Payments: 'banknote',
+    Dating: 'link',
+    Adult: 'link',
+  }
+  return byVertical[o.vertical ?? ''] ?? 'tag'
 }
 
 /** Coming-soon showcase — STATIC, by design. These offers are paused in
@@ -474,7 +528,7 @@ function AffiliatePromoKit({ offer }: { offer: Offer }) {
     'Share your link in one place today',
   ]
   const steps = [
-    { key: 'link', icon: STEP_ICONS.link, title: '1. Copy your link', text: 'Your own link for this offer. Anyone who uses it counts as yours.', action: 'Copy your link', copy: url },
+    { key: 'link', icon: STEP_ICONS.link, title: '1. Copy your link', text: user?.teamContext ? 'Your team link for this offer. Anyone who uses it counts for the team.' : 'Your own link for this offer. Anyone who uses it counts as yours.', action: 'Copy your link', copy: url },
     { key: 'banner', icon: STEP_ICONS.image, title: '2. Get your banner', text: 'A ready-made banner with your link built in. Paste it on your page or in a post.', action: 'Copy banner HTML', copy: wideHtml },
     { key: 'share', icon: STEP_ICONS.share, title: '3. Share it', text: 'Post it where your people are — WhatsApp, Facebook, Telegram, or your own page.', action: 'Copy link to share', copy: url },
   ]
@@ -603,7 +657,9 @@ export function AffiliateOfferDetail() {
       )}
       <div className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">
         <span className="font-semibold text-slate-900">How you earn: </span>
-        Share your tracking link. When a visitor buys or registers through it, the sale counts as yours and shows in your reports. You get paid in USDT (TRC20) once your approved balance reaches $50, Net-30.
+        {isMember
+          ? 'Share your tracking link. When a visitor buys or registers through it, the sale counts for your team and shows in your reports. Payouts go to your team head.'
+          : 'Share your tracking link. When a visitor buys or registers through it, the sale counts as yours and shows in your reports. You get paid in USDT (TRC20) once your approved balance reaches $50, Net-30.'}
       </div>
       <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
         <div><dt className="text-slate-500">Category</dt><dd>{offer.vertical ?? '—'}</dd></div>
@@ -613,7 +669,7 @@ export function AffiliateOfferDetail() {
         <div><dt className="text-slate-500">Devices</dt><dd>{(offer.devices ?? []).join(', ') || 'All devices'}</dd></div>
         <div><dt className="text-slate-500">Where you can promote it</dt><dd>{(offer.trafficSources ?? []).join(', ') || 'Anywhere — ask the team if unsure'}</dd></div>
         <div><dt className="text-slate-500">Limits</dt><dd>{offer.capDaily != null ? `At most ${offer.capDaily} results a day` : 'No daily limit'}{offer.capTotal != null ? `, ${offer.capTotal} in total` : ''}.</dd></div>
-        <div><dt className="text-slate-500">Do you need approval first?</dt><dd>{offer.approvalRequired ? 'Yes — apply below and the advertiser reviews it.' : 'No — you can start right away.'}</dd></div>
+        <div><dt className="text-slate-500">Do you need approval first?</dt><dd>{isMember ? (offer.approvalRequired ? 'Yes — your team head applies for the team. You use the team\'s link.' : 'No — you can start right away.') : (offer.approvalRequired ? 'Yes — apply below and the advertiser reviews it.' : 'No — you can start right away.')}</dd></div>
         <div><dt className="text-slate-500">Status</dt><dd>{offer.status === 'active' ? 'Open' : offer.status === 'paused' ? 'Paused' : offer.status}</dd></div>
       </dl>
       {application
@@ -622,7 +678,7 @@ export function AffiliateOfferDetail() {
       {applyError && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{applyError}</p>}
       <div className="mt-4 rounded-lg bg-amber-50 px-3 py-3">
         <p className="text-sm font-semibold text-slate-900">Get your tracking link</p>
-        <p className="mt-1 text-sm text-slate-600">Your tracking link sends people there — and counts them as yours. Pick this offer, copy your link, and share it anywhere you promote.</p>
+        <p className="mt-1 text-sm text-slate-600">{isMember ? 'Your tracking link sends people there — clicks and earnings go to the team. Pick this offer, copy your link, and share it anywhere you promote.' : 'Your tracking link sends people there — and counts them as yours. Pick this offer, copy your link, and share it anywhere you promote.'}</p>
         <Link to={`/app/affiliate/tracking-links?offer=${offer.id}`} className={`${btnCls} mt-3 inline-block`}>Get your tracking link →</Link>
       </div>
     </Card>
@@ -677,7 +733,7 @@ export function AffiliateTrackingLinks() {
   }
   return (
     <Card title="Tracking link generator">
-      <p className="mb-4 text-sm text-slate-500">Your tracking link is your own web address for one offer. Anyone who clicks it is counted as yours — if they buy or sign up, you earn the commission.</p>
+      <p className="mb-4 text-sm text-slate-500">{isMember ? 'Your tracking link is the team\'s web address for one offer. Anyone who clicks it is counted for the team — if they buy or sign up, the team earns the commission.' : 'Your tracking link is your own web address for one offer. Anyone who clicks it is counted as yours — if they buy or sign up, you earn the commission.'}</p>
       {isMember && <p className="mb-4 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-800">This link uses your team head's code — clicks and earnings go to the team.</p>}
       <div className="space-y-3">
         <div><label className="mb-1 block text-sm font-medium" htmlFor="tlg-offer">Offer</label>
@@ -834,7 +890,7 @@ export function AffiliateEarnings() {
       {isMember && <p className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-800">Team totals — these are your whole team's numbers, not just yours.</p>}
       <div className="grid gap-4 sm:grid-cols-3">
         {/* M-05: earnings are ledger commission, not conversion payout sums. */}
-        <Stat label="Approved earnings" icon="wallet" value={`$${sumCommissions(approved, ledger, offers).toFixed(2)}`} sub="Money from approved results — this is what you can withdraw" />
+        <Stat label="Approved earnings" icon="wallet" value={`$${sumCommissions(approved, ledger, offers).toFixed(2)}`} sub={isMember ? 'Money from approved results — payouts go to your team head' : 'Money from approved results — this is what you can withdraw'} />
         <Stat label="Waiting for approval" value={`$${sumCommissions(pending, ledger, offers).toFixed(2)}`} sub="Results not confirmed yet — they pay nothing until approved" icon="clock" />
         <Stat label="Not paid" value={String(convs.filter((c) => c.status === 'rejected' || c.status === 'reversed').length)} sub="Results the advertiser did not approve" icon="alert" />
       </div>
@@ -1037,23 +1093,37 @@ export function AffiliatePayouts() {
 export function AffiliateProfile() {
   const { user } = useAuth()
   const isMember = !!user?.teamContext
-  const statusPlain = user?.status === 'approved' ? 'Approved' : user?.status === 'pending' ? 'Waiting for review' : user?.status === 'rejected' ? 'Not approved' : user?.status ?? '—'
+  // A member stays pending by design and is not waiting for any
+  // review — saying so is the defect this fixes.
+  const statusPlain = isMember
+    ? "On your team head's team — no approval wait"
+    : user?.status === 'approved' ? 'Approved' : user?.status === 'pending' ? 'Waiting for review' : user?.status === 'rejected' ? 'Not approved' : user?.status ?? '—'
   return (
     <Card title="Profile">
-      <dl className="grid gap-2 text-sm sm:grid-cols-2">
-        <div><dt className="text-slate-500">Name</dt><dd>{user?.fullName ?? '—'}</dd></div>
-        <div><dt className="text-slate-500">Email</dt><dd>{user?.email}</dd></div>
-        <div><dt className="text-slate-500">Account type</dt><dd>{user?.role === 'affiliate' ? 'Affiliate' : user?.role === 'advertiser' ? 'Advertiser' : user?.role ?? '—'}</dd></div>
-        <div><dt className="text-slate-500">Approval status</dt><dd>{statusPlain}</dd></div>
-        {isMember
-          // A member's own code does not work while they are on a team,
-          // so it is not shown — only the team head's code, which is
-          // inside every tracking link the member makes.
-          ? <div><dt className="text-slate-500">Your team code</dt><dd className="font-mono">{user?.teamContext?.parentCode ?? '—'}</dd></div>
-          : <div><dt className="text-slate-500">Your affiliate code</dt><dd className="font-mono">{user?.affiliateCode ?? '—'}</dd></div>}
+      <dl className="text-sm">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 py-3 first:pt-0">
+          <dt className="text-slate-500">Name</dt><dd className="font-semibold text-slate-900">{user?.fullName ?? '—'}</dd>
+        </div>
+        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 py-3">
+          <dt className="text-slate-500">Email</dt><dd className="break-all font-semibold text-slate-900">{user?.email}</dd>
+        </div>
+        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 py-3">
+          <dt className="text-slate-500">Account type</dt><dd className="font-semibold text-slate-900">{isMember ? 'Team member' : user?.role === 'affiliate' ? 'Affiliate' : user?.role === 'advertiser' ? 'Advertiser' : user?.role ?? '—'}</dd>
+        </div>
+        {isMember && (
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 py-3">
+            <dt className="text-slate-500">Team head</dt><dd className="break-all font-semibold text-slate-900">{user?.teamContext?.parentEmail ?? '—'}</dd>
+          </div>
+        )}
+        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 py-3">
+          <dt className="text-slate-500">Approval status</dt><dd className="font-semibold text-slate-900">{statusPlain}</dd>
+        </div>
+        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 py-3">
+          <dt className="text-slate-500">{isMember ? "Your team head's code" : 'Your affiliate code'}</dt><dd className="font-mono font-semibold text-slate-900">{isMember ? (user?.teamContext?.parentCode ?? '—') : (user?.affiliateCode ?? '—')}</dd>
+        </div>
       </dl>
-      <p className="mt-3 text-xs text-slate-500">{isMember ? 'This code is inside every tracking link you make.' : 'This code is inside every tracking link you make — it is how clicks and results are counted as yours.'}</p>
-      <Link to="/onboarding" className="mt-4 inline-block font-semibold text-amber-700 text-sm">Edit onboarding details →</Link>
+      <p className="mt-3 text-xs text-slate-500">{isMember ? "This is your team head's code — it is inside every tracking link you make." : 'This code is inside every tracking link you make — it is how clicks and results are counted as yours.'}</p>
+      <Link to="/onboarding" className={`${btnCls} mt-4 inline-block`}>Edit onboarding details →</Link>
     </Card>
   )
 }
@@ -1117,6 +1187,9 @@ export function AffiliateTeam() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [leaving, setLeaving] = useState(false)
+  // Leaving is destructive and cannot be undone by the member — the
+  // first click only asks, the second click actually leaves.
+  const [confirmLeave, setConfirmLeave] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const load = () => {
     Promise.all([getMyTeamMembers().then(setMembers), getMyTeamInvites().then(setInvites)])
@@ -1170,10 +1243,40 @@ export function AffiliateTeam() {
   if (isMember && user?.teamContext) {
     return (
       <Card title="Your team">
-        <p className="text-sm text-slate-600">You're on {user.teamContext.parentEmail}'s team. Your links earn for the team — payouts go to your team head.</p>
-        <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">You'll lose access to the team's dashboard until an admin approves your own account.</p>
-        <button className={`${btnCls} mt-4`} onClick={leave} disabled={leaving}>{leaving ? 'Leaving…' : 'Leave team'}</button>
-        {error && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+        <div className="space-y-3">
+          <div className="flex items-start gap-3 rounded-xl border border-slate-100 px-3 py-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#1e1b4b] to-[#294ffc] text-white"><Icon name="users" className="h-5 w-5" /></span>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Team head</p>
+              <p className="break-all text-sm font-semibold text-slate-900">{user.teamContext.parentEmail}</p>
+              <p className="text-xs text-slate-500">Team code: <span className="font-mono">{user.teamContext.parentCode}</span></p>
+            </div>
+          </div>
+          <div className="flex items-start gap-3 rounded-xl border border-slate-100 px-3 py-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700"><Icon name="user" className="h-5 w-5" /></span>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">You</p>
+              <p className="break-all text-sm font-semibold text-slate-900">{user.email}</p>
+              <p className="text-xs text-slate-500">Team member</p>
+            </div>
+          </div>
+          <p className="text-sm leading-relaxed text-slate-600">Your links earn for the team — payouts go to your team head.</p>
+        </div>
+        <div className="mt-4 border-t border-slate-100 pt-4">
+          {!confirmLeave ? (
+            <button className="rounded-lg border border-red-300 px-4 py-2.5 text-sm font-semibold text-red-700" onClick={() => setConfirmLeave(true)}>Leave team</button>
+          ) : (
+            <div className="rounded-lg bg-amber-50 px-3 py-3">
+              <p className="text-sm font-semibold text-slate-900">Leave this team?</p>
+              <p className="mt-1 text-sm text-amber-800">You'll lose access to the team's dashboard. Your account stays pending — to use AffiLayer on your own, an admin would need to approve your own application.</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white" onClick={leave} disabled={leaving}>{leaving ? 'Leaving…' : 'Yes, leave the team'}</button>
+                <button className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700" onClick={() => setConfirmLeave(false)}>Stay on the team</button>
+              </div>
+            </div>
+          )}
+          {error && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+        </div>
       </Card>
     )
   }

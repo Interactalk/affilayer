@@ -7,6 +7,7 @@ import { useAuth } from '../lib/auth'
 import { acceptTeamInvite, declineTeamInvite, getMyPendingInvites, saveMyFullName } from '../lib/data'
 import type { TeamInvite } from '../lib/data'
 import { trackEvent } from '../lib/analytics'
+import { COUNTRIES } from '../lib/geo-data'
 import { supabase } from '../lib/supabase'
 import type { Role } from '../lib/types'
 
@@ -206,9 +207,21 @@ export function Register() {
   )
 }
 
+/** Onboarding picks, 29 Nov 2026. Traffic sources are the values the
+ *  old free-text placeholder listed, plus the obvious rest — stored
+ *  comma-joined, the same string shape as before. Categories are the
+ *  site's real verticals from the DB (25 distinct values): sub-variants
+ *  are grouped under their parent label, and every label below is an
+ *  exact DB value — nothing invented. Countries reuse the 195-country
+ *  catalogue in lib/geo-data.ts. */
+const TRAFFIC_SOURCES = ['SEO', 'PPC', 'Social', 'Email', 'Content', 'Video', 'Influencer', 'Display', 'Native', 'Push', 'Other']
+const ONBOARDING_CATEGORIES = ['VPN & Security', 'Finance', 'E-commerce', 'Crypto Payments', 'Marketing Software', 'Telecom', 'Pets', 'Equipment', 'Entertainment', 'Gaming & Software', 'Sweeps', 'Surveys', 'Dating', 'Adult', 'Gambling']
+
 export function Onboarding() {
   const { user, setOnboarding } = useAuth()
   const navigate = useNavigate()
+  const isMember = !!user?.teamContext
+  const [geoFilter, setGeoFilter] = useState('')
   const [form, setForm] = useState({
     fullName: user?.fullName ?? '',
     role: user?.role ?? 'affiliate',
@@ -217,17 +230,36 @@ export function Onboarding() {
     vertical: '',
     geo: '',
     volume: '',
-    // M-5 (walk audit 17 Nov 2026): payouts are USDT (TRC20) only.
-    // The old Bank transfer / PayPal / Wire options promised rails
-    // that do not exist, so there is no choice to offer here.
+    // Bank transfer joined as a second payout method 27 Nov 2026, so
+    // the old "USDT only" note is gone. Onboarding still collects the
+    // USDT wallet only — bank details are added later on the Payouts
+    // page, where the method is picked per request.
     paymentMethod: 'USDT (TRC20)',
     paymentDetails: '',
   })
   const [error, setError] = useState('')
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }))
+  // Multi-pick fields (traffic source, countries) are stored as one
+  // comma-joined string — the same shape the free-text inputs wrote —
+  // so the save flow is unchanged.
+  const splitList = (v: string) => (v ? v.split(',').map((s) => s.trim()).filter(Boolean) : [])
+  const toggleInList = (k: 'trafficSource' | 'geo', value: string) => {
+    setForm((f) => {
+      const current = splitList(f[k])
+      const next = current.includes(value) ? current.filter((v) => v !== value) : [...current, value]
+      return { ...f, [k]: next.join(', ') }
+    })
+  }
+  const trafficPicked = splitList(form.trafficSource)
+  const geoPicked = splitList(form.geo)
+  const geoQuery = geoFilter.trim().toLowerCase()
+  const filteredCountries = COUNTRIES.filter((c) => !geoQuery || c.name.en.toLowerCase().includes(geoQuery) || c.code.toLowerCase().includes(geoQuery))
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
+    // Toggle groups have no native required check — enforce it here.
+    if (trafficPicked.length === 0) { setError('Pick at least one traffic source.'); return }
+    if (geoPicked.length === 0) { setError('Pick at least one country.'); return }
     // Walk audit 20 Nov 2026: the name was collected at registration
     // and here at onboarding and saved nowhere. Registration now
     // stores it via the signup trigger (full_name in user metadata);
@@ -267,21 +299,52 @@ export function Onboarding() {
     <PublicLayout>
       <div className="mx-auto max-w-lg rounded-xl bg-white p-6 text-slate-900">
         <h1 className="text-xl font-bold">Onboarding</h1>
-        <p className="mt-1 text-sm text-slate-500">Tell us about your profile. Your application is reviewed before you can run offers.</p>
+        <p className="mt-1 text-sm text-slate-500">{isMember ? `Tell us about your profile. You're on ${user?.teamContext?.parentEmail}'s team — you can run offers through the team right now, with no approval wait. This helps your team head see how you promote.` : 'Tell us about your profile. We review every application by hand before you can run offers — complete profiles are usually decided the same day.'}</p>
         <form onSubmit={submit} className="mt-4 space-y-3">
-          <p className="text-xs text-slate-500">Fields marked <span className="text-red-500">*</span> are required. Messenger details help us reach you faster during review — they are optional.</p>
+          <p className="text-xs text-slate-500">Fields marked <span className="text-red-500">*</span> are required.</p>
           <div><label className={labelCls} htmlFor="onb-full-name">Full name<span className="text-red-500"> *</span></label><input id="onb-full-name" className={inputCls} required value={form.fullName} onChange={set('fullName')} /></div>
+          {isMember ? (
+            <div><p className={labelCls}>Role</p><p className="text-sm text-slate-700">Affiliate — team member</p></div>
+          ) : (
+            <div>
+              <label className={labelCls} htmlFor="onb-role">Role</label>
+              <select id="onb-role" className={inputCls} value={form.role} onChange={set('role')}>
+                <option value="affiliate">Affiliate</option>
+                <option value="advertiser">Advertiser</option>
+              </select>
+            </div>
+          )}
+          <div><label className={labelCls} htmlFor="onb-company">Company (optional)</label><input id="onb-company" className={inputCls} value={form.company} onChange={set('company')} /></div>
           <div>
-            <label className={labelCls} htmlFor="onb-role">Role</label>
-            <select id="onb-role" className={inputCls} value={form.role} onChange={set('role')}>
-              <option value="affiliate">Affiliate</option>
-              <option value="advertiser">Advertiser</option>
+            <p className={labelCls}>Traffic source<span className="text-red-500"> *</span></p>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Traffic source">
+              {TRAFFIC_SOURCES.map((s) => (
+                <button key={s} type="button" aria-pressed={trafficPicked.includes(s)} onClick={() => toggleInList('trafficSource', s)} className={trafficPicked.includes(s) ? 'rounded-full border border-amber-500 bg-amber-500 px-3 py-1.5 text-sm font-semibold text-white' : 'rounded-full border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:border-amber-400'}>{s}</button>
+              ))}
+            </div>
+            <p className="mt-1 text-xs text-slate-500">Pick all that apply.</p>
+          </div>
+          <div>
+            <label className={labelCls} htmlFor="onb-vertical">Category<span className="text-red-500"> *</span></label>
+            <select id="onb-vertical" className={inputCls} required value={form.vertical} onChange={set('vertical')}>
+              <option value="">Select…</option>
+              {ONBOARDING_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </div>
-          <div><label className={labelCls} htmlFor="onb-company">Company (optional)</label><input id="onb-company" className={inputCls} value={form.company} onChange={set('company')} /></div>
-          <div><label className={labelCls} htmlFor="onb-traffic-source">Traffic source<span className="text-red-500"> *</span></label><input id="onb-traffic-source" className={inputCls} required placeholder="e.g. SEO, PPC, Social, Email, Content" value={form.trafficSource} onChange={set('trafficSource')} /></div>
-          <div><label className={labelCls} htmlFor="onb-vertical">Category<span className="text-red-500"> *</span></label><input id="onb-vertical" className={inputCls} required placeholder="e.g. Finance, E-commerce, SaaS" value={form.vertical} onChange={set('vertical')} /></div>
-          <div><label className={labelCls} htmlFor="onb-geo">Countries you promote in<span className="text-red-500"> *</span></label><input id="onb-geo" className={inputCls} required placeholder="e.g. US, GB, CA" value={form.geo} onChange={set('geo')} /></div>
+          <div>
+            <label className={labelCls} htmlFor="onb-geo-filter">Countries you promote in<span className="text-red-500"> *</span></label>
+            <input id="onb-geo-filter" className={inputCls} placeholder="Search countries…" value={geoFilter} onChange={(e) => setGeoFilter(e.target.value)} />
+            {geoPicked.length > 0 && <p className="mt-1 text-xs text-slate-500">Selected: {geoPicked.join(', ')}</p>}
+            <div className="mt-2 max-h-48 overflow-y-auto rounded-lg border border-slate-200 p-2">
+              {filteredCountries.map((c) => (
+                <label key={c.code} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-50">
+                  <input type="checkbox" checked={geoPicked.includes(c.code)} onChange={() => toggleInList('geo', c.code)} />
+                  <span>{c.name.en} <span className="text-slate-400">({c.code})</span></span>
+                </label>
+              ))}
+              {filteredCountries.length === 0 && <p className="px-2 py-1 text-sm text-slate-500">No countries match that search.</p>}
+            </div>
+          </div>
           <div>
             <label className={labelCls} htmlFor="onb-volume">How many clicks per month (optional)</label>
             <select id="onb-volume" className={inputCls} value={form.volume} onChange={set('volume')}>
@@ -293,12 +356,12 @@ export function Onboarding() {
             </select>
           </div>
           <div>
-            <p className="text-sm text-slate-700"><span className="font-medium">Payout method: USDT (TRC20).</span> AffiLayer pays affiliates in USDT on TRON (TRC20) only — there is no bank transfer, PayPal or wire option. Minimum payout $50, Net-30 on approved balance.</p>
+            <p className="text-sm text-slate-700"><span className="font-medium">Payout method: USDT (TRC20) to start — you can switch to bank transfer later on the Payouts page.</span> AffiLayer pays in USDT on TRON (TRC20) or by bank transfer. Minimum payout $50, Net-30 on approved balance.</p>
           </div>
           <div><label className={labelCls} htmlFor="onb-payment-details">Your USDT wallet address (optional)</label><input id="onb-payment-details" className={inputCls} placeholder="USDT TRC20 wallet address (starts with T)" value={form.paymentDetails} onChange={set('paymentDetails')} /><p className="mt-1 text-xs text-slate-500">You can add or change this later on the Payouts page.</p></div>
-          <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">After you submit, your application goes to review. One step is easy to miss: click the confirmation link in the email we sent when you registered. Without a confirmed email you cannot log in, even after approval.</p>
+          <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{isMember ? "You're on a team — after you submit, you go straight to your dashboard. One step is easy to miss: click the confirmation link in the email we sent when you registered. Without a confirmed email you cannot log in." : 'After you submit, your application goes to review. One step is easy to miss: click the confirmation link in the email we sent when you registered. Without a confirmed email you cannot log in, even after approval.'}</p>
           {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-          <button className={btnCls}>Submit application</button>
+          <button className={btnCls}>{isMember ? 'Save my profile' : 'Submit application'}</button>
         </form>
       </div>
     </PublicLayout>
@@ -368,7 +431,7 @@ export function Pending() {
         {user?.status === 'pending' && user?.emailConfirmed && !user?.teamContext && (
           <p className="mt-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">Email confirmed ✓ — your application is under review. You will be able to use the app once it is approved.</p>
         )}
-        {user?.status === 'pending' && !user?.emailConfirmed && (
+        {user?.status === 'pending' && !user?.emailConfirmed && !user?.teamContext && (
           <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Your application is under review. You will be able to use the app once it is approved. While you wait, make sure your email is confirmed: click the confirmation link we emailed you when you registered. You cannot log in until your email is confirmed, even after approval.</p>
         )}
         {!user && (

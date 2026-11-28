@@ -425,7 +425,12 @@ export function AppLayout({ nav, title }: { nav: DashboardNavItem[]; title: stri
 /** First-steps checklist for a new affiliate or advertiser.
  *  Step 1 is derived from the account's real approval status; the other
  *  steps are checked off by the user and stored in this browser only —
- *  progress here is never presented as network data. */
+ *  progress here is never presented as network data.
+ *  Team members never get the standalone list: they stay pending by
+ *  design and are never paid directly, so their steps are only the
+ *  work that is actually theirs — pick an offer, make a link with the
+ *  team head's code, share it. Member progress is stored under its
+ *  own key ('member'), so it never mixes with standalone progress. */
 const FIRST_STEPS: Record<'affiliate' | 'advertiser', { label: string; desc: string; to: string }[]> = {
   affiliate: [
     { label: 'Complete onboarding', desc: 'Profile, traffic source and payment details — then we review your application.', to: '/onboarding' },
@@ -441,10 +446,18 @@ const FIRST_STEPS: Record<'affiliate' | 'advertiser', { label: string; desc: str
   ],
 }
 
+const MEMBER_FIRST_STEPS: { label: string; desc: string; to: string }[] = [
+  { label: 'Pick an offer', desc: 'Browse offers and find one your audience already wants.', to: '/app/affiliate/offers' },
+  { label: 'Make your first tracking link', desc: 'Build a link with your team head\'s code — clicks and earnings go to the team.', to: '/app/affiliate/tracking-links' },
+  { label: 'Share it and watch reports', desc: 'Clicks and results show up in Reports — they count for the whole team.', to: '/app/affiliate/reports' },
+]
+
 export function FirstSteps({ role }: { role: 'affiliate' | 'advertiser' }) {
   const { user } = useAuth()
-  const steps = FIRST_STEPS[role]
-  const storageKey = `affilayer-first-steps-${role}-${user?.id ?? 'anon'}`
+  const isMember = role === 'affiliate' && !!user?.teamContext
+  const steps = isMember ? MEMBER_FIRST_STEPS : FIRST_STEPS[role]
+  const serverRole = isMember ? 'member' : role
+  const storageKey = `affilayer-first-steps-${serverRole}-${user?.id ?? 'anon'}`
   const [checked, setChecked] = useState<Record<number, boolean>>(() => {
     try {
       return JSON.parse(localStorage.getItem(storageKey) ?? '{}') as Record<number, boolean>
@@ -458,7 +471,7 @@ export function FirstSteps({ role }: { role: 'affiliate' | 'advertiser' }) {
       try { localStorage.setItem(storageKey, JSON.stringify(next)) } catch { /* storage unavailable */ }
       // Save to the account too, so progress follows the affiliate to
       // any device. A failed save is silent — local storage still holds it.
-      saveFirstSteps(role, next).catch(() => undefined)
+      saveFirstSteps(serverRole, next).catch(() => undefined)
       return next
     })
   }
@@ -466,23 +479,26 @@ export function FirstSteps({ role }: { role: 'affiliate' | 'advertiser' }) {
   // browser's copy when both exist); local storage stays the fallback.
   useEffect(() => {
     if (!user) return
-    getFirstSteps(role).then((server) => {
+    getFirstSteps(serverRole).then((server) => {
       if (Object.keys(server).length === 0) return
       setChecked(server)
       try { localStorage.setItem(storageKey, JSON.stringify(server)) } catch { /* storage unavailable */ }
     }).catch(() => undefined)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, role])
-  const doneCount = steps.filter((_, i) => i === 0 ? user?.status === 'approved' : !!checked[i]).length
+  // Members stay pending by design, so no step is auto-derived from
+  // approval — every member step is checked off by the member.
+  const isStepDone = (i: number) => (isMember ? !!checked[i] : i === 0 ? user?.status === 'approved' : !!checked[i])
+  const doneCount = steps.filter((_, i) => isStepDone(i)).length
   return (
     <Card title="First steps" icon="compass" className="border-amber-500/30">
       <p className="text-sm text-slate-600">
-        {doneCount} of {steps.length} done — your path to your first {role === 'affiliate' ? 'payout' : 'customer'}.
+        {doneCount} of {steps.length} done — your path to your first {isMember ? 'result' : role === 'affiliate' ? 'payout' : 'customer'}.
         {' Progress is saved to your account — it follows you to any device.'}
       </p>
       <ol className="mt-3 space-y-2">
         {steps.map((s, i) => {
-          const done = i === 0 ? user?.status === 'approved' : !!checked[i]
+          const done = isStepDone(i)
           return (
             <li key={s.label} className="flex items-start gap-3 rounded-lg border border-slate-100 px-3 py-2">
               <button

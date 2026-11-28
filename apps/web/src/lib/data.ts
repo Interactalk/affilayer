@@ -597,7 +597,7 @@ export async function saveMyFullName(fullName: string): Promise<{ error?: string
  *  copy in local state only), and the read-merge-write below never
  *  drops other keys. Local storage stays as the fallback when the
  *  account save cannot land (no row yet, RLS, or offline). */
-export async function getFirstSteps(role: 'affiliate' | 'advertiser'): Promise<Record<number, boolean>> {
+export async function getFirstSteps(role: 'affiliate' | 'advertiser' | 'member'): Promise<Record<number, boolean>> {
   if (!isSupabaseConfigured || !supabase) return {}
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return {}
@@ -609,7 +609,7 @@ export async function getFirstSteps(role: 'affiliate' | 'advertiser'): Promise<R
   return steps as Record<number, boolean>
 }
 
-export async function saveFirstSteps(role: 'affiliate' | 'advertiser', checked: Record<number, boolean>): Promise<{ error?: string }> {
+export async function saveFirstSteps(role: 'affiliate' | 'advertiser' | 'member', checked: Record<number, boolean>): Promise<{ error?: string }> {
   if (!isSupabaseConfigured || !supabase) return { error: 'Supabase is not configured.' }
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'You are not signed in.' }
@@ -804,6 +804,18 @@ export function offerCommissionLabel(offer: Offer): string {
     const commission = exampleCommission(offer)
     if (commission == null) return 'Rate missing — commission cannot be calculated'
     return `${money(commission, offer.currency)} per sale (${ratePct(offer.rateBps)}% of a ${money(100, offer.currency)} order)`
+  }
+  if (offer.payout <= 0) return `Varies per ${resultNoun(offer.conversionType)}`
+  return `${money(offer.payout, offer.currency)} per ${resultNoun(offer.conversionType)}`
+}
+
+/** Short payout figure for badges — the one number that matters, with
+ *  no example-order maths. CPS shows the rate; flat models show the
+ *  amount per result; variable offers say so. */
+export function offerPayoutBadge(offer: Offer): string {
+  if (offer.payoutModel === 'CPS') {
+    if (offer.rateBps == null) return 'Rate missing'
+    return `${ratePct(offer.rateBps)}% of each sale`
   }
   if (offer.payout <= 0) return `Varies per ${resultNoun(offer.conversionType)}`
   return `${money(offer.payout, offer.currency)} per ${resultNoun(offer.conversionType)}`
