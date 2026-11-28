@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Card, Empty, FirstSteps, Stat } from '../components/layout'
+import { SupportPresence } from '../components/support-chat'
 import { Icon } from '../components/icons'
 import type { IconName } from '../components/icons'
 import { BarChart, LineChart } from '../components/charts'
@@ -137,6 +138,12 @@ export function AffiliateDashboard() {
         <Link to={nextStep.to} className="mt-2 inline-block text-sm font-semibold text-amber-700">{nextStep.link} →</Link>
         <Link to="/app/affiliate/guide" className="ml-4 mt-2 inline-block text-sm font-semibold text-amber-700">Getting-started guide →</Link>
       </div>
+      {/* New-System Phase 1 (1.1 + 1.5): real support presence — the
+          admin-controlled flag, read live. Never a fake green dot, no
+          hours claim (none exist on record), no response-time promise. */}
+      <Card title="Support">
+        <SupportPresence />
+      </Card>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Clicks" value={String(stats.clicks)} sub={isMember ? 'People who clicked your team links' : 'People who clicked your links'} icon="chart" />
         <Stat label="Results" value={String(stats.conversions)} sub="Clicks that turned into a sale, sign-up or install" icon="check" />
@@ -1253,6 +1260,12 @@ export function AffiliateTickets() {
   }
   return (
     <div className="space-y-4">
+      {/* New-System Phase 1 (1.1 + 1.5): the same live presence state
+          as the dashboard — offline means "leave a message", and the
+          form below is that message. */}
+      <Card title="Support">
+        <SupportPresence />
+      </Card>
       <Card title="Message the team">
         <form onSubmit={submit} className="space-y-3">
           <input className={`${inputCls} w-full`} placeholder="Subject" aria-label="Subject" required value={subject} onChange={(e) => setSubject(e.target.value)} />

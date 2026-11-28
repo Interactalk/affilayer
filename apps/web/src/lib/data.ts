@@ -719,16 +719,71 @@ export async function getTickets(): Promise<SupportTicket[]> {
  *  The public contact form uses this — a message must reach the team,
  *  never just localStorage. RLS allows the insert when profile_id is
  *  the caller's own id. */
-export async function createTicket(subject: string, description: string): Promise<{ error?: string }> {
+export async function createTicket(subject: string, description: string): Promise<{ error?: string; id?: string }> {
   if (!isSupabaseConfigured || !supabase) return { error: 'Tickets are not available right now.' }
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Sign in to send a message.' }
-  const { error } = await supabase.from('support_tickets').insert({
+  const { data, error } = await supabase.from('support_tickets').insert({
     profile_id: user.id,
     subject,
     description,
     category: 'contact',
-  })
+  }).select('id').single()
+  return error ? { error: error.message } : { id: (data as { id?: string } | null)?.id ? String((data as { id: string }).id) : undefined }
+}
+
+/** One message inside a support ticket — the in-app chat thread
+ *  (migration 034). The tickets table holds one description only. */
+export interface SupportMessage {
+  id: string
+  ticketId: string
+  sender: 'affiliate' | 'admin' | 'system'
+  body: string
+  createdAt: string
+}
+
+function mapSupportMessage(r: Row): SupportMessage {
+  return {
+    id: String(r.id), ticketId: String(r.ticket_id),
+    sender: (r.sender as SupportMessage['sender']) ?? 'affiliate',
+    body: String(r.body ?? ''), createdAt: String(r.created_at ?? ''),
+  }
+}
+
+/** Live support availability (New-System Phase 1, 1.1): the single
+ *  admin-controlled flag in support_settings (migration 034).
+ *  Default false — no row / no read means offline, never online. */
+export async function getSupportAvailability(): Promise<boolean> {
+  if (!isSupabaseConfigured || !supabase) return false
+  const { data, error } = await supabase.from('support_settings').select('is_available').eq('id', 1).maybeSingle()
+  if (error || !data) return false
+  return (data as { is_available?: boolean }).is_available === true
+}
+
+/** Admin-only (RLS: is_admin()). Flips the flag the dashboard reads. */
+export async function setSupportAvailability(available: boolean): Promise<{ error?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { error: 'Support settings are not available right now.' }
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Sign in first.' }
+  const { error } = await supabase.from('support_settings').update({
+    is_available: available, updated_at: new Date().toISOString(), updated_by: user.id,
+  }).eq('id', 1)
+  return error ? { error: error.message } : {}
+}
+
+/** Messages in one ticket, oldest first. RLS: owner or admin only. */
+export async function getSupportMessages(ticketId: string): Promise<SupportMessage[]> {
+  if (!isSupabaseConfigured || !supabase) return []
+  const { data, error } = await supabase.from('support_messages').select('*').eq('ticket_id', ticketId).order('created_at', { ascending: true })
+  if (error || !data) return []
+  return (data as Row[]).map(mapSupportMessage)
+}
+
+/** Append a message to a ticket. Affiliates may only send as
+ *  'affiliate' on their own tickets (RLS); admins as 'admin'. */
+export async function sendSupportMessage(ticketId: string, body: string, sender: 'affiliate' | 'admin'): Promise<{ error?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { error: 'Messages are not available right now.' }
+  const { error } = await supabase.from('support_messages').insert({ ticket_id: ticketId, sender, body: body.trim() })
   return error ? { error: error.message } : {}
 }
 

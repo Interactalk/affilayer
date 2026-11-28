@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from
 import type { ReactNode } from 'react'
 import { AppLayout, PageLoader } from './components/layout'
 import type { DashboardNavItem } from './components/layout'
+import { SupportChat } from './components/support-chat'
 import { useAuth, roleHome } from './lib/auth'
 import { trackPageview } from './lib/analytics'
 import { supabase } from './lib/supabase'
@@ -247,7 +248,11 @@ function AffiliateLayout() {
   const nav = user?.teamContext
     ? affiliateNav.filter((n) => n.to !== '/app/affiliate/payouts' && n.to !== '/app/affiliate/postbacks')
     : affiliateNav
-  return <AppLayout nav={nav} title="Affiliate" />
+  // New-System Phase 1 (1.2): the in-app support chat rides on every
+  // affiliate page — instant FAQ answers, tickets when a person is
+  // needed. It is affiliate-only; advertisers/admins have their own
+  // screens and do not get the floating widget.
+  return (<><AppLayout nav={nav} title="Affiliate" /><SupportChat /></>)
 }
 
 export default function App() {

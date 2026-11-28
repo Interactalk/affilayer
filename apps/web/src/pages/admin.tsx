@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Card, Empty, Stat } from '../components/layout'
 import { BarChart } from '../components/charts'
-import { buildDailyClickSeries, conversionCommission, creditDepositManually, decideConversion, decidePayout, decideProfile, getAllDeposits, getAuditLogs, getCampaigns, getClicks, getConversions, getLedgerEntries, getNpPayouts, getOffers, getPayouts, getProfiles, getReconciliations, getStats, getTeamSummary, getTickets, offerPayoutLabel, recordProviderCredit, releasePayoutReservation, reverseConversion, setReconciliationStatus, updateOfferStatus } from '../lib/data'
-import type { AuditLogEntry, ProviderReconciliation } from '../lib/data'
+import { buildDailyClickSeries, conversionCommission, creditDepositManually, decideConversion, decidePayout, decideProfile, getAllDeposits, getAuditLogs, getCampaigns, getClicks, getConversions, getLedgerEntries, getNpPayouts, getOffers, getPayouts, getProfiles, getReconciliations, getStats, getSupportAvailability, getSupportMessages, getTeamSummary, getTickets, offerPayoutLabel, recordProviderCredit, releasePayoutReservation, reverseConversion, sendSupportMessage, setReconciliationStatus, setSupportAvailability, updateOfferStatus } from '../lib/data'
+import type { AuditLogEntry, ProviderReconciliation, SupportMessage } from '../lib/data'
 import { executePayout, getCustodyBalance, refreshPayoutStatus, verifyPayout } from '../lib/payments'
 import { NETWORK_SETTINGS } from '../lib/network-settings'
 import { supabase } from '../lib/supabase'
@@ -796,8 +796,38 @@ export function AdminDeposits() {
 export function AdminTickets() {
   const [tickets, setTickets] = useState<SupportTicket[]>([])
   const [error, setError] = useState('')
+  const [available, setAvailable] = useState<boolean | null>(null)
+  const [openThread, setOpenThread] = useState<string | null>(null)
+  const [threads, setThreads] = useState<Record<string, SupportMessage[]>>({})
+  const [replies, setReplies] = useState<Record<string, string>>({})
   const load = () => { getTickets().then(setTickets) }
-  useEffect(() => { load() }, [])
+  useEffect(() => { load(); getSupportAvailability().then(setAvailable) }, [])
+  const flip = async () => {
+    if (available === null) return
+    const r = await setSupportAvailability(!available)
+    if (r.error) { setError(r.error); return }
+    setAvailable(!available)
+    setError('')
+  }
+  const toggleThread = async (t: SupportTicket) => {
+    if (openThread === t.id) { setOpenThread(null); return }
+    setOpenThread(t.id)
+    const ms = await getSupportMessages(t.id)
+    setThreads((th) => ({ ...th, [t.id]: ms }))
+  }
+  const reply = async (t: SupportTicket) => {
+    const body = (replies[t.id] ?? '').trim()
+    if (!body || !supabase) return
+    const r = await sendSupportMessage(t.id, body, 'admin')
+    if (r.error) { setError(r.error); return }
+    setReplies((rp) => ({ ...rp, [t.id]: '' }))
+    const ms = await getSupportMessages(t.id)
+    setThreads((th) => ({ ...th, [t.id]: ms }))
+    if (t.status === 'open') {
+      await supabase.from('support_tickets').update({ status: 'in_progress' }).eq('id', t.id)
+      load()
+    }
+  }
   const advance = async (t: SupportTicket) => {
     if (t.status === 'closed' || !supabase) return
     const next = t.status === 'open' ? 'in_progress' : 'closed'
@@ -807,21 +837,61 @@ export function AdminTickets() {
     load()
   }
   return (
-    <Card title="Support tickets">
-      {error && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-      {tickets.length === 0 ? <Empty text="No tickets yet." /> : tickets.map((t) => (
-        <div key={t.id} className="flex items-center justify-between gap-3 border-b border-slate-100 py-2 text-sm last:border-0">
-          <div>
-            <p className="font-medium">{t.subject} <span className="ml-2 text-slate-500">· {t.status}</span></p>
-            <p className="text-slate-600">{t.message}</p>
-          </div>
-          {t.status !== 'closed' && (
-            <button className={ghostCls} onClick={() => advance(t)}>
-              {t.status === 'open' ? 'Start handling' : 'Close'}
-            </button>
-          )}
+    <div className="space-y-4">
+      {/* New-System Phase 1 (1.1): the availability flag the affiliate
+          dashboard reads live. Default offline; flip it on only when
+          someone is actually watching tickets. No hours are set
+          anywhere, so none are shown — and no response-time promise. */}
+      <Card title="Support availability">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className={`h-2.5 w-2.5 rounded-full ${available ? 'bg-green-600' : 'bg-slate-400'}`} />
+          <p className="text-sm text-slate-700">
+            {available === null ? 'Loading…' : available
+              ? 'Support shows as online on the affiliate dashboard.'
+              : 'Support shows as offline on the affiliate dashboard — affiliates see the leave-a-message form.'}
+          </p>
+          <button className={btnCls} onClick={flip} disabled={available === null}>
+            {available ? 'Mark unavailable' : 'Mark available'}
+          </button>
         </div>
-      ))}
-    </Card>
+        <p className="mt-2 text-xs text-slate-500">Telegram bridge: not connected — no AffiLayer support bot exists yet (migration 034 holds the placeholders). Tickets are answered here until the bridge is provisioned.</p>
+      </Card>
+      <Card title="Support tickets">
+        {error && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+        {tickets.length === 0 ? <Empty text="No tickets yet." /> : tickets.map((t) => (
+          <div key={t.id} className="border-b border-slate-100 py-2 text-sm last:border-0">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="font-medium">{t.subject} <span className="ml-2 text-slate-500">· {t.status}</span></p>
+                <p className="text-slate-600">{t.message}</p>
+              </div>
+              <span className="flex shrink-0 gap-2">
+                <button className={ghostCls} onClick={() => toggleThread(t)}>{openThread === t.id ? 'Hide conversation' : 'Conversation'}</button>
+                {t.status !== 'closed' && (
+                  <button className={ghostCls} onClick={() => advance(t)}>
+                    {t.status === 'open' ? 'Start handling' : 'Close'}
+                  </button>
+                )}
+              </span>
+            </div>
+            {openThread === t.id && (
+              <div className="mt-3 space-y-2 rounded-xl bg-slate-50 px-3 py-3">
+                {(threads[t.id] ?? []).length === 0
+                  ? <p className="text-slate-500">No messages in this ticket yet — the ticket description above is the whole message so far.</p>
+                  : (threads[t.id] ?? []).map((m) => (
+                    <p key={m.id} className="text-slate-700"><span className="font-semibold">{m.sender === 'admin' ? 'Team: ' : 'Affiliate: '}</span>{m.body}</p>
+                  ))}
+                {t.status !== 'closed' && (
+                  <div className="flex gap-2 pt-1">
+                    <input className={`${inputCls} min-w-0 flex-1`} placeholder="Reply…" aria-label="Reply" value={replies[t.id] ?? ''} onChange={(e) => setReplies((rp) => ({ ...rp, [t.id]: e.target.value }))} />
+                    <button className={btnCls} onClick={() => reply(t)}>Reply</button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        ))}
+      </Card>
+    </div>
   )
 }
