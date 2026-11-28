@@ -787,6 +787,125 @@ export async function sendSupportMessage(ticketId: string, body: string, sender:
   return error ? { error: error.message } : {}
 }
 
+// ---------------------------------------------------------------------------
+// New-System Phase 2 — Auto-approval engine, REVIEW MODE ONLY (2.1–2.5).
+// The check scores a signup against the approved rules (email confirmed
+// + no fraud signals) and logs its verdict. It NEVER changes a signup's
+// status: in review mode a human still approves every account through
+// decideProfile. The score does NOT include the Phase 3.1 anti-fraud
+// scoring — that is not live yet, and the mode is review-only because
+// of it. There is also no signup IP or user agent captured today, so
+// per-IP velocity and the bot-UA exclusion cannot run in the score;
+// what runs is the global signup burst + same-domain burst (see
+// migration 035 for the exact gates).
+// ---------------------------------------------------------------------------
+
+export type AutoApprovalMode = 'review' | 'live'
+
+export interface AutoApprovalSettings {
+  autoApproveEnabled: boolean
+  mode: AutoApprovalMode
+  updatedAt: string
+}
+
+export interface AutoApprovalReason {
+  code: string
+  detail: string
+  points: number
+}
+
+export interface AutoApprovalCheck {
+  id: string
+  profileId?: string
+  profileEmail: string
+  verdict: 'would_approve' | 'flagged'
+  score: number
+  reasons: AutoApprovalReason[]
+  emailConfirmed: boolean
+  autoApproveEnabled: boolean
+  mode: AutoApprovalMode
+  createdAt: string
+  createdBy?: string
+}
+
+function mapAutoApprovalCheck(r: Row): AutoApprovalCheck {
+  const reasons = Array.isArray(r.reasons) ? (r.reasons as AutoApprovalReason[]) : []
+  return {
+    id: String(r.id),
+    profileId: typeof r.profile_id === 'string' ? r.profile_id : undefined,
+    profileEmail: String(r.profile_email ?? ''),
+    verdict: r.verdict === 'flagged' ? 'flagged' : 'would_approve',
+    score: typeof r.score === 'number' ? r.score : 0,
+    reasons,
+    emailConfirmed: r.email_confirmed === true,
+    autoApproveEnabled: r.auto_approve_enabled === true,
+    mode: r.mode === 'live' ? 'live' : 'review',
+    createdAt: String(r.created_at ?? ''),
+    createdBy: typeof r.created_by === 'string' ? r.created_by : undefined,
+  }
+}
+
+/** The kill-switch row (migration 035). Default OFF + review mode.
+ *  A missing row / failed read means OFF — never auto-approve. */
+export async function getAutoApprovalSettings(): Promise<AutoApprovalSettings> {
+  const off: AutoApprovalSettings = { autoApproveEnabled: false, mode: 'review', updatedAt: '' }
+  if (!isSupabaseConfigured || !supabase) return off
+  const { data, error } = await supabase.from('auto_approval_settings').select('*').eq('id', 1).maybeSingle()
+  if (error || !data) return off
+  const row = data as Row
+  return {
+    autoApproveEnabled: row.auto_approve_enabled === true,
+    mode: row.mode === 'live' ? 'live' : 'review',
+    updatedAt: String(row.updated_at ?? ''),
+  }
+}
+
+/** Admin-only (RLS: is_admin()). Flips the kill switch (2.5). In review
+ *  mode this changes the stored switch only — the check still approves
+ *  nothing, because the mode gate sits in front of it. */
+export async function setAutoApproveEnabled(enabled: boolean): Promise<{ error?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { error: 'Auto-approval settings are not available right now.' }
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Sign in first.' }
+  const { error } = await supabase.from('auto_approval_settings').update({
+    auto_approve_enabled: enabled, updated_at: new Date().toISOString(), updated_by: user.id,
+  }).eq('id', 1)
+  return error ? { error: error.message } : {}
+}
+
+/** Run the check on one signup (2.1/2.2). Calls the SECURITY DEFINER
+ *  function; the database scores, logs the check row + audit row, and
+ *  returns the verdict. The signup's status is untouched. */
+export async function runAutoApprovalCheck(profileId: string): Promise<{ check?: AutoApprovalCheck; error?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { error: 'Auto-approval check is not available right now.' }
+  const { data, error } = await supabase.rpc('run_auto_approval_check', { p_profile_id: profileId })
+  if (error) return { error: error.message }
+  const r = (data ?? {}) as Row
+  return {
+    check: {
+      id: String(r.check_id ?? ''),
+      profileId,
+      profileEmail: '',
+      verdict: r.verdict === 'flagged' ? 'flagged' : 'would_approve',
+      score: typeof r.score === 'number' ? r.score : 0,
+      reasons: Array.isArray(r.reasons) ? (r.reasons as AutoApprovalReason[]) : [],
+      emailConfirmed: r.email_confirmed === true,
+      autoApproveEnabled: r.auto_approve_enabled === true,
+      mode: r.mode === 'live' ? 'live' : 'review',
+      createdAt: new Date().toISOString(),
+    },
+  }
+}
+
+/** Latest checks, newest first (admin-only by RLS). The review queue
+ *  (2.4) reads this to show each signup's score and flag reasons. */
+export async function getAutoApprovalChecks(limit = 100): Promise<AutoApprovalCheck[]> {
+  if (!isSupabaseConfigured || !supabase) return []
+  const { data, error } = await supabase.from('auto_approval_checks').select('*').order('created_at', { ascending: false }).limit(limit)
+  if (error || !data) return []
+  return (data as Row[]).map(mapAutoApprovalCheck)
+}
+
 /** Rate in basis points as a display percentage: 1000 -> "10", 1250 -> "12.5". */
 function ratePct(rateBps: number): string {
   const p = rateBps / 100

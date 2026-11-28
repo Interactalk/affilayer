@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Card, Empty, Stat } from '../components/layout'
 import { BarChart } from '../components/charts'
-import { buildDailyClickSeries, conversionCommission, creditDepositManually, decideConversion, decidePayout, decideProfile, getAllDeposits, getAuditLogs, getCampaigns, getClicks, getConversions, getLedgerEntries, getNpPayouts, getOffers, getPayouts, getProfiles, getReconciliations, getStats, getSupportAvailability, getSupportMessages, getTeamSummary, getTickets, offerPayoutLabel, recordProviderCredit, releasePayoutReservation, reverseConversion, sendSupportMessage, setReconciliationStatus, setSupportAvailability, updateOfferStatus } from '../lib/data'
-import type { AuditLogEntry, ProviderReconciliation, SupportMessage } from '../lib/data'
+import { buildDailyClickSeries, conversionCommission, creditDepositManually, decideConversion, decidePayout, decideProfile, getAllDeposits, getAuditLogs, getAutoApprovalChecks, getAutoApprovalSettings, getCampaigns, getClicks, getConversions, getLedgerEntries, getNpPayouts, getOffers, getPayouts, getProfiles, getReconciliations, getStats, getSupportAvailability, getSupportMessages, getTeamSummary, getTickets, offerPayoutLabel, recordProviderCredit, releasePayoutReservation, reverseConversion, runAutoApprovalCheck, sendSupportMessage, setAutoApproveEnabled, setReconciliationStatus, setSupportAvailability, updateOfferStatus } from '../lib/data'
+import type { AuditLogEntry, AutoApprovalCheck, AutoApprovalSettings, ProviderReconciliation, SupportMessage } from '../lib/data'
 import { executePayout, getCustodyBalance, refreshPayoutStatus, verifyPayout } from '../lib/payments'
 import { NETWORK_SETTINGS } from '../lib/network-settings'
 import { supabase } from '../lib/supabase'
@@ -589,8 +589,35 @@ export function AdminCompliance() {
   const [error, setError] = useState('')
   const [reasons, setReasons] = useState<Record<string, string>>({})
   const [notice, setNotice] = useState('')
-  useEffect(() => { getProfiles().then(setLiveProfiles) }, [])
+  const [aaSettings, setAaSettings] = useState<AutoApprovalSettings | null>(null)
+  const [aaChecks, setAaChecks] = useState<AutoApprovalCheck[]>([])
+  const [checkingId, setCheckingId] = useState('')
+  const loadChecks = () => { getAutoApprovalChecks().then(setAaChecks); getAutoApprovalSettings().then(setAaSettings) }
+  useEffect(() => { getProfiles().then(setLiveProfiles); loadChecks() }, [])
   const profiles = liveProfiles ?? []
+  const latestCheckByProfile = new Map<string, AutoApprovalCheck>()
+  for (const c of aaChecks) {
+    if (c.profileId && !latestCheckByProfile.has(c.profileId)) latestCheckByProfile.set(c.profileId, c)
+  }
+
+  const flipKillSwitch = async () => {
+    if (!aaSettings) return
+    const r = await setAutoApproveEnabled(!aaSettings.autoApproveEnabled)
+    if (r.error) { setError(r.error); return }
+    setError('')
+    setNotice(`Auto-approve switch is now ${!aaSettings.autoApproveEnabled ? 'ON' : 'OFF'}. Review mode still applies: nothing is approved automatically.`)
+    loadChecks()
+  }
+
+  const runCheck = async (p: Profile) => {
+    setCheckingId(p.id)
+    const r = await runAutoApprovalCheck(p.id)
+    setCheckingId('')
+    if (r.error) { setError(r.error); return }
+    setError('')
+    setNotice(`Check ran for ${p.email}: ${r.check?.verdict === 'flagged' ? `flagged (score ${r.check?.score})` : `passed the rules (score ${r.check?.score})`} — still pending until a person approves.`)
+    loadChecks()
+  }
 
   const decide = async (p: Profile, to: 'approved' | 'rejected') => {
     const reason = (reasons[p.id] ?? '').trim()
@@ -619,6 +646,15 @@ export function AdminCompliance() {
 
   const pending = profiles.filter((p) => p.status === 'pending')
   const decided = profiles.filter((p) => p.status !== 'pending')
+  const flagged = pending.filter((p) => latestCheckByProfile.get(p.id)?.verdict === 'flagged')
+  const checkLine = (p: Profile) => {
+    const c = latestCheckByProfile.get(p.id)
+    if (!c) return 'No check run yet.'
+    const why = c.reasons.length > 0 ? ` — ${c.reasons.map((r) => r.detail).join(' ')}` : ''
+    return c.verdict === 'flagged'
+      ? `Flagged · score ${c.score}/100${why}`
+      : `Passed the rules · score ${c.score}/100 — still needs a person's approval.`
+  }
   const reasonInput = (p: Profile, placeholder: string) => (
     <input className={`${inputCls} w-full`} placeholder={placeholder} aria-label={placeholder} value={reasons[p.id] ?? ''} onChange={(e) => setReasons((r) => ({ ...r, [p.id]: e.target.value }))} />
   )
@@ -626,6 +662,43 @@ export function AdminCompliance() {
     <div className="space-y-4">
       {notice && <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">{notice}</p>}
       {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {/* New-System Phase 2 (2.5): the kill switch. REVIEW MODE — the
+          toggle reads OFF and the engine approves nothing automatically:
+          every check only scores, and a person still approves each
+          account below. The switch stays flippable so the fallback to
+          manual can be proven live; turning it on while the mode is
+          review still approves nothing. Auto-approve switches on only
+          in the later job, after the fraud scoring (Phase 3.1) is live. */}
+      <Card title="Auto-approval — review mode">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className={`h-2.5 w-2.5 rounded-full ${aaSettings?.autoApproveEnabled ? 'bg-amber-500' : 'bg-slate-400'}`} />
+          <p className="text-sm text-slate-700">
+            {aaSettings === null ? 'Loading…' : aaSettings.mode === 'review'
+              ? `Review mode — auto-approve is OFF. The check runs and scores, but no signup is approved automatically. Switch is ${aaSettings.autoApproveEnabled ? 'ON (still approves nothing while the mode is review)' : 'OFF'}.`
+              : aaSettings.autoApproveEnabled
+                ? 'Auto-approve is ON.'
+                : 'Auto-approve is OFF — approvals are manual.'}
+          </p>
+          <button className={btnCls} onClick={flipKillSwitch} disabled={aaSettings === null}>
+            {aaSettings?.autoApproveEnabled ? 'Turn auto-approve off' : 'Turn auto-approve on'}
+          </button>
+        </div>
+        <p className="mt-2 text-xs text-slate-500">Rules: email confirmed + no fraud signals. The score does not yet include the Phase 3.1 fraud scoring (not live yet) — that is why this is review mode. It also has no per-signup IP or browser signal: none is captured at signup today. Every check is logged with its reason, and the log cannot be edited.</p>
+      </Card>
+      <Card title="Flagged signups">
+        <p className="mb-3 text-sm text-slate-500">Signups the check flagged, with the reason shown. Approve or decline with one tap — the decision uses the same approval path as the queue below, so the audit and status behaviour are identical.</p>
+        {flagged.length === 0 ? <Empty text="No flagged signups — nothing the check held back." /> : flagged.map((p) => (
+          <div key={p.id} className="border-b border-slate-100 py-3 last:border-0">
+            <p className="text-sm font-medium">{p.fullName ?? '—'} · {p.email} · {p.role}</p>
+            <p className="mt-1 text-sm text-amber-800">{checkLine(p)}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <div className="min-w-48 flex-1">{reasonInput(p, 'Reason (required to reject)')}</div>
+              <button className={btnCls} onClick={() => decide(p, 'approved')}>Approve</button>
+              <button className={dangerCls} onClick={() => decide(p, 'rejected')}>Reject</button>
+            </div>
+          </div>
+        ))}
+      </Card>
       <Card title="KYC review queue">
         <p className="mb-3 text-sm text-slate-500">Accounts pending review cannot run offers until approved. Rejection and suspension always need a written reason, and every decision is recorded in the audit log.</p>
         {pending.length === 0 ? <Empty text="No accounts waiting for review." /> : pending.map((p) => (
@@ -635,8 +708,10 @@ export function AdminCompliance() {
               Traffic: {p.trafficSource ?? '—'} · Vertical: {p.vertical ?? '—'} · GEO: {p.geo ?? '—'} ·
               Volume: {p.volume ?? '—'} · Payment: {p.paymentMethod ?? '—'}
             </p>
+            <p className="mt-1 text-sm text-slate-600">Auto-approval check: {checkLine(p)}</p>
             <div className="mt-2 flex flex-wrap gap-2">
               <div className="min-w-48 flex-1">{reasonInput(p, 'Reason (required to reject)')}</div>
+              <button className={ghostCls} onClick={() => runCheck(p)} disabled={checkingId === p.id}>{checkingId === p.id ? 'Checking…' : 'Run check'}</button>
               <button className={btnCls} onClick={() => decide(p, 'approved')}>Approve</button>
               <button className={dangerCls} onClick={() => decide(p, 'rejected')}>Reject</button>
             </div>
@@ -662,6 +737,7 @@ export function AdminCompliance() {
           <li>Offer terms must state the conversion definition, payout model and traffic rules.</li>
           <li>Accounts pending review cannot run offers until approved.</li>
           <li>Fraud signals are reviewed by a person; no conversion is auto-rejected.</li>
+          <li>Auto-approval runs in review mode: the check scores a signup, a person still approves it, and the check log cannot be edited.</li>
           <li>Ledger entries are immutable; corrections are made by reversing and re-issuing, not by editing.</li>
         </ul>
       </Card>
