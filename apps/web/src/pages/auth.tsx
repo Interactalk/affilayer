@@ -126,7 +126,7 @@ export function Register() {
         </p>
         <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
           Free to join. Every application is reviewed by a person — complete profiles are usually decided the same day.
-          {role === 'affiliate' && ' Affiliates: $50 minimum payout, paid in USDT, Net-30. No website needed — a traffic source we can verify is enough.'}
+          {role === 'affiliate' && ' Affiliates: $50 minimum payout, paid in USDT or by bank transfer, Net-30. No website needed — a traffic source we can verify is enough.'}
         </p>
         {done ? (
           <div className="mt-4">

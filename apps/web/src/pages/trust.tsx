@@ -166,7 +166,7 @@ export function Trust() {
             never be paid twice.
           </p>
           <p>
-            Affiliates are paid on the published terms — Net-30, in USDT — and advertisers pay
+            Affiliates are paid on the published terms — Net-30, in USDT or by bank transfer — and advertisers pay
             only for conversions they have reviewed.
           </p>
         </div>

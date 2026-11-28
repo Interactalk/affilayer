@@ -1389,7 +1389,7 @@ const PUBLIC_OFFERS: {
     rate: '40% of sale',
     conversion: 'per new subscription sale',
     note: 'VPN subscriptions. You earn 40% of each new subscription sale.',
-    earn: 'Share your link → a visitor buys a subscription → you earn 40% of the sale → paid in USDT, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor buys a subscription → you earn 40% of the sale → paid in USDT or by bank transfer, $50 minimum, Net-30.',
   },
   {
     name: 'Surfshark',
@@ -1398,7 +1398,7 @@ const PUBLIC_OFFERS: {
     rate: '40% of sale',
     conversion: 'per website purchase',
     note: 'VPN subscriptions. You earn 40% of each website purchase.',
-    earn: 'Share your link → a visitor buys → you earn 40% of the purchase → paid in USDT, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor buys → you earn 40% of the purchase → paid in USDT or by bank transfer, $50 minimum, Net-30.',
   },
   {
     name: 'NordPass',
@@ -1407,7 +1407,7 @@ const PUBLIC_OFFERS: {
     rate: '30% of sale',
     conversion: 'per new subscription sale',
     note: 'Password manager subscriptions. You earn 30% of each new subscription sale.',
-    earn: 'Share your link → a visitor buys a subscription → you earn 30% of the sale → paid in USDT, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor buys a subscription → you earn 30% of the sale → paid in USDT or by bank transfer, $50 minimum, Net-30.',
   },
   {
     name: 'Sucuri',
@@ -1416,7 +1416,7 @@ const PUBLIC_OFFERS: {
     rate: '$57.25 per sale',
     conversion: 'per sale',
     note: 'Website security plans. $57.25 per sale on the Basic plan; higher plans pay more.',
-    earn: 'Share your link → a visitor buys a plan → you earn $57.25 per sale → paid in USDT, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor buys a plan → you earn $57.25 per sale → paid in USDT or by bank transfer, $50 minimum, Net-30.',
   },
   {
     name: 'NOWPayments',
@@ -1425,7 +1425,7 @@ const PUBLIC_OFFERS: {
     rate: '25% of fees collected',
     conversion: 'per referred merchant',
     note: 'Crypto payment processing for businesses. You earn 25% of the fees from merchants you refer.',
-    earn: 'Share your link → a business signs up and takes payments → you earn 25% of the fees → paid in USDT, $50 minimum, Net-30.',
+    earn: 'Share your link → a business signs up and takes payments → you earn 25% of the fees → paid in USDT or by bank transfer, $50 minimum, Net-30.',
   },
 ]
 
@@ -1510,7 +1510,7 @@ export function Offers() {
       <Slogan className="mt-4">Real rates, shown before you sign up.</Slogan>
       <p className="mt-4 max-w-3xl text-slate-300">
         Five live offers, with the real rate on each one — no login needed
-        to see them. Payouts are in USDT, $50 minimum, Net-30 on approved
+        to see them. Payouts are in USDT or by bank transfer, $50 minimum, Net-30 on approved
         balance. Joining is free, and every application is reviewed by a
         person — complete profiles are usually decided the same day.
       </p>
@@ -1523,7 +1523,7 @@ export function Offers() {
       <PageHighlights
         items={[
           { icon: 'tag', text: 'The rate you see is the rate you get — every offer below shows its real affiliate payout before you sign up.' },
-          { icon: 'wallet', text: 'Payouts in USDT, $50 minimum, Net-30 on approved balance.' },
+          { icon: 'wallet', text: 'Payouts in USDT or by bank transfer, $50 minimum, Net-30 on approved balance.' },
           { icon: 'check', text: 'Every offer needs approval before you can run it — apply after you register and we review your application.' },
         ]}
       />
@@ -1633,7 +1633,7 @@ export function Pricing() {
               offer — for example 40% of the sale on NordVPN and
               Surfshark, 30% on NordPass, $57.25 per Sucuri sale, 25% of the
               fees on NOWPayments. After that date the rates on the
-              offers page will show the new figures. Payouts stay in USDT,
+              offers page will show the new figures. Payouts stay in USDT or by bank transfer,
               $50 minimum, Net-30 on approved balance.
             </p>
           </div>
