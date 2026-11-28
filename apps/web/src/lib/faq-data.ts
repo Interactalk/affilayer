@@ -45,6 +45,10 @@ export const FAQ_GROUPS: { group: string; items: { q: string; a: string }[] }[] 
         a: 'Common reasons are an incomplete profile, a traffic source we cannot verify, or a mismatch with the verticals and GEOs we currently serve. The decision message on your approval page says what to fix, and you can re-apply after updating your profile.',
       },
       {
+        q: 'How do I delete my account?',
+        a: 'Write to support@affilayer.com and ask us to delete your account. We delete your account data once our accounting and audit duties allow it — ledger records we must keep for accounting are kept, and we will tell you what has to be kept and why.',
+      },
+      {
         q: 'When do my statistics and payments appear?',
         a: 'Clicks appear in your reports as they are recorded. Conversions appear as pending once attributed, and move to approved, rejected or reversed after review. Earnings become payable only from approved conversions in the commission ledger.',
       },
@@ -110,6 +114,10 @@ export const FAQ_GROUPS: { group: string; items: { q: string; a: string }[] }[] 
         q: 'How do I get approved on a CPA network?',
         a: 'Complete your profile, show a traffic source we can verify, and match the verticals and GEOs the network serves. Our team reviews every application — there is no fixed approval time and no instant approval. If an application is declined, the decision message says what to fix and you can re-apply.',
       },
+      {
+        q: 'My link gets clicks but no results — why?',
+        a: 'A result only counts when the visitor completes the action the offer pays for — a purchase, a sign-up or an install. Clicks alone pay nothing on most offers. Check that the offer fits your audience: the right country, the right device, and a traffic source the offer allows. A link shared to the wrong country or the wrong device gets clicks that can never turn into results.',
+      },
     ],
   },
   {
@@ -126,6 +134,14 @@ export const FAQ_GROUPS: { group: string; items: { q: string; a: string }[] }[] 
       {
         q: 'Is there a minimum payout?',
         a: '$50. Balances below $50 stay in your account until they reach it. Payouts are paid in USDT (TRC20) or by bank transfer and become payable Net-30 — 30 days after the end of the month in which the commissions were approved.',
+      },
+      {
+        q: 'Are there fees on payouts?',
+        a: 'No. AffiLayer charges no fee on either payout method — USDT (TRC20) or bank transfer — and the rate shown on an offer is the rate paid on approved conversions. Your own bank may charge its own fees for receiving a transfer; that is outside AffiLayer.',
+      },
+      {
+        q: 'My payout is late — what do I do?',
+        a: 'Payouts are paid by hand after review, so allow time for the review to happen. If the date your money became payable has passed and nothing has arrived, open a ticket with the payout date and amount and the team will check it.',
       },
     ],
   },

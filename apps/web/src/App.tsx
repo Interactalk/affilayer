@@ -55,6 +55,7 @@ const AffiliateProfile = lazy(() => import('./pages/affiliate').then((m) => ({ d
 const AffiliateTickets = lazy(() => import('./pages/affiliate').then((m) => ({ default: m.AffiliateTickets })))
 const AffiliateTeam = lazy(() => import('./pages/affiliate').then((m) => ({ default: m.AffiliateTeam })))
 const AffiliateGuide = lazy(() => import('./pages/affiliate').then((m) => ({ default: m.AffiliateGuide })))
+const AffiliateFaq = lazy(() => import('./pages/affiliate').then((m) => ({ default: m.AffiliateFaq })))
 const AdvertiserDashboard = lazy(() => import('./pages/advertiser').then((m) => ({ default: m.AdvertiserDashboard })))
 const AdvertiserCampaigns = lazy(() => import('./pages/advertiser').then((m) => ({ default: m.AdvertiserCampaigns })))
 const AdvertiserCreateOffer = lazy(() => import('./pages/advertiser').then((m) => ({ default: m.AdvertiserCreateOffer })))
@@ -99,25 +100,32 @@ function AppHome() {
   return <Navigate to={roleHome(user.role)} replace />
 }
 
+/** Affiliate nav, grouped (Phase 1.6). Dashboard first, Getting
+ *  started second — that 2nd position is the onboarding advantage,
+ *  so it stays ungrouped at the top and is NOT buried inside Help.
+ *  Money: Earnings, Payouts. Grow: Offers, Smartlink, My campaigns,
+ *  Tracking links. Track: Reports and the notification setup page.
+ *  Account: Team, Profile. Help: Tickets, FAQ. */
 const affiliateNav: DashboardNavItem[] = [
   { to: '/app/affiliate', label: 'Dashboard', icon: 'grid' },
   { to: '/app/affiliate/guide', label: 'Getting started', icon: 'compass' },
-  { to: '/app/affiliate/offers', label: 'Offers', icon: 'tag' },
+  { to: '/app/affiliate/offers', label: 'Offers', icon: 'tag', group: 'Grow' },
   // Pillar item: the Dating Smartlink — one link with 1,000+ dating
   // offers inside (offer 4862c284-05cf-4fe2-ab6f-ae290473ca91, verified
   // from the DB 27 Nov 2026). Members see it too: AffiliateLayout only
   // hides Payouts and Postbacks for members, and members generate links
   // with the team head's code.
-  { to: '/app/affiliate/offers/4862c284-05cf-4fe2-ab6f-ae290473ca91', label: 'Smartlink', icon: 'link' },
-  { to: '/app/affiliate/my-campaigns', label: 'My campaigns', icon: 'megaphone' },
-  { to: '/app/affiliate/team', label: 'Team', icon: 'users' },
-  { to: '/app/affiliate/tracking-links', label: 'Tracking links', icon: 'link' },
-  { to: '/app/affiliate/reports', label: 'Reports', icon: 'chart' },
-  { to: '/app/affiliate/postbacks', label: 'Postbacks', icon: 'send' },
-  { to: '/app/affiliate/earnings', label: 'Earnings', icon: 'wallet' },
-  { to: '/app/affiliate/payouts', label: 'Payouts', icon: 'banknote' },
-  { to: '/app/affiliate/profile', label: 'Profile', icon: 'user' },
-  { to: '/app/affiliate/tickets', label: 'Tickets', icon: 'ticket' },
+  { to: '/app/affiliate/offers/4862c284-05cf-4fe2-ab6f-ae290473ca91', label: 'Smartlink', icon: 'link', group: 'Grow' },
+  { to: '/app/affiliate/my-campaigns', label: 'My campaigns', icon: 'megaphone', group: 'Grow' },
+  { to: '/app/affiliate/tracking-links', label: 'Tracking links', icon: 'link', group: 'Grow' },
+  { to: '/app/affiliate/earnings', label: 'Earnings', icon: 'wallet', group: 'Money' },
+  { to: '/app/affiliate/payouts', label: 'Payouts', icon: 'banknote', group: 'Money' },
+  { to: '/app/affiliate/reports', label: 'Reports', icon: 'chart', group: 'Track' },
+  { to: '/app/affiliate/postbacks', label: 'Postbacks', icon: 'send', group: 'Track' },
+  { to: '/app/affiliate/team', label: 'Team', icon: 'users', group: 'Account' },
+  { to: '/app/affiliate/profile', label: 'Profile', icon: 'user', group: 'Account' },
+  { to: '/app/affiliate/tickets', label: 'Tickets', icon: 'ticket', group: 'Help' },
+  { to: '/app/affiliate/faq', label: 'FAQ', icon: 'search', group: 'Help' },
 ]
 
 const advertiserNav: DashboardNavItem[] = [
@@ -319,6 +327,7 @@ export default function App() {
             <Route path="payouts" element={<AffiliatePayouts />} />
             <Route path="profile" element={<AffiliateProfile />} />
             <Route path="tickets" element={<AffiliateTickets />} />
+            <Route path="faq" element={<AffiliateFaq />} />
           </Route>
           {/* Advertiser */}
           <Route path="/app/advertiser" element={<RequireAuth roles={['advertiser']}><AppLayout nav={advertiserNav} title="Advertiser" /></RequireAuth>}>

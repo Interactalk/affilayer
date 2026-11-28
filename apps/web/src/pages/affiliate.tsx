@@ -10,6 +10,7 @@ import { acceptTeamInvite, applyToOffer, cancelTeamInvite, conversionCommission,
 import type { OfferApplication, PostbackConfig, ReportFilters, TeamInvite, TeamMember } from '../lib/data'
 import { looksLikeTrc20, validatePayoutAddress } from '../lib/payments'
 import { NETWORK_SETTINGS } from '../lib/network-settings'
+import { FAQ_GROUPS } from '../lib/faq-data'
 import { smartLink, trackingLink } from '../lib/tracking'
 import { trackEvent } from '../lib/analytics'
 import type { BankDetails, Click, CommissionLedgerEntry, Conversion, NpPayout, Offer, PayoutRequest, PayoutWallet, SupportTicket } from '../lib/types'
@@ -258,6 +259,13 @@ export function AffiliateGuide() {
           <p className="mt-3 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-800">You are on a team — your team head handles approval and payouts. Your steps are below: pick an offer, make a link with the team's code, and share it.</p>
         )}
       </Card>
+      <Card title="How we work">
+        <p className="text-sm leading-relaxed text-slate-600">
+          Register → confirm your email → your application is reviewed by hand → make a tracking link → share it →
+          results are recorded → payout on Net-30. That is the whole path — no step is skipped and no step is automatic.
+        </p>
+        <Link to="/how-it-works" className="mt-3 inline-block text-sm font-semibold text-amber-700">Read how it works, step by step →</Link>
+      </Card>
       {shownSteps.map((s, i) => {
         // Honest progress only: the one step with tracked real state
         // is email confirmation. Every other step shows as a plain
@@ -277,8 +285,11 @@ export function AffiliateGuide() {
         )
       })}
       <Card title="Stuck on a step?">
-        <p className="text-sm leading-relaxed text-slate-600">Open a ticket and a person will answer — describe what you tried and what you saw.</p>
-        <Link to="/app/affiliate/tickets" className="mt-3 inline-block rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700">Open a ticket →</Link>
+        <p className="text-sm leading-relaxed text-slate-600">Check the FAQ first — most money and account questions are answered there. Otherwise open a ticket and a person will answer — describe what you tried and what you saw.</p>
+        <div className="mt-3 flex flex-wrap gap-3">
+          <Link to="/app/affiliate/faq" className="inline-block rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700">Read the FAQ →</Link>
+          <Link to="/app/affiliate/tickets" className="inline-block rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700">Open a ticket →</Link>
+        </div>
       </Card>
     </div>
   )
@@ -303,6 +314,18 @@ const isGamblingOffer = (o: Offer) => o.vertical === 'Gambling'
 
 function countriesText(o: Offer): string {
   return !o.countries || o.countries.length === 0 || o.countries.includes('ALL') ? 'All countries' : o.countries.join(', ')
+}
+
+/** Per-offer targeting, from the offer row only (Phase 1.4): countries,
+ *  devices, payout model and the action that earns. There is no OS
+ *  column on offers, so no OS is shown — devices is what the row
+ *  holds. CR/EPC are deliberately NOT shown: with 39 clicks and 12
+ *  conversions network-wide, no per-offer rate is real enough to
+ *  print. */
+function offerTargeting(o: Offer): string {
+  const devices = !o.devices || o.devices.length === 0 ? 'All devices' : o.devices.join(', ')
+  const action = resultNoun(o.conversionType) === 'result' ? 'a completed action' : `a ${resultNoun(o.conversionType)}`
+  return `${devices} · ${o.payoutModel} · Pays per ${action}`
 }
 
 /** Small mark per offer on the dashboard card — a shield for security
@@ -443,6 +466,7 @@ export function AffiliateOffers() {
                   <p className="mt-2 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-800">{SMARTLINK_LINE}</p>
                 )}
                 <p className="mt-2 text-sm text-slate-500">{o.vertical ?? '—'} · {countriesText(o)}</p>
+                <p className="mt-1 text-sm text-slate-500" title="Who this offer accepts: devices, payout model, and the action that earns.">{offerTargeting(o)}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Link to={`/app/affiliate/offers/${o.id}`} className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700">View</Link>
                   <Link to={`/app/affiliate/tracking-links?offer=${o.id}`} className={btnCls}>Get tracking link</Link>
@@ -775,6 +799,39 @@ export function AffiliateTrackingLinks() {
   )
 }
 
+/** "Show hint" for the stats tables (Phase 1.5): the words report
+ *  tables use, in plain words. Copy only — no numbers, no new
+ *  columns. On AffiLayer your reports show Clicks and Results; the
+ *  other words are the ones networks use in report tables, so you
+ *  know them when you meet them. */
+function StatsHint() {
+  const [open, setOpen] = useState(false)
+  const terms: [string, string][] = [
+    ['Hits', 'Every time a link is opened — the same person opening it twice counts twice.'],
+    ['uHits (unique hits)', 'Each person counted once, no matter how many times they open the link.'],
+    ['Clicks', 'People who clicked your tracking link and were sent on to the offer.'],
+    ['CR (conversion rate)', 'Results out of clicks. 2 results from 100 clicks is a 2% rate.'],
+    ['EPC (earnings per click)', 'Money earned divided by clicks. $10 earned from 100 clicks is $0.10 per click.'],
+    ['EPM (earnings per thousand)', 'Money earned per 1,000 clicks — the same idea as EPC, scaled up.'],
+    ['Decl. (declined)', 'Results the advertiser turned down on review. They pay nothing.'],
+    ['Adj. (adjustments)', 'Changes made after review — a result’s amount corrected, or a result taken back.'],
+  ]
+  return (
+    <div className="mb-3">
+      <button type="button" className="text-sm font-semibold text-amber-700" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+        {open ? 'Hide hint ↑' : 'Show hint — what do these words mean?'}
+      </button>
+      {open && (
+        <dl className="mt-2 space-y-1.5 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">
+          {terms.map(([term, def]) => (
+            <div key={term} className="flex flex-wrap gap-x-2"><dt className="font-semibold text-slate-900">{term}</dt><dd>{def}</dd></div>
+          ))}
+        </dl>
+      )}
+    </div>
+  )
+}
+
 export function ReportFiltersForm({ filters, setFilters }: { filters: ReportFilters; setFilters: (f: ReportFilters) => void }) {
   const { data: offers } = useLoad(getOffers, [] as Offer[])
   return (
@@ -832,9 +889,10 @@ export function AffiliateReports() {
         </div>
       </Card>
       <Card title="By offer">
+        <StatsHint />
         {byOffer.length === 0 ? <><Empty text="No clicks or results yet for these filters." /><p className="text-center text-sm"><Link to="/app/affiliate/tracking-links" className="font-semibold text-amber-700">Make your first tracking link →</Link></p></> : (
           <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm">
-            <thead><tr className="text-left text-slate-500"><th className="py-2">Offer</th><th>Clicks</th><th>Results</th></tr></thead>
+            <thead><tr className="text-left text-slate-500"><th className="py-2" title="The offer the clicks and results belong to.">Offer</th><th title="People who clicked your tracking link for this offer and were sent on to it.">Clicks</th><th title="Clicks that turned into a sale, sign-up or install.">Results</th></tr></thead>
             {/* Walk audit 20 Nov 2026: show the offer name, not the bare UUID. */}
             <tbody>{byOffer.map(([id, v]) => <tr key={id} className="border-t border-slate-100"><td className="py-2">{offers.find((o) => o.id === id)?.name ?? id}</td><td>{v.clicks}</td><td>{v.convs}</td></tr>)}</tbody>
           </table></div>
@@ -903,9 +961,10 @@ export function AffiliateEarnings() {
         <Stat label="Not paid" value={String(convs.filter((c) => c.status === 'rejected' || c.status === 'reversed').length)} sub="Results the advertiser did not approve" icon="alert" />
       </div>
       <Card title="Results">
+        <StatsHint />
         {convs.length === 0 ? <><Empty text="No results yet." /><p className="text-center text-sm"><Link to="/app/affiliate/tracking-links" className="font-semibold text-amber-700">Make a tracking link for an offer, share it, and your sales and sign-ups will show up here →</Link></p></> : (
           <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm">
-            <thead><tr className="text-left text-slate-500"><th className="py-2">Date</th><th>Offer</th><th>Commission</th><th>Status</th></tr></thead>
+            <thead><tr className="text-left text-slate-500"><th className="py-2" title="The day the result was recorded.">Date</th><th title="The offer the result came from.">Offer</th><th title="The commission for this result — from the ledger, not the sale value.">Commission</th><th title="Pending means waiting for review; approved means it earns; rejected or reversed means it pays nothing.">Status</th></tr></thead>
             {/* Walk audit 26 Nov 2026: show the offer name, not the bare UUID. */}
             <tbody>{convs.map((c) => <tr key={c.id} className="border-t border-slate-100"><td className="py-2">{c.createdAt.slice(0, 10)}</td><td>{offers.find((o) => o.id === c.offerId)?.name ?? 'Unknown offer'}</td><td>${conversionCommission(c, ledger, offers).toFixed(2)} {c.currency}</td><td>{c.status}</td></tr>)}</tbody>
           </table></div>
@@ -1133,6 +1192,46 @@ export function AffiliateProfile() {
       <p className="mt-3 text-xs text-slate-500">{isMember ? "This is your team head's code — it is inside every tracking link you make." : 'This code is inside every tracking link you make — it is how clicks and results are counted as yours.'}</p>
       <Link to="/onboarding" className={`${btnCls} mt-4 inline-block`}>Edit onboarding details →</Link>
     </Card>
+  )
+}
+
+/** In-app FAQ (Phase 1.1 + 1.2): the same answers as the public FAQ
+ *  page, from the same source (FAQ_GROUPS in lib/faq-data.ts), so
+ *  the two can never drift apart. Payout terms up front, in plain
+ *  words: Net-30, $50 minimum, USDT (TRC20) or bank transfer,
+ *  manual and admin-approved, no fee on either method. */
+export function AffiliateFaq() {
+  return (
+    <div className="space-y-4">
+      <Card title="Getting paid — the short version">
+        <p className="text-sm leading-relaxed text-slate-600">
+          Payouts are manual and admin-approved. Approved commissions become payable 30 days after the end of the
+          month they were approved in — that is Net-30. Once your payable balance passes $50, request a payout
+          from the Payouts page, in USDT (TRC20) or by bank transfer. AffiLayer charges no fee on either method.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-3">
+          <Link to="/app/affiliate/payouts" className={`${btnCls} inline-block`}>Go to Payouts →</Link>
+          <Link to="/app/affiliate/earnings" className="inline-block rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700">See your earnings →</Link>
+        </div>
+      </Card>
+      {FAQ_GROUPS.map((g) => (
+        <section key={g.group}>
+          <h2 className="mb-2 text-lg font-bold text-slate-900">{g.group}</h2>
+          <div className="space-y-3">
+            {g.items.map((item) => (
+              <details key={item.q} className="rounded-xl bg-white p-4 text-slate-900 shadow-sm">
+                <summary className="cursor-pointer font-semibold">{item.q}</summary>
+                <p className="mt-2 text-sm leading-relaxed text-slate-600">{item.a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+      ))}
+      <Card title="Still stuck?">
+        <p className="text-sm leading-relaxed text-slate-600">Open a ticket and a person will answer — describe what you tried and what you saw.</p>
+        <Link to="/app/affiliate/tickets" className="mt-3 inline-block rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700">Open a ticket →</Link>
+      </Card>
+    </div>
   )
 }
 

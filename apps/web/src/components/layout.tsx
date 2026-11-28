@@ -343,7 +343,48 @@ export function Stat({ label, value, sub, icon }: { label: string; value: string
   )
 }
 
-export type DashboardNavItem = { to: string; label: string; icon: IconName }
+export type DashboardNavItem = { to: string; label: string; icon: IconName; group?: string }
+
+/** One nav entry, rendered the same in the sidebar and the mobile menu. */
+function DashboardNavLink({ n, mobile, onNavigate }: { n: DashboardNavItem; mobile?: boolean; onNavigate?: () => void }) {
+  return (
+    <NavLink
+      key={n.to}
+      to={n.to}
+      end
+      onClick={onNavigate}
+      className={({ isActive }) => mobile
+        ? `flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm ${isActive ? 'bg-slate-800 font-semibold text-white' : 'text-slate-300 hover:bg-slate-800/60 hover:text-white'}`
+        : `flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm ${isActive ? 'bg-amber-100 font-semibold text-[#0B1220] shadow-[inset_4px_0_0_#F59E0B]' : 'text-slate-700 hover:bg-slate-100 hover:text-amber-700'}`}
+    >
+      <Icon name={n.icon} className="h-4 w-4 shrink-0" />
+      {n.label}
+    </NavLink>
+  )
+}
+
+/** Grouped nav list: items with the same `group` render under one
+ *  small heading; ungrouped items render plain, in order. Groups
+ *  never reorder items — they only label the runs that are already
+ *  in the right order (Dashboard first, Getting started second). */
+function DashboardNavList({ nav, mobile, onNavigate }: { nav: DashboardNavItem[]; mobile?: boolean; onNavigate?: () => void }) {
+  const out: ReactNode[] = []
+  let lastGroup: string | undefined
+  nav.forEach((n) => {
+    if (n.group !== lastGroup) {
+      lastGroup = n.group
+      if (n.group) {
+        out.push(
+          <p key={`group-${n.group}`} className={mobile ? 'px-3 pb-1 pt-3 text-xs font-bold uppercase tracking-wide text-slate-500' : 'px-3 pb-1 pt-3 text-xs font-bold uppercase tracking-wide text-slate-400 first:pt-1'}>
+            {n.group}
+          </p>,
+        )
+      }
+    }
+    out.push(<DashboardNavLink key={n.to} n={n} mobile={mobile} onNavigate={onNavigate} />)
+  })
+  return <>{out}</>
+}
 
 export function AppLayout({ nav, title }: { nav: DashboardNavItem[]; title: string }) {
   const { user, signOut } = useAuth()
@@ -385,18 +426,7 @@ export function AppLayout({ nav, title }: { nav: DashboardNavItem[]; title: stri
         {menuOpen && (
           <nav className="border-t border-slate-800 px-4 py-3 md:hidden" aria-label="Dashboard">
             <div className="grid gap-1">
-              {nav.map((n) => (
-                <NavLink
-                  key={n.to}
-                  to={n.to}
-                  end
-                  onClick={() => setMenuOpen(false)}
-                  className={({ isActive }) => `flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm ${isActive ? 'bg-slate-800 font-semibold text-white' : 'text-slate-300 hover:bg-slate-800/60 hover:text-white'}`}
-                >
-                  <Icon name={n.icon} className="h-4 w-4 shrink-0" />
-                  {n.label}
-                </NavLink>
-              ))}
+              <DashboardNavList nav={nav} mobile onNavigate={() => setMenuOpen(false)} />
             </div>
           </nav>
         )}
@@ -404,12 +434,7 @@ export function AppLayout({ nav, title }: { nav: DashboardNavItem[]; title: stri
       <div className="mx-auto flex max-w-7xl gap-6 px-4 py-6">
         <aside className="hidden w-56 shrink-0 md:block">
           <nav className="sticky top-[68px] space-y-1 rounded-xl bg-white p-3 shadow-sm" aria-label="Dashboard">
-            {nav.map((n) => (
-              <NavLink key={n.to} to={n.to} end className={({ isActive }) => `flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm ${isActive ? 'bg-amber-100 font-semibold text-[#0B1220] shadow-[inset_4px_0_0_#F59E0B]' : 'text-slate-700 hover:bg-slate-100 hover:text-amber-700'}`}>
-                <Icon name={n.icon} className="h-4 w-4 shrink-0" />
-                {n.label}
-              </NavLink>
-            ))}
+            <DashboardNavList nav={nav} />
           </nav>
         </aside>
         <main id="main-content" className="min-w-0 flex-1">
