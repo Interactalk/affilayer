@@ -258,7 +258,7 @@ export function AdvertiserBilling() {
     getMyDeposits().then(setDeposits)
     getMyAdvertiserBalances().then(setBalances)
     const q = new URLSearchParams(window.location.search)
-    if (q.get('deposit') === 'success') setNotice('Payment received — your balance updates once NOWPayments confirms it (usually a few minutes).')
+    if (q.get('deposit') === 'success') setNotice('Payment received — your balance updates once the payment is confirmed (usually a few minutes).')
     if (q.get('deposit') === 'cancelled') setNotice('Deposit cancelled — nothing was charged.')
   }, [])
   const balanceUsd = balances.find((b) => b.currency === 'USD')?.balance ?? 0
@@ -272,13 +272,13 @@ export function AdvertiserBilling() {
     setBusy(false)
     if (r.error) { setError(r.error); return }
     const url = typeof r.invoice_url === 'string' ? r.invoice_url : ''
-    if (!url) { setError('NOWPayments returned no payment page. Try again.'); return }
+    if (!url) { setError('No payment page could be created. Try again.'); return }
     window.location.href = url
   }
   return (
     <div className="space-y-4">
       <Card title="Billing">
-        <p className="text-sm text-slate-600">Billing is based on approved conversions in the commission ledger. Deposits are paid in crypto through NOWPayments and priced in USD — pick any coin on the payment page.</p>
+        <p className="text-sm text-slate-600">Billing is based on approved conversions in the commission ledger. Deposits are paid in crypto and priced in USD — pick any coin on the payment page.</p>
       </Card>
       <div className="grid gap-4 sm:grid-cols-2">
         <Stat label="Available balance" value={`$${balanceUsd.toFixed(2)}`} sub="Spendable credit from confirmed deposits" icon="banknote" />
@@ -293,7 +293,7 @@ export function AdvertiserBilling() {
             </form>
             {error && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
             {notice && <p className="mt-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">{notice}</p>}
-            <p className="mt-3 text-xs text-slate-400">You are redirected to NOWPayments to pay. Your balance is credited only once the payment is confirmed on-chain — underpaid deposits are held for manual review, never auto-credited.</p>
+            <p className="mt-3 text-xs text-slate-400">You are redirected to the secure payment page to pay. Your balance is credited only once the payment is confirmed on-chain — underpaid deposits are held for manual review, never auto-credited.</p>
           </Card>
           <Card title="Deposits">
             {deposits.length === 0 ? <Empty text="No deposits yet." /> : (

@@ -1005,7 +1005,7 @@ export function AffiliatePayouts() {
     setWalletBusy(true)
     setWalletError('')
     const v = await validatePayoutAddress(address, 'usdttrc20')
-    if (v.error || v.valid === false) { setWalletBusy(false); setWalletError(v.error ?? 'NOWPayments rejected this address.'); return }
+    if (v.error || v.valid === false) { setWalletBusy(false); setWalletError(v.error ?? 'This address was rejected. Check it and try again.'); return }
     const r = await savePayoutWallet({ currency: 'usdttrc20', address })
     setWalletBusy(false)
     if (r.error) { setWalletError(r.error); return }
@@ -1035,8 +1035,8 @@ export function AffiliatePayouts() {
             <button className={btnCls} disabled={walletBusy}>{walletBusy ? 'Checking…' : 'Save wallet'}</button>
           </form>
           {walletError && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{walletError}</p>}
-          {walletSaved && <p className="mt-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">Wallet saved and verified with NOWPayments.</p>}
-          <p className="mt-3 text-xs text-slate-400">Payouts are sent in USDT on TRON (TRC20) to this address. The address is checked with NOWPayments before it is saved — a wrong address means the payout cannot be sent. {live?.wallet?.address ? `Saved: ${live.wallet.address}` : 'No wallet saved yet — add one before requesting a payout.'}</p>
+          {walletSaved && <p className="mt-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">Wallet saved and verified.</p>}
+          <p className="mt-3 text-xs text-slate-400">Payouts are sent in USDT on TRON (TRC20) to this address. We check the address before it is saved — a wrong address means the payout cannot be sent. {live?.wallet?.address ? `Saved: ${live.wallet.address}` : 'No wallet saved yet — add one before requesting a payout.'}</p>
         </Card>
       )}
       {reqMethod === PAYOUT_METHOD_BANK && (
