@@ -47,6 +47,30 @@ const AUDIT_TRAIL: { date: string; round: string; verdict: string; counts: strin
     headline:
       'Full re-audit of the frontend, the tracking Worker, the database and the payments plumbing, with every fixable finding fixed in the same pass. The money-loop proof stays named as open below — we do not grade our own homework on that one.',
   },
+  {
+    date: '15 November 2026',
+    round: 'Forensic audit v5',
+    verdict: 'NO-GO as a proven business · GO as a working test platform',
+    counts: '0 Critical · 3 High · 4 Medium · 3 Low · 20+ PASS',
+    headline:
+      'End-to-end postmortem: 9 of the 14 live offers could never pay — their source programme had denied the account — and an attribution fix that existed only in the live service was missing from the code. The money loop had still never moved real money.',
+  },
+  {
+    date: '16 November 2026',
+    round: 'Forensic audit v6',
+    verdict: 'NO-GO as a proven business · GO as a working test platform (unchanged)',
+    counts: 'Checklist re-verification: 2 High fixed · money loop still open',
+    headline:
+      'Re-checked every v5 finding live: the dead offers were paused and the missing fix was committed, while the money loop stayed unproven and neither organic affiliate had ever signed in.',
+  },
+  {
+    date: '25 November 2026',
+    round: 'Forensic audit v7',
+    verdict: 'NO-GO as a proven business · GO as a working platform',
+    counts: '0 Critical · 1 High · 1 Medium · 3 Low',
+    headline:
+      'Part 2 shipped, demo mode removed, the catalogue re-verified 98/98 with no shells — a finished platform with no customers in it yet. The same three proofs as ever: a paid deposit, an executed payout, a first real affiliate sign-in.',
+  },
 ]
 
 const SECURITY_FACTS: { icon: IconName; title: string; text: string }[] = [
@@ -96,7 +120,7 @@ export function Trust() {
         AffiLayer is a global CPA affiliate network operated by{' '}
         <strong className="text-slate-100">MarketSync Global LLC</strong>, a registered company in
         New Mexico, USA. It has been under independent-style forensic audit since before launch:
-        four full audits in its first week, every report kept, every critical finding fixed and
+        seven forensic audits so far, every report kept, every fixable finding fixed and
         re-proven live. This page is the summary we hold ourselves to.
       </p>
 
@@ -104,21 +128,20 @@ export function Trust() {
 
       <section className="mt-14">
         <h2 className="text-2xl font-bold text-white md:text-3xl">
-          Latest audit — <span className="grad-text">v4, 13 November 2026</span>
+          Latest audit — <span className="grad-text">v7, 25 November 2026</span>
         </h2>
         <div className="mt-6 space-y-4 rounded-xl bg-white p-6 text-slate-700">
           <p>
-            <strong>Result: 0 Critical · 0 High · 6 Medium · 11 Low · 90+ checks passed.</strong>{' '}
-            Verdict: production grade for the platform. The audit covered the public site, the
-            tracking Worker, the Supabase database, the payments plumbing and the live offer
-            catalogue, and checked the commission ledger against payout records to the cent.
+            <strong>Result: 0 Critical · 1 High · 1 Medium · 3 Low.</strong>{' '}
+            Verdict: NO-GO as a proven business, GO as a working platform. The audit covered the
+            public site, the tracking Worker, the Supabase database, the payments plumbing and the
+            live offer catalogue, and checked the commission ledger against payout records to the cent.
           </p>
           <p>
-            Two of the v4 fixes are worth naming because they are the kind of thing audits are
-            for. Outbound affiliate notifications turned out to be stored where they could never
-            fire from — they are now recorded through proof-gated database functions. And one
-            offer’s payout had drifted from its feed rate; the rate was corrected to $0.59
-            and feed-vs-catalogue drift is now a checked item in every audit.
+            Two of the v7 findings are worth naming because they are the kind of thing audits are
+            for. Part 2 finally shipped and demo mode was removed from the live bundle, and the
+            sitemap swept 98/98 real pages with no shells. And the one open item is still the
+            money loop itself: no paid deposit, no executed payout, no real affiliate sign-in yet.
           </p>
           <p>
             The full trail is below. We publish the NO-GO rounds as well as the GO — a network
@@ -202,7 +225,7 @@ export function Trust() {
         <h2 className="text-2xl font-bold text-white md:text-3xl">Security, in checkable facts</h2>
         <PageHighlights
           items={[
-            { icon: 'search', text: 'Four forensic audits in the first week of operation — reports kept, findings fixed, fixes re-proven live.' },
+            { icon: 'search', text: 'Seven forensic audits since before launch — reports kept, findings fixed, fixes re-proven live.' },
             { icon: 'file', text: 'Append-only ledger: the database itself refuses edits and deletions to commission rows.' },
             { icon: 'shield', text: 'Approval on both sides — affiliates are approved before they can earn; advertisers approve conversions before they pay.' },
           ]}

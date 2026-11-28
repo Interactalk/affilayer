@@ -147,11 +147,19 @@ export function AffiliateDashboard() {
           <p className="text-sm text-slate-600">
             Approved balance <span className="ml-1 text-base font-bold text-slate-900">${balance.toFixed(2)}</span>
             {isMember
-              ? <span className="ml-2">Payouts go to your team head.</span>
+              ? <span className="ml-2">Your own balance from before you joined the team — new team results are paid to your team head.</span>
               : <span className="ml-2">Withdraw it from the Payouts page — USDT or bank transfer.</span>}
           </p>
           {!isMember && <Link to="/app/affiliate/payouts" className={btnCls}>Withdraw</Link>}
         </div>
+        <p className="mt-2 text-sm text-slate-600">
+          {balance === 0
+            ? 'This counts the commission from your approved results only. It is $0 because no result has been approved yet. Make a tracking link, share it, and your approved results will add up here — once it reaches $50 you can request a payout, paid monthly (Net-30).'
+            : 'This counts the commission from your approved results only. You can request a payout once it reaches $50; payouts go out monthly (Net-30), by USDT or bank transfer.'}
+        </p>
+        {balance === 0 && (
+          <Link to="/app/affiliate/tracking-links" className="mt-2 inline-block text-sm font-semibold text-amber-700">Make a tracking link →</Link>
+        )}
       </Card>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Clicks — last 7 days"><BarChart data={last7DaysSeries(chartClicks)} /></Card>
