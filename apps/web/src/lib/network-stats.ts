@@ -47,7 +47,7 @@ export const NETWORK_STATS: NetworkStat[] = [
   { value: '195', label: 'Countries live', sub: 'a country page with local join terms for each', icon: 'compass' },
   { value: '5', label: 'Offers live', sub: 'in the public catalogue right now', icon: 'tag' },
   { value: '28', label: 'Guides published', sub: 'launch notes, guides and announcements', icon: 'file' },
-  { value: '38', label: 'Clicks tracked', sub: 'written to the ledger since launch', icon: 'chart' },
+  { value: '39', label: 'Clicks tracked', sub: 'written to the ledger since launch', icon: 'chart' },
   { value: '12', label: 'Conversions recorded', sub: 'each one a ledger row — never edited, never deleted', icon: 'check' },
 ]
 
