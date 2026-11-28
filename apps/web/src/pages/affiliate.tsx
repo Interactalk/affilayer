@@ -1268,7 +1268,7 @@ export function AffiliateTeam() {
           ) : (
             <div className="rounded-lg bg-amber-50 px-3 py-3">
               <p className="text-sm font-semibold text-slate-900">Leave this team?</p>
-              <p className="mt-1 text-sm text-amber-800">You'll lose access to the team's dashboard. Your account stays pending — to use AffiLayer on your own, an admin would need to approve your own application.</p>
+              <p className="mt-1 text-sm text-amber-800">You'll lose access to the team's dashboard. Your account stays pending.</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white" onClick={leave} disabled={leaving}>{leaving ? 'Leaving…' : 'Yes, leave the team'}</button>
                 <button className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700" onClick={() => setConfirmLeave(false)}>Stay on the team</button>
