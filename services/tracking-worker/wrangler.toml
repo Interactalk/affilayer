@@ -16,6 +16,18 @@ upload_source_maps = true
 pattern = "go.affilayer.com/*"
 zone_id = "17c94ce53fca917182d3fd91512eb811"
 
+# Second link domain: lets.getme.cam (zone getme.cam) — Dating
+# Smartlink only (offer 4862c284-05cf-4fe2-ab6f-ae290473ca91). A
+# dating-branded address for social posts and DMs; every other offer
+# stays on go.affilayer.com. The Worker routes on pathname only, so no
+# code change is needed for the new host — the /c/ click handler and
+# the postback receivers are host-agnostic. Approved by Sojib 29 Nov
+# 2026 (overrides the getme.cam brand-isolation rule for this
+# subdomain). Same /* rule as above — bare hostname would 522.
+[[routes]]
+pattern = "lets.getme.cam/*"
+zone_id = "c2991abdfa67a01fa3379e964cbdc1da"
+
 # Secret (set with: wrangler secret put POSTBACK_SECRET).
 # HMAC key for POST /conversion. Never put a real value here.
 # [vars]

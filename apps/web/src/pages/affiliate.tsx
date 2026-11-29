@@ -14,7 +14,7 @@ import type { LinkDelivery } from '../lib/data'
 import { looksLikeTrc20, validatePayoutAddress } from '../lib/payments'
 import { NETWORK_SETTINGS } from '../lib/network-settings'
 import { FAQ_GROUPS } from '../lib/faq-data'
-import { smartLink, trackingLink } from '../lib/tracking'
+import { DATING_SMARTLINK_OFFER_ID, LETS_GETME_CAM_URL, TRACKING_URL, smartLink, trackingLink } from '../lib/tracking'
 import { countryFlag } from '../lib/geo-data'
 import { trackEvent } from '../lib/analytics'
 import type { BankDetails, Click, CommissionLedgerEntry, Conversion, NpPayout, Offer, PayoutRequest, PayoutWallet, SupportTicket } from '../lib/types'
@@ -821,6 +821,9 @@ export function AffiliateOffers() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [q, setQ] = useState('')
   const [category, setCategory] = useState('')
+  // Link address for the Dating Smartlink only (lets.getme.cam vs the
+  // standard address); every other offer uses the standard address.
+  const [linkDomain, setLinkDomain] = useState(TRACKING_URL)
   // Design-gap #3 — Cards / List toggle, remembered in this browser.
   const [view, setView] = useState<'cards' | 'list'>(() => {
     try { return localStorage.getItem('affilayer-offers-view') === 'list' ? 'list' : 'cards' } catch { return 'cards' }
@@ -900,6 +903,14 @@ export function AffiliateOffers() {
     const code = user?.teamContext?.parentCode ?? user?.affiliateCode ?? ''
     if (!code) {
       return <Link to={`/app/affiliate/tracking-links?offer=${o.id}`} className={btnCls}>Get tracking link</Link>
+    }
+    if (o.id === DATING_SMARTLINK_OFFER_ID) {
+      return (
+        <span className="flex flex-col items-start gap-1.5">
+          <LinkDomainChoice value={linkDomain} onChange={setLinkDomain} />
+          <CopyButton text={trackingLink(code, o.id, {}, linkDomain)} label="Copy link" />
+        </span>
+      )
     }
     return <CopyButton text={trackingLink(code, o.id)} label="Copy link" />
   }
@@ -1110,6 +1121,28 @@ function CopyButton({ text, label, className = '' }: { text: string; label: stri
     >
       {copied ? 'Copied' : label}
     </button>
+  )
+}
+
+/** Link address choice for the Dating Smartlink only: the standard
+ *  go.affilayer.com address, or lets.getme.cam — a dating-branded
+ *  address that reads as an invitation on social posts and in DMs.
+ *  Every other offer has one address and shows no choice. */
+function LinkDomainChoice({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const goLabel = (() => { try { return new URL(TRACKING_URL).host } catch { return 'go.affilayer.com' } })()
+  const options = [
+    { value: TRACKING_URL, label: goLabel },
+    { value: LETS_GETME_CAM_URL, label: 'lets.getme.cam' },
+  ]
+  return (
+    <span className="flex flex-wrap gap-1" role="group" aria-label="Link address">
+      {options.map((o) => (
+        <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)}
+          className={`rounded-full px-2.5 py-1 text-xs font-semibold ${value === o.value ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>
+          {o.label}
+        </button>
+      ))}
+    </span>
   )
 }
 
@@ -1347,6 +1380,9 @@ export function AffiliateTrackingLinks() {
   const [searchParams] = useSearchParams()
   const [offerId, setOfferId] = useState(searchParams.get('offer') ?? '')
   const [subs, setSubs] = useState({ sub1: '', sub2: '', sub3: '', sub4: '', sub5: '' })
+  // Link address for the Dating Smartlink only; every other offer uses
+  // the standard address.
+  const [linkDomain, setLinkDomain] = useState(TRACKING_URL)
   // A team member's links carry the team head's code, not their own
   // (their own code does not work while they are on a team).
   const isMember = !!user?.teamContext
@@ -1356,8 +1392,8 @@ export function AffiliateTrackingLinks() {
   // Worker would refuse the click anyway (migration 022 → 403).
   const live = canRunLive(user)
   const url = useMemo(
-    () => (offerId && code && live ? trackingLink(code, offerId, subs) : ''),
-    [offerId, code, subs, live],
+    () => (offerId && code && live ? trackingLink(code, offerId, subs, linkDomain) : ''),
+    [offerId, code, subs, live, linkDomain],
   )
   const [copied, setCopied] = useState(false)
   // PostHog tracking_link_generated (27 Nov 2026): the copy click is
@@ -1382,6 +1418,13 @@ export function AffiliateTrackingLinks() {
           </select>
         </div>
         {!offerId && <p className="text-sm text-slate-500">Pick an offer above to make your link.</p>}
+        {offerId === DATING_SMARTLINK_OFFER_ID && (
+          <div>
+            <p className="mb-1 text-sm font-medium">Link address</p>
+            <p className="mb-2 text-xs text-slate-500">Pick the address your link uses — lets.getme.cam reads as a dating link, good for social posts and DMs. go.affilayer.com is the standard address.</p>
+            <LinkDomainChoice value={linkDomain} onChange={setLinkDomain} />
+          </div>
+        )}
         <div>
           <p className="mb-1 text-sm font-medium">Tags (optional)</p>
           <p className="mb-2 text-xs text-slate-500">Tags let you tell clicks apart — for example, Tag 1 could be the post or ad where you shared the link. Leave them empty if you do not need them.</p>
@@ -1396,6 +1439,7 @@ export function AffiliateTrackingLinks() {
         )}
         {url && (
           <div className="rounded-lg bg-slate-50 p-3">
+            {offerId === DATING_SMARTLINK_OFFER_ID && <p className="mb-1 text-sm font-medium">Direct Link</p>}
             <p className="break-all text-sm font-mono">{url}</p>
             <button className={`${btnCls} mt-3`} onClick={copyLink}>{copied ? 'Copied' : 'Copy link'}</button>
             <p className="mt-3 text-xs text-slate-500">Share this link anywhere you promote the offer. Clicks and results appear in Reports.</p>
