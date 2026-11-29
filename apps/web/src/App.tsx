@@ -35,6 +35,7 @@ const NotFound = lazy(() => import('./pages/public').then((m) => ({ default: m.N
 const Blog = lazy(() => import('./pages/blog').then((m) => ({ default: m.Blog })))
 const BlogPost = lazy(() => import('./pages/blog').then((m) => ({ default: m.BlogPost })))
 const BlogCategory = lazy(() => import('./pages/blog').then((m) => ({ default: m.BlogCategory })))
+const Academy = lazy(() => import('./pages/academy').then((m) => ({ default: m.Academy })))
 const News = lazy(() => import('./pages/blog').then((m) => ({ default: m.News })))
 const Brand = lazy(() => import('./pages/brand').then((m) => ({ default: m.Brand })))
 const GeoIndex = lazy(() => import('./pages/geo').then((m) => ({ default: m.GeoIndex })))
@@ -301,6 +302,7 @@ export default function App() {
           <Route path="/blog" element={<Blog />} />
           <Route path="/blog/category/:category" element={<BlogCategory />} />
           <Route path="/blog/:slug" element={<BlogPost />} />
+          <Route path="/academy" element={<Academy />} />
           <Route path="/news" element={<News />} />
           <Route path="/brand" element={<Brand />} />
           <Route path="/es/blog" element={<Blog />} />

@@ -144,6 +144,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
     { to: localizePath('/how-it-works', locale), label: t('nav.how') },
     { to: localizePath('/geo', locale), label: t('nav.countries') },
     { to: navPath('/blog'), label: t('nav.blog') },
+    { to: navPath('/academy'), label: t('nav.academy') },
     { to: navPath('/faq'), label: t('nav.faq') },
     { to: '/partner', label: t('nav.partner') },
     { to: navPath('/contact'), label: t('nav.contact') },
@@ -268,6 +269,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
               <li><Link to="/offers" className="footer-link">{t('nav.offers')}</Link></li>
               <li><Link to="/faq" className="footer-link">{t('nav.faq')}</Link></li>
               <li><Link to="/blog" className="footer-link">{t('nav.blog')}</Link></li>
+              <li><Link to="/academy" className="footer-link">{t('nav.academy')}</Link></li>
               <li><Link to={localizePath('/brand', locale)} className="footer-link">{t('nav.brand')}</Link></li>
             </ul>
           </div>

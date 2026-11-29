@@ -37,6 +37,7 @@ EN = [
     ("/how-it-works", "monthly", "0.9"),
     ("/faq", "monthly", "0.8"),
     ("/blog", "weekly", "0.7"),
+    ("/academy", "weekly", "0.8"),
     ("/news", "weekly", "0.6"),
     ("/brand", "monthly", "0.7"),
     ("/contact", "monthly", "0.6"),

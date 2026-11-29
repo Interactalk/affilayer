@@ -61,6 +61,7 @@ ROUTES = {
     "/blog/category/adtech-insights": ["AdTech Insights", "AffiLayer blog"],
     "/blog/category/guides": ["Guides", "AffiLayer blog"],
     "/blog/category/news": ["News", "AffiLayer blog"],
+    "/academy": ["AffiLayer Academy", "Learning Paths", "Our verticals"],
     "/news": ["Dated announcements only"],
     "/brand": ["a global CPA network you can check", "Open books, not big promises"],
     "/es/blog": ["Notas de construir una red en abierto"],

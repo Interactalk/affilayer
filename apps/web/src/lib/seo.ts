@@ -248,6 +248,18 @@ const PAGES: Record<string, SeoMeta> = {
       'Launch notes and plain notes on affiliate marketing — what we built, what changed, and what we learned running the network.',
     jsonLd: [webPage('/blog', 'AffiLayer blog', 'Launch notes and plain notes on affiliate marketing.'), blogItemListLd()],
   },
+  '/academy': {
+    title: 'AffiLayer Academy | Learn affiliate marketing',
+    description:
+      'AffiLayer Academy: step-by-step guides for beginners, honest comparisons, learning paths and one playbook per country — free, open, and honest.',
+    jsonLd: [
+      webPage('/academy', 'AffiLayer Academy', 'AffiLayer Academy: step-by-step guides, learning paths and verticals for beginner affiliates.'),
+      breadcrumb([
+        { name: 'Home', path: '/' },
+        { name: 'Academy', path: '/academy' },
+      ]),
+    ],
+  },
   '/news': {
     title: 'News | AffiLayer',
     description:
