@@ -8,7 +8,9 @@ import type { IconName } from '../components/icons'
 import { BarChart, LineChart } from '../components/charts'
 import { useAuth } from '../lib/auth'
 import { acceptTeamInvite, applyToOffer, cancelTeamInvite, conversionCommission, createApiKey, createTicket, declineTeamInvite, deletePostbackConfig, deleteSavedReportFilter, getAnnouncements, getApiKeys, getBankDetails, getClicks, getConversions, getLedgerEntries, getMyAffiliateProfile, getMyOfferApplications, getMyPendingInvites, getMyPostbackConfigs, getMyTeamInvites, getMyTeamMembers, getNpPayouts, getOfferClickCounts, getOffers, getPayouts, getSavedReportFilters, getStats, getTickets, inviteTeamMember, leaveTeam, offerCommissionLabel, offerHeadline, offerPayoutBadge, offerPayoutLabel, offerPayoutPlain, removeTeamMember, requestPayout, resultNoun, revokeApiKey, saveBankDetails, savePostbackConfig, savePayoutWallet, saveReportFilter, setPostbackConfigActive, sumCommissions, testPostbackConfig } from '../lib/data'
+import { getMyLinkDelivery } from '../lib/data'
 import type { Announcement, ApiKey, OfferApplication, PostbackConfig, ReportFilters, SavedReportFilter, TeamInvite, TeamMember } from '../lib/data'
+import type { LinkDelivery } from '../lib/data'
 import { looksLikeTrc20, validatePayoutAddress } from '../lib/payments'
 import { NETWORK_SETTINGS } from '../lib/network-settings'
 import { FAQ_GROUPS } from '../lib/faq-data'
@@ -59,6 +61,11 @@ export function AffiliateDashboard() {
   const [chartClicks, setChartClicks] = useState<Click[]>([])
   const [chartConvs, setChartConvs] = useState<Conversion[]>([])
   const [hasPayoutMethod, setHasPayoutMethod] = useState(false)
+  // New-System Phase 3 (3.3): the first-link delivery state — the real
+  // row the approval trigger wrote (ready / failed / not recorded yet),
+  // never a client-side guess. Team members share their head's links,
+  // so this card is for standalone affiliates only (see below).
+  const { data: linkDelivery, loading: linkLoading } = useLoad(getMyLinkDelivery, null as LinkDelivery | null)
   const [invites, setInvites] = useState<TeamInvite[]>([])
   const [inviteError, setInviteError] = useState('')
   useEffect(() => { getMyPendingInvites().then(setInvites) }, [])
@@ -139,6 +146,38 @@ export function AffiliateDashboard() {
         <Link to={nextStep.to} className="mt-2 inline-block text-sm font-semibold text-amber-700">{nextStep.link} →</Link>
         <Link to="/app/affiliate/guide" className="ml-4 mt-2 inline-block text-sm font-semibold text-amber-700">Getting-started guide →</Link>
       </div>
+      {/* New-System Phase 3 (3.1–3.3): your links, with a visible status
+          that reflects the real delivery row — "ready" only when the
+          approval trigger recorded the link, "preparing" while it has
+          not been recorded yet, and an honest setting-up message when
+          the delivery failed. The first link shown is the smartlink;
+          per-offer links stay on the Tracking links page. Team members
+          use their head's links, so they see no card here — their
+          next step above already points them at the tracking links. */}
+      {!isMember && (user?.status === 'pending' || user?.status === 'approved') && (
+        <Card title="Your links">
+          {user?.status === 'pending' ? (
+            <p className="text-sm text-slate-600">Your links will be ready within 15 minutes of your approval — your first link is ready to share as soon as you&apos;re approved, with nothing to set up.</p>
+          ) : linkLoading ? (
+            <p className="text-sm text-slate-600">Checking your links…</p>
+          ) : linkDelivery?.status === 'ready' && linkDelivery.linkUrl ? (
+            <>
+              <p className="text-sm font-semibold text-slate-900">Your links are ready</p>
+              <p className="mt-1 text-sm text-slate-600">{SMARTLINK_LINE}</p>
+              <p className="mt-3 break-all rounded-lg bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900">{linkDelivery.linkUrl}</p>
+              <CopyButton text={linkDelivery.linkUrl} label="Copy your first link" className="mt-3" />
+              <p className="mt-3 text-sm"><Link to="/app/affiliate/tracking-links" className="font-semibold text-amber-700">More links — one for each offer →</Link></p>
+            </>
+          ) : linkDelivery?.status === 'failed' ? (
+            <>
+              <p className="text-sm font-semibold text-slate-900">We&apos;re still setting up your links — check back in an hour.</p>
+              <p className="mt-1 text-sm text-slate-600">If it still isn&apos;t ready after that, <Link to="/app/affiliate/tickets" className="font-semibold text-amber-700">message the team</Link> and we will sort it out.</p>
+            </>
+          ) : (
+            <p className="text-sm text-slate-600">Preparing your links — usually under 15 minutes.</p>
+          )}
+        </Card>
+      )}
       {/* Running-Plan Phase 2 (2.4): announcements — dated, real offers
           and payouts only. */}
       <AnnouncementsFeed />

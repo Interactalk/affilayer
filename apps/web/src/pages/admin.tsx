@@ -3,7 +3,9 @@ import type { FormEvent } from 'react'
 import { Card, Empty, Stat } from '../components/layout'
 import { BarChart } from '../components/charts'
 import { buildDailyClickSeries, conversionCommission, createAnnouncement, creditDepositManually, decideConversion, decideHeldConversion, decidePayout, decideProfile, firePostbacksForConversion, getAllAnnouncements, getAllDeposits, getAuditLogs, getAutoApprovalChecks, getAutoApprovalSettings, getCampaigns, getClicks, getConversions, getLedgerEntries, getNpPayouts, getOffers, getPayouts, getProfiles, getReconciliations, getStats, getSupportAvailability, getSupportMessages, getTeamSummary, getTickets, offerPayoutLabel, recordProviderCredit, releasePayoutReservation, reverseConversion, runAutoApprovalCheck, sendSupportMessage, setAnnouncementPublished, setAutoApproveEnabled, setReconciliationStatus, setSupportAvailability, updateOfferStatus } from '../lib/data'
+import { listLinkDeliveries, retryLinkDelivery } from '../lib/data'
 import type { Announcement, AuditLogEntry, AutoApprovalCheck, AutoApprovalSettings, ProviderReconciliation, SupportMessage } from '../lib/data'
+import type { LinkDelivery } from '../lib/data'
 import { executePayout, getCustodyBalance, refreshPayoutStatus, verifyPayout } from '../lib/payments'
 import { NETWORK_SETTINGS } from '../lib/network-settings'
 import { supabase } from '../lib/supabase'
@@ -659,7 +661,22 @@ export function AdminCompliance() {
   const [aaChecks, setAaChecks] = useState<AutoApprovalCheck[]>([])
   const [checkingId, setCheckingId] = useState('')
   const loadChecks = () => { getAutoApprovalChecks().then(setAaChecks); getAutoApprovalSettings().then(setAaSettings) }
-  useEffect(() => { getProfiles().then(setLiveProfiles); loadChecks() }, [])
+  // New-System Phase 3 (3.4): link delivery rows — failed rows are the
+  // admin alert, and an approved account with no row at all is the
+  // silent-failure case (the trigger never ran).
+  const [deliveries, setDeliveries] = useState<LinkDelivery[]>([])
+  const [retryingId, setRetryingId] = useState('')
+  const loadDeliveries = () => { listLinkDeliveries().then(setDeliveries) }
+  const retryDelivery = async (profileId: string, email: string) => {
+    setRetryingId(profileId)
+    const r = await retryLinkDelivery(profileId)
+    setRetryingId('')
+    if (r.error) { setError(r.error); return }
+    setError('')
+    setNotice(r.status === 'ready' ? `Link ready for ${email}.` : `Still failed for ${email}: ${r.reason ?? 'no reason recorded.'}`)
+    loadDeliveries()
+  }
+  useEffect(() => { getProfiles().then(setLiveProfiles); loadChecks(); loadDeliveries() }, [])
   const profiles = liveProfiles ?? []
   const latestCheckByProfile = new Map<string, AutoApprovalCheck>()
   for (const c of aaChecks) {
@@ -713,6 +730,13 @@ export function AdminCompliance() {
   const pending = profiles.filter((p) => p.status === 'pending')
   const decided = profiles.filter((p) => p.status !== 'pending')
   const flagged = pending.filter((p) => latestCheckByProfile.get(p.id)?.verdict === 'flagged')
+  // New-System Phase 3 (3.4): failed deliveries are the alert; an
+  // approved account with no delivery row means the trigger never ran.
+  const failedDeliveries = deliveries.filter((d) => d.status === 'failed')
+  const readyDeliveries = deliveries.filter((d) => d.status === 'ready')
+  const deliveryByProfile = new Map(deliveries.map((d) => [d.profileId, d]))
+  const missingDelivery = profiles.filter((p) => p.status === 'approved' && !deliveryByProfile.has(p.id))
+  const deliveryEmail = (profileId: string) => profiles.find((p) => p.id === profileId)?.email ?? profileId
   const checkLine = (p: Profile) => {
     const c = latestCheckByProfile.get(p.id)
     if (!c) return 'No check run yet.'
@@ -749,6 +773,24 @@ export function AdminCompliance() {
           </button>
         </div>
         <p className="mt-2 text-xs text-slate-500">Rules: email confirmed + no fraud signals. The signup score is email confirmation + signup velocity only — the Phase 3.1 fraud scoring scores conversions, not signups, and holds suspicious conversions separately. It also has no per-signup IP or browser signal: none is captured at signup today. Every check is logged with its reason, and the log cannot be edited.</p>
+      </Card>
+      <Card title="Link setup">
+        <p className="mb-3 text-sm text-slate-500">First-link delivery for approved accounts — the smartlink is assigned the moment an approval lands, on either approval path. {readyDeliveries.length} ready · {failedDeliveries.length} failed · {missingDelivery.length} approved with no link record.</p>
+        {failedDeliveries.length === 0 && missingDelivery.length === 0 ? <Empty text="All approved accounts have their links ready." /> : (<>
+          {failedDeliveries.map((d) => (
+            <div key={d.profileId} className="border-b border-slate-100 py-3 last:border-0">
+              <p className="text-sm font-medium">{deliveryEmail(d.profileId)} · link setup failed</p>
+              <p className="mt-1 text-sm text-amber-800">{d.failureReason ?? 'No reason recorded.'}</p>
+              <button className={`${ghostCls} mt-2`} onClick={() => retryDelivery(d.profileId, deliveryEmail(d.profileId))} disabled={retryingId === d.profileId}>{retryingId === d.profileId ? 'Retrying…' : 'Retry link setup'}</button>
+            </div>
+          ))}
+          {missingDelivery.map((p) => (
+            <div key={p.id} className="border-b border-slate-100 py-3 last:border-0">
+              <p className="text-sm font-medium">{p.email} · approved but no link record — the approval trigger never wrote one</p>
+              <button className={`${ghostCls} mt-2`} onClick={() => retryDelivery(p.id, p.email)} disabled={retryingId === p.id}>{retryingId === p.id ? 'Retrying…' : 'Retry link setup'}</button>
+            </div>
+          ))}
+        </>)}
       </Card>
       <Card title="Flagged signups">
         <p className="mb-3 text-sm text-slate-500">Signups the check flagged, with the reason shown. Approve or decline with one tap — the decision uses the same approval path as the queue below, so the audit and status behaviour are identical.</p>

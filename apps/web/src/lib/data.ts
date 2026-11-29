@@ -985,6 +985,77 @@ export async function getAutoApprovalChecks(limit = 100): Promise<AutoApprovalCh
   return (data as Row[]).map(mapAutoApprovalCheck)
 }
 
+/** New-System Phase 3 (3.1–3.4): the first-link delivery state for one
+ *  affiliate (migration 039). One row per profile, written by the
+ *  approval trigger — never by the client — so the status the
+ *  dashboard shows is the real state: 'ready' with the built link
+ *  and the measured seconds from approval, or 'failed' with a
+ *  plain-words reason. slaSeconds is null on backfilled rows. */
+export interface LinkDelivery {
+  profileId: string
+  profileEmail?: string
+  affiliateCode?: string
+  linkUrl?: string
+  status: 'ready' | 'failed'
+  approvedAt?: string
+  readyAt?: string
+  slaSeconds?: number
+  failureReason?: string
+  source: 'approval_trigger' | 'backfill' | 'retry'
+  createdAt: string
+}
+
+function mapLinkDelivery(r: Row): LinkDelivery {
+  return {
+    profileId: String(r.profile_id ?? ''),
+    affiliateCode: typeof r.affiliate_code === 'string' ? r.affiliate_code : undefined,
+    linkUrl: typeof r.link_url === 'string' ? r.link_url : undefined,
+    status: r.status === 'ready' ? 'ready' : 'failed',
+    approvedAt: typeof r.approved_at === 'string' ? r.approved_at : undefined,
+    readyAt: typeof r.ready_at === 'string' ? r.ready_at : undefined,
+    slaSeconds: typeof r.sla_seconds === 'number' ? r.sla_seconds : undefined,
+    failureReason: typeof r.failure_reason === 'string' ? r.failure_reason : undefined,
+    source: r.source === 'backfill' ? 'backfill' : r.source === 'retry' ? 'retry' : 'approval_trigger',
+    createdAt: String(r.created_at ?? ''),
+  }
+}
+
+/** The signed-in affiliate's own delivery row (RLS: own row only).
+ *  Null means no row exists yet — approved, but the delivery has not
+ *  been recorded (the trigger writes in the same transaction as the
+ *  approval, so this is transient, or the trigger never ran). */
+export async function getMyLinkDelivery(): Promise<LinkDelivery | null> {
+  if (!isSupabaseConfigured || !supabase) return null
+  const { data, error } = await supabase.from('link_deliveries').select('*').maybeSingle()
+  if (error || !data) return null
+  return mapLinkDelivery(data as Row)
+}
+
+/** All delivery rows, newest first (admin-only by RLS). The admin
+ *  Link setup list reads this: failed rows are the alert, and
+ *  approved accounts with no row at all are the silent-failure case. */
+export async function listLinkDeliveries(limit = 100): Promise<LinkDelivery[]> {
+  if (!isSupabaseConfigured || !supabase) return []
+  const { data, error } = await supabase.from('link_deliveries').select('*').order('created_at', { ascending: false }).limit(limit)
+  if (error || !data) return []
+  return (data as Row[]).map(mapLinkDelivery)
+}
+
+/** Admin: retry one failed delivery (calls the admin-only RPC, which
+ *  re-runs the same assignment the approval trigger runs). Returns
+ *  the result — ready with the link, or failed with the reason. */
+export async function retryLinkDelivery(profileId: string): Promise<{ status?: string; linkUrl?: string; reason?: string; error?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { error: 'Link delivery is not available right now.' }
+  const { data, error } = await supabase.rpc('retry_link_delivery', { p_profile_id: profileId })
+  if (error) return { error: error.message }
+  const r = (data ?? {}) as Row
+  return {
+    status: typeof r.status === 'string' ? r.status : undefined,
+    linkUrl: typeof r.link_url === 'string' ? r.link_url : undefined,
+    reason: typeof r.reason === 'string' ? r.reason : undefined,
+  }
+}
+
 /** Rate in basis points as a display percentage: 1000 -> "10", 1250 -> "12.5". */
 function ratePct(rateBps: number): string {
   const p = rateBps / 100
