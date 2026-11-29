@@ -66,6 +66,8 @@ ROUTES = {
     "/brand": ["a global CPA network you can check", "Open books, not big promises"],
     "/es/blog": ["Notas de construir una red en abierto"],
     "/pt/blog": ["Notas da construção de uma rede às claras"],
+    "/es/academy": ["El mapa de la Academia", "Rutas de aprendizaje", "Nuestras verticales"],
+    "/pt/academy": ["O mapa da Academia", "Trilhas de aprendizagem", "Nossas verticais"],
     "/es/brand": ["Libros abiertos, no grandes promesas"],
     "/pt/brand": ["Livros abertos, não grandes promessas"],
     "/contact": ["support@affilayer.com"],

@@ -309,8 +309,10 @@ export default function App() {
           <Route path="/brand" element={<Brand />} />
           <Route path="/es/blog" element={<Blog />} />
           <Route path="/es/brand" element={<Brand />} />
+          <Route path="/es/academy" element={<Academy />} />
           <Route path="/pt/blog" element={<Blog />} />
           <Route path="/pt/brand" element={<Brand />} />
+          <Route path="/pt/academy" element={<Academy />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/terms" element={<Terms />} />
           <Route path="/privacy" element={<Privacy />} />

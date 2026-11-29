@@ -83,6 +83,7 @@
   <url><loc>https://affilayer.com/es/geo</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://affilayer.com/es/brand</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://affilayer.com/es/blog</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://affilayer.com/es/academy</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://affilayer.com/es/geo/ar</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://affilayer.com/es/geo/bd</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://affilayer.com/es/geo/eg</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
@@ -102,6 +103,7 @@
   <url><loc>https://affilayer.com/pt/geo</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://affilayer.com/pt/brand</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://affilayer.com/pt/blog</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://affilayer.com/pt/academy</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://affilayer.com/pt/geo/ar</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://affilayer.com/pt/geo/bd</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://affilayer.com/pt/geo/eg</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>

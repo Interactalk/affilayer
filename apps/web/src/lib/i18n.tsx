@@ -18,7 +18,7 @@ export const LOCALES: { code: Locale; label: string; short: string }[] = [
  *  Geo country paths are derived from geo-data.ts, so every country
  *  page gets hreflang alternates — not just the featured ones. */
 export const LOCALIZED_BASE_PATHS: string[] = [
-  '/', '/affiliates', '/advertisers', '/how-it-works', '/geo', '/brand', '/blog',
+  '/', '/affiliates', '/advertisers', '/how-it-works', '/geo', '/brand', '/blog', '/academy',
   ...COUNTRIES.map((c) => `/geo/${c.code}`),
 ]
 

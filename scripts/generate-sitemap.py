@@ -74,7 +74,7 @@ _seo_m = re.search(r"SEO_GEO_CODES: string\[\] = \[(.*?)\]", GEO_DATA.read_text(
 SEO_GEO_CODES = sorted(set(re.findall(r"'([a-z]{2})'", _seo_m.group(1)))) if _seo_m else []
 assert len(SEO_GEO_CODES) == 12, f"SEO_GEO_CODES must hold 12 codes, found {len(SEO_GEO_CODES)}"
 assert set(SEO_GEO_CODES) <= set(GEO_CODES), "SEO_GEO_CODES must be a subset of GEO_CODES"
-LOCALISED = ["", "/affiliates", "/advertisers", "/how-it-works", "/geo", "/brand", "/blog"] + [f"/geo/{c}" for c in SEO_GEO_CODES]
+LOCALISED = ["", "/affiliates", "/advertisers", "/how-it-works", "/geo", "/brand", "/blog", "/academy"] + [f"/geo/{c}" for c in SEO_GEO_CODES]
 CATEGORY_SLUGS = ["launch-notes", "adtech-insights", "guides", "news"]
 
 
