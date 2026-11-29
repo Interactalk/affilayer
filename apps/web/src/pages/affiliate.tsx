@@ -7,7 +7,7 @@ import { Icon } from '../components/icons'
 import type { IconName } from '../components/icons'
 import { BarChart, LineChart } from '../components/charts'
 import { useAuth } from '../lib/auth'
-import { acceptTeamInvite, addDomain, addIntegration, applyToOffer, cancelTeamInvite, conversionCommission, createApiKey, createTicket, declineTeamInvite, deleteDomain, deleteIntegration, deletePostbackConfig, deleteSavedReportFilter, getAllDocumentRequests, getAnnouncements, getApiKeys, getBankDetails, getClicks, getCompetitionLeaderboard, getCompetitions, getConversions, getLedgerEntries, getMyAffiliateProfile, getMyDocumentRequests, getMyDomains, getMyIntegrations, getMyOfferApplications, getMyPendingInvites, getMyPostbackConfigs, getMyReferrals, getMyTeamInvites, getMyTeamMembers, getNpPayouts, getOfferClickCounts, getOfferHumanStats, getOffers, getOpsSwitch, getPayouts, getReferralRateStatus, getSavedReportFilters, getStats, getTickets, isHumanClick, isRealResult, inviteTeamMember, leaveTeam, offerCommissionLabel, offerHeadline, offerPayoutBadge, offerPayoutLabel, offerPayoutPlain, removeTeamMember, requestPayout, resultNoun, revokeApiKey, saveBankDetails, savePostbackConfig, savePayoutWallet, saveReportFilter, setPostbackConfigActive, sumCommissions, testPostbackConfig } from '../lib/data'
+import { acceptTeamInvite, addDomain, addIntegration, applyToOffer, cancelTeamInvite, conversionCommission, createApiKey, createTelegramLinkCode, createTicket, declineTeamInvite, deleteDomain, deleteIntegration, deletePostbackConfig, deleteSavedReportFilter, getAllDocumentRequests, getAnnouncements, getApiKeys, getBankDetails, getClicks, getCompetitionLeaderboard, getCompetitions, getConversions, getLedgerEntries, getMyAffiliateProfile, getMyDocumentRequests, getMyDomains, getMyIntegrations, getMyOfferApplications, getMyPendingInvites, getMyPostbackConfigs, getMyReferrals, getMyTeamInvites, getMyTeamMembers, getNpPayouts, getOfferClickCounts, getOfferHumanStats, getOffers, getOpsSwitch, getPayouts, getReferralRateStatus, getSavedReportFilters, getStats, getTelegramLinkStatus, getTickets, isHumanClick, isRealResult, inviteTeamMember, leaveTeam, offerCommissionLabel, offerHeadline, offerPayoutBadge, offerPayoutLabel, offerPayoutPlain, removeTeamMember, requestPayout, resultNoun, revokeApiKey, saveBankDetails, savePostbackConfig, savePayoutWallet, saveReportFilter, setPostbackConfigActive, sumCommissions, testPostbackConfig } from '../lib/data'
 import { getMyLinkDelivery } from '../lib/data'
 import type { Announcement, ApiKey, Competition, KycDocumentRequest, LeaderboardRow, OfferApplication, OfferHumanStats, PostbackConfig, ReferralRow, ReportFilters, SavedReportFilter, TeamInvite, TeamMember, TrackingDomain, TrafficIntegration } from '../lib/data'
 import type { LinkDelivery } from '../lib/data'
@@ -2352,8 +2352,59 @@ export function AffiliateProfile() {
       <Link to="/onboarding" className={`${btnCls} mt-4 inline-block`}>Edit onboarding details →</Link>
     </Card>
     <AffiliateApiKeys />
+    <AffiliateTelegramLink />
     <MyDocumentRequests />
     </div>
+  )
+}
+
+/** Telegram bot link (migration 044): shows the one-time code that links
+ *  this account to @Affilayer_Bot. The code lasts 15 minutes and works
+ *  once; the bot then shows the affiliate's own balance, live offers and
+ *  takes messages to the team. Team members do not get a card — their
+ *  results are paid to their team head. */
+function AffiliateTelegramLink() {
+  const { user } = useAuth()
+  const [status, setStatus] = useState<{ linked: boolean; linkedAt?: string }>({ linked: false })
+  const [code, setCode] = useState('')
+  const [expiresAt, setExpiresAt] = useState('')
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+  useEffect(() => { getTelegramLinkStatus().then(setStatus) }, [])
+  if (user?.teamContext) return null
+  const makeCode = async () => {
+    setLoading(true)
+    setError('')
+    const r = await createTelegramLinkCode()
+    setLoading(false)
+    if (r.error || !r.code) { setError(r.error ?? 'Could not make a code — try again.'); return }
+    setCode(r.code)
+    setExpiresAt(r.expiresAt ?? '')
+  }
+  return (
+    <Card title="Telegram bot">
+      {status.linked ? (
+        <p className="text-sm text-slate-600">Your Telegram account is linked — the bot can show your balance, live offers and take messages to the team. Send /unlink to the bot any time to disconnect it.</p>
+      ) : (
+        <>
+          <p className="text-sm text-slate-600">Link Telegram to check your balance, see live offers and message the team from the AffiLayer bot.</p>
+          {code ? (
+            <>
+              <p className="mt-3 text-sm font-semibold text-slate-900">Your one-time code</p>
+              <p className="mt-1 break-all rounded-lg bg-slate-50 px-3 py-2 font-mono text-lg text-slate-900">{code}</p>
+              <p className="mt-1 text-xs text-slate-500">Use it once within 15 minutes{expiresAt ? ` (until ${new Date(expiresAt).toLocaleTimeString()})` : ''}.</p>
+              <p className="mt-3 text-sm text-slate-600">Open Telegram, find <span className="font-semibold text-slate-900">@Affilayer_Bot</span> and send:</p>
+              <p className="mt-1 break-all rounded-lg bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900">/start {code}</p>
+              <CopyButton text={`/start ${code}`} label="Copy /start command" className="mt-3" />
+              <p className="mt-3 text-sm"><button type="button" className="font-semibold text-amber-700" onClick={makeCode}>Get a fresh code →</button></p>
+            </>
+          ) : (
+            <button type="button" className={`${btnCls} mt-3`} onClick={makeCode} disabled={loading}>{loading ? 'Making your code…' : 'Get a link code'}</button>
+          )}
+          {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+        </>
+      )}
+    </Card>
   )
 }
 

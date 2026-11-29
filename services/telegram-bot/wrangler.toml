@@ -1,0 +1,31 @@
+name = "affilayer-telegram-bot"
+main = "src/index.ts"
+compatibility_date = "2026-11-06"
+workers_dev = true
+upload_source_maps = true
+
+# Webhook Worker for the AffiLayer Telegram affiliate bot (@Affilayer_Bot).
+# Served on the workers.dev URL (no custom route): set it as the webhook
+# with the telegram-affilayer connector helper (setWebhook).
+#
+# Secrets (set with: wrangler secret put <NAME> --name affilayer-telegram-bot).
+# NEVER put a real value here.
+#   TELEGRAM_BOT_TOKEN      — the @Affilayer_Bot token from @BotFather.
+#     Set ONLY via the dashboard secret ferry (the value lives in the
+#     Secure Vault as custom.telegram-affilayer and must never transit
+#     chat, files or commands). Until it is set, the webhook answers 503
+#     and no reply can go out.
+#   TELEGRAM_WEBHOOK_SECRET — random secret Telegram sends back in the
+#     X-Telegram-Bot-Api-Secret-Token header. Set by the deploy script
+#     (generated in memory, never printed) and passed to setWebhook.
+#     When set, updates without a matching header are rejected 401.
+#   NP_WORKER_PROOF         — shared with the tracking Worker (DB
+#     worker_secrets.np_ipn_proof). Authenticates this Worker's RPC calls;
+#     proofs are HMAC-SHA256 of the function name (see workerProof()).
+#
+# Durable store: the Worker calls Supabase RPCs (migration 044) with the
+# publishable anon key. Both values are public — the web bundle already
+# ships them — so they are vars, never secrets.
+[vars]
+SUPABASE_URL = "https://cpaxrqwqyjutrscqvqjp.supabase.co"
+SUPABASE_ANON_KEY = "sb_publishable_KVkx2s_BCgyvIng7RarhSw_5Sxdc_6w"

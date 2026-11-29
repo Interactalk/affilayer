@@ -1,0 +1,1 @@
+{"description":"AffiLayer Telegram affiliate bot (@Affilayer_Bot) — webhook Worker.","devDependencies":{"@cloudflare/workers-types":"^5.20261104.1","typescript":"^5.6.3","wrangler":"^4.0.0"},"name":"@affilayer/telegram-bot","private":true,"scripts":{"build":"tsc","deploy":"wrangler deploy","typecheck":"tsc --noEmit"},"type":"module","version":"0.1.0"}

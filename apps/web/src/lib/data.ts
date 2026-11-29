@@ -689,6 +689,28 @@ export async function getMyAffiliateProfile(): Promise<{ paymentMethod?: string;
   }
 }
 
+/** Telegram bot link (migration 044): the signed-in affiliate's link
+ *  status, and minting a one-time code. The code is shown once in the
+ *  dashboard; the affiliate sends /start <code> to @Affilayer_Bot, and
+ *  the bot Worker redeems it. Codes last 15 minutes and work once. */
+export async function getTelegramLinkStatus(): Promise<{ linked: boolean; linkedAt?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { linked: false }
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { linked: false }
+  const { data } = await supabase.from('affiliate_profiles').select('telegram_chat_id, telegram_linked_at').eq('profile_id', user.id).maybeSingle()
+  const row = data as Row | null
+  return { linked: !!row?.telegram_chat_id, linkedAt: row?.telegram_linked_at as string | undefined }
+}
+
+export async function createTelegramLinkCode(): Promise<{ error?: string; code?: string; expiresAt?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { error: 'Supabase is not configured.' }
+  const { data, error } = await supabase.rpc('telegram_create_link_code')
+  if (error || !data) return { error: error?.message ?? 'Could not make a code — try again.' }
+  const row = data as Row
+  if (!row.code) return { error: 'Could not make a code — try again.' }
+  return { code: String(row.code), expiresAt: String(row.expires_at ?? '') }
+}
+
 /** Save the affiliate's payout wallet (USDT TRC20 address). The caller
  *  validates the address with NOWPayments first (lib/payments); this only
  *  writes the row the affiliate owns (RLS: update own). */
