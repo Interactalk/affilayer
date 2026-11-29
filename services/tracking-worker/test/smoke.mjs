@@ -514,6 +514,22 @@ const lpHeader = await worker.fetch(new Request(`https://go.affilayer.test/api/p
 check('M10: LosPollos secret accepted from header (then offer check -> 422)', lpHeader.status === 422, `got ${lpHeader.status}`);
 const cpaIpOnly = await worker.fetch(new Request(`https://go.affilayer.test/api/postbacks/cpalead?subid=${provClick}&lead_id=l1`, { headers: { 'cf-connecting-ip': '34.69.179.33' } }), envProv);
 check('H2: CPAlead relay IP without secret -> 403', cpaIpOnly.status === 403, `got ${cpaIpOnly.status}`);
+const envProvLegacy = { ...envProv, ALLOW_LEGACY_POSTBACK_SECRET: 'true' };
+const cpaIpLegacy = await worker.fetch(new Request(`https://go.affilayer.test/api/postbacks/cpalead?subid=${provClick}&lead_id=l1`, { headers: { 'cf-connecting-ip': '34.69.179.33' } }), envProvLegacy);
+const cpaIpLegacyBody = await cpaIpLegacy.json();
+check('H2 migration: legacy flag on, relay IP without secret accepted; non-CPAlead offer recorded but HELD', cpaIpLegacy.status === 200 && cpaIpLegacyBody.held === true, `got ${cpaIpLegacy.status} ${JSON.stringify(cpaIpLegacyBody)}`);
+const cpaIpLegacyWrong = await worker.fetch(new Request(`https://go.affilayer.test/api/postbacks/cpalead?subid=${provClick}&lead_id=l1&secret=wrong-secret-value-123456`, { headers: { 'cf-connecting-ip': '34.69.179.33' } }), envProvLegacy);
+check('H2 migration: legacy flag on, relay IP with a WRONG secret -> 403', cpaIpLegacyWrong.status === 403, `got ${cpaIpLegacyWrong.status}`);
+const cpaOtherIpLegacy = await worker.fetch(new Request(`https://go.affilayer.test/api/postbacks/cpalead?subid=${provClick}&lead_id=l1`, { headers: { 'cf-connecting-ip': '1.2.3.4' } }), envProvLegacy);
+check('H2 migration: legacy flag on, other IP without secret -> 403', cpaOtherIpLegacy.status === 403, `got ${cpaOtherIpLegacy.status}`);
+const provClick2 = await freshClick();
+const lpLegacyOn = await worker.fetch(new Request(`https://go.affilayer.test/api/postbacks/lospollos?s1=${provClick2}&sum=5&cid=t1&secret=${LEGACY_SECRET}`), envProvLegacy);
+const lpLegacyOnBody = await lpLegacyOn.json();
+check('migration: legacy flag on, LosPollos with master POSTBACK_SECRET accepted; offer mismatch HELD', lpLegacyOn.status === 200 && lpLegacyOnBody.held === true, `got ${lpLegacyOn.status} ${JSON.stringify(lpLegacyOnBody)}`);
+const lpLegacyOff = await worker.fetch(new Request(`https://go.affilayer.test/api/postbacks/lospollos?s1=${provClick2}&sum=5&cid=t2&secret=${LP_SECRET}`), envProv);
+check('H1: legacy flag off, offer mismatch still -> 422 or duplicate of the held row', lpLegacyOff.status === 422 || lpLegacyOff.status === 200, `got ${lpLegacyOff.status}`);
+const lpBadLegacyOn = await worker.fetch(new Request(`https://go.affilayer.test/api/postbacks/lospollos?s1=${provClick}&sum=5&cid=t1&secret=not-the-secret-0000000`), envProvLegacy);
+check('migration: legacy flag on, LosPollos with an invalid secret -> 403', lpBadLegacyOn.status === 403, `got ${lpBadLegacyOn.status}`);
 const mobLegacy = await worker.fetch(new Request(`https://go.affilayer.test/api/postbacks/mobidea?pub_click_id=${provClick}&money=1&secret=${LEGACY_SECRET}`), envProv);
 check('C1: Mobidea with master POSTBACK_SECRET -> 403', mobLegacy.status === 403, `got ${mobLegacy.status}`);
 

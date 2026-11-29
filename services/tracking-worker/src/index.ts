@@ -606,6 +606,8 @@ async function recordConversionCore(
     metadata?: Record<string, unknown>;
     /** Optional one-line ledger provenance (e.g. Mobidea FX summary). */
     ledgerNote?: string;
+    /** Always send this conversion to the admin hold queue, with this reason. */
+    forceHoldReason?: string;
   },
 ): Promise<RecordConversionResult> {
   const { click, offer, payout, currency, idempotencyKey, sub1 } = args;
@@ -650,6 +652,9 @@ async function recordConversionCore(
     });
   } catch (err) {
     console.error('fraud scoring failed, recording unscored:', err);
+  }
+  if (args.forceHoldReason) {
+    fraud = { ...fraud, held: true, reasons: [...fraud.reasons, { code: args.forceHoldReason, detail: 'held for review: click is not on this network\'s offer (legacy migration window)', points: 0 }] };
   }
 
   const conversion: Conversion = {
@@ -1327,6 +1332,8 @@ async function recordProviderConversion(
   args: {
     clickId: string;
     idempotencyKey: string;
+    /** ALLOW_LEGACY_POSTBACK_SECRET is on (migration window). */
+    legacyMode?: boolean;
     computeAmount: (offer: Offer) => Promise<
       | { payout: number; currency: string; metadata?: Record<string, unknown>; ledgerNote?: string }
       | Response
@@ -1337,10 +1344,18 @@ async function recordProviderConversion(
   if (!click) return json({ error: 'unknown click' }, 404);
   const offer = await store.getOffer(click.offerId);
   if (!offer) return json({ error: 'unknown offer' }, 404);
-  // H1: the click must be on one of this network's offers.
+  // H1: the click must be on one of this network's offers. During the
+  // legacy migration window a mismatch is not dropped (a live offer
+  // whose landing URL lacks the network marker would silently lose
+  // revenue) — it is recorded but always HELD for admin review.
+  let forceHoldReason: string | undefined;
   if (!PROVIDER_OFFER_MATCHERS[provider](offer.landingUrl)) {
-    console.warn(`${provider} postback for a click on a non-${provider} offer rejected`, { offerId: offer.id });
-    return json({ error: `click does not belong to a ${provider} offer` }, 422);
+    if (!args.legacyMode) {
+      console.warn(`${provider} postback for a click on a non-${provider} offer rejected`, { offerId: offer.id });
+      return json({ error: `click does not belong to a ${provider} offer` }, 422);
+    }
+    console.warn(`${provider} postback for a click on a non-${provider} offer — LEGACY mode: recorded and HELD for review`, { offerId: offer.id });
+    forceHoldReason = 'provider_offer_mismatch';
   }
 
   // Dedup: a repeated network transaction id (networks retry
@@ -1376,8 +1391,9 @@ async function recordProviderConversion(
       currency: amount.currency,
       idempotencyKey: args.idempotencyKey,
       sub1: click.sub1,
-      metadata: { provider, ...(amount.metadata ?? {}) },
+      metadata: { provider, ...(amount.metadata ?? {}), ...(forceHoldReason ? { provider_offer_mismatch: true } : {}) },
       ledgerNote: amount.ledgerNote,
+      forceHoldReason,
     });
   } catch (err) {
     // 022 gate: the DB raises before inserting, so no conversion row
@@ -1425,7 +1441,19 @@ async function recordProviderConversion(
 async function handleCpaleadPostback(request: Request, env: Env, url: URL): Promise<Response> {
   const store = getStore(env);
   if (!providerAuthorized(request, env, url, 'cpalead')) {
-    return json({ error: 'forbidden' }, 403);
+    // Migration aid: the CPAlead postback URL was registered WITHOUT a
+    // secret and authenticated by the relay IP. While the legacy flag
+    // is on, a secret-less call from the relay IP is still accepted (and
+    // logged) so live CPAlead conversions keep flowing until the owner
+    // adds &secret=<CPALEAD_POSTBACK_SECRET> to the CPAlead dashboard.
+    // A WRONG secret is never accepted, and with the flag off (default)
+    // the IP alone is never enough (audit H2).
+    const relayLegacy =
+      legacySecretAllowed(env) &&
+      clientIp(request) === CPALEAD_POSTBACK_IP &&
+      !presentedProviderSecret(request, url);
+    if (!relayLegacy) return json({ error: 'forbidden' }, 403);
+    console.warn('cpalead postback accepted on the relay IP alone (LEGACY, ALLOW_LEGACY_POSTBACK_SECRET=true) — add &secret=<CPALEAD_POSTBACK_SECRET> to the CPAlead postback URL');
   }
 
   const clickId = url.searchParams.get('subid') ?? '';
@@ -1439,6 +1467,7 @@ async function handleCpaleadPostback(request: Request, env: Env, url: URL): Prom
   const fromRelay = clientIp(request) === CPALEAD_POSTBACK_IP;
 
   return recordProviderConversion(store, 'cpalead', {
+    legacyMode: legacySecretAllowed(env),
     clickId,
     idempotencyKey: `cpalead:${leadId}`,
     computeAmount: async (offer) => {
@@ -1510,6 +1539,7 @@ async function handleLospollosPostback(request: Request, env: Env, url: URL): Pr
   }
 
   return recordProviderConversion(store, 'lospollos', {
+    legacyMode: legacySecretAllowed(env),
     clickId,
     idempotencyKey: `lospollos:${cid}`,
     computeAmount: async (offer) => {
@@ -1580,6 +1610,7 @@ async function handleMobideaPostback(request: Request, env: Env, url: URL): Prom
   }
 
   return recordProviderConversion(store, 'mobidea', {
+    legacyMode: legacySecretAllowed(env),
     clickId,
     idempotencyKey: `mobidea:${clickId}`,
     computeAmount: async (offer) => {

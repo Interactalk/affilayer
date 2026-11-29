@@ -45,7 +45,10 @@ export type Provider = 'cpalead' | 'lospollos' | 'mobidea';
 const MIN_SECRET_LENGTH = 16;
 
 export function legacySecretAllowed(env: PostbackAuthEnv): boolean {
-  return env.ALLOW_LEGACY_POSTBACK_SECRET === 'true' && usable(env.POSTBACK_SECRET);
+  // Any non-empty legacy value: the flag exists to keep TODAY's live
+  // postback URLs working unchanged during the switch, whatever length
+  // the old secret has. New dedicated secrets still need 16+ chars.
+  return env.ALLOW_LEGACY_POSTBACK_SECRET === 'true' && typeof env.POSTBACK_SECRET === 'string' && env.POSTBACK_SECRET.length > 0;
 }
 
 function usable(secret: string | undefined): secret is string {
@@ -108,7 +111,12 @@ export function providerSecrets(env: PostbackAuthEnv, provider: Provider): Candi
         ? env.LOSPOLLOS_POSTBACK_SECRET
         : env.MOBIDEA_POSTBACK_SECRET;
   const keys: CandidateKey[] = [];
-  if (usable(dedicated)) keys.push({ secret: dedicated, source: 'advertiser' });
+  // Any non-empty dedicated secret counts (a network URL registered with
+  // an existing secret must keep working); a short one is only warned.
+  if (typeof dedicated === 'string' && dedicated.length > 0) {
+    if (!usable(dedicated)) console.warn(`${provider.toUpperCase()}_POSTBACK_SECRET is shorter than ${MIN_SECRET_LENGTH} chars — rotate it`);
+    keys.push({ secret: dedicated, source: 'advertiser' });
+  }
   if (legacySecretAllowed(env)) keys.push({ secret: env.POSTBACK_SECRET as string, source: 'legacy' });
   return keys;
 }
