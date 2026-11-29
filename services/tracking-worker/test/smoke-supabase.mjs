@@ -274,7 +274,11 @@ await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const port = server.address().port;
 
 const env = {
-  POSTBACK_SECRET: 'test-secret-do-not-use-in-production',
+  // Audit 29 Nov 2026: each network receiver has its own secret; the
+  // legacy shared POSTBACK_SECRET is present but NOT accepted (flag off).
+  POSTBACK_SECRET: 'legacy-shared-secret-do-not-use-in-prod',
+  CPALEAD_POSTBACK_SECRET: 'test-secret-do-not-use-in-production',
+  LOSPOLLOS_POSTBACK_SECRET: 'lospollos-test-secret-do-not-use',
   SUPABASE_URL: `http://127.0.0.1:${port}`,
   SUPABASE_ANON_KEY: 'test-anon-key',
   NP_WORKER_PROOF: 'test-proof',
@@ -471,15 +475,34 @@ check('postback with unknown click -> 404', unknownClickRes.status === 404, `got
 const noLeadRes = await postback(`subid=${cpaClickId}&payout=3.90&secret=${SECRET}`);
 check('postback without lead_id -> 400', noLeadRes.status === 400, `got ${noLeadRes.status}`);
 
-// Happy path via the relay IP (no secret): records at the AFFILIATE
-// rate (2.93), not the reported feed payout (3.90).
-const pbRes = await postback(
+// Audit 29 Nov (H2): the relay IP alone no longer authenticates.
+const ipOnlyRes = await postback(
   `subid=${cpaClickId}&lead_id=lead-001&payout=3.90&campaign_id=5547320`,
+  { 'cf-connecting-ip': '34.69.179.33' },
+);
+check('H2: postback from relay IP without secret -> 403', ipOnlyRes.status === 403, `got ${ipOnlyRes.status}`);
+// Audit 29 Nov (C1): the master POSTBACK_SECRET no longer works here.
+const legacyPbRes = await postback(`subid=${cpaClickId}&lead_id=lead-001&payout=3.90&secret=legacy-shared-secret-do-not-use-in-prod`);
+check('C1: postback with legacy POSTBACK_SECRET -> 403', legacyPbRes.status === 403, `got ${legacyPbRes.status}`);
+// H1: a CPAlead postback for a click on a NON-CPAlead offer is rejected.
+const wrongOfferRes = await postback(`subid=${new URL(plainLoc).searchParams.get('click_id')}&lead_id=lead-wrong&payout=3.90&secret=${SECRET}`);
+check('H1: CPAlead postback for a non-CPAlead offer click -> 422', wrongOfferRes.status === 422, `got ${wrongOfferRes.status}`);
+check('H1: nothing recorded for the wrong-offer postback', mockConversions.length === 0, `conv ${mockConversions.length}`);
+// H1: the LosPollos key cannot credit a CPAlead click either.
+const lpCrossRes = await call(new Request(`https://go.affilayer.test/api/postbacks/lospollos?s1=${cpaClickId}&sum=50&cid=x1&secret=lospollos-test-secret-do-not-use`));
+check('H1: LosPollos postback for a CPAlead click -> 422', lpCrossRes.status === 422, `got ${lpCrossRes.status}`);
+
+// Happy path with the dedicated secret (relay IP is logged only):
+// records at the AFFILIATE rate (2.93), not the reported feed payout
+// (3.90), through recordConversionCore (fraud scoring + hold queue).
+const pbRes = await postback(
+  `subid=${cpaClickId}&lead_id=lead-001&payout=3.90&campaign_id=5547320&secret=${SECRET}`,
   { 'cf-connecting-ip': '34.69.179.33' },
 );
 const pbBody = await pbRes.json();
 check('postback from relay IP -> 200', pbRes.status === 200, `got ${pbRes.status} ${JSON.stringify(pbBody)}`);
 check('postback records the affiliate payout, not the feed payout', pbBody.ok === true && pbBody.duplicate === false && pbBody.payout === 2.93, JSON.stringify(pbBody));
+check('H1: provider postback reports the fraud-hold decision', typeof pbBody.held === 'boolean', JSON.stringify(pbBody));
 check('conversion stored at affiliate rate with cpalead dedupe key', mockConversions.length === 1 && mockConversions[0]?.payout === 2.93 && mockConversions[0]?.idempotency_key === 'cpalead:lead-001' && mockConversions[0]?.status === 'pending', JSON.stringify(mockConversions));
 check('ledger row created at the affiliate rate', mockLedger.length === 1 && mockLedger[0]?.amount === 2.93 && mockLedger[0]?.conversion_id === mockConversions[0]?.id, JSON.stringify(mockLedger));
 

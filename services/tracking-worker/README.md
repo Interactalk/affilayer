@@ -10,7 +10,7 @@ Same routes, same behavior, same in-memory store semantics.
 | GET | `/health` | `{ ok: true }` |
 | GET | `/c/:affiliateCode/:offerId` | Records a click, 302 to the offer landing URL with `?click_id=clk_…` |
 | GET | `/s/:smartlinkCode` | Deterministic SmartLink pick (highest payout, id asc), records a click, 302 |
-| POST | `/conversion` | HMAC-signed JSON, idempotent, deduped. 201 new, 200 `{ duplicate: true }` on replay, 400 bad signature / invalid fields, 500 when `POSTBACK_SECRET` is unset |
+| POST | `/conversion` | HMAC-signed JSON (offer owner's key from `ADVERTISER_POSTBACK_SECRETS`), idempotent, deduped. CPA/CPL/CPC record the offer's payout (body payout ignored). 201 new, 200 `{ duplicate: true }` on replay, 400 bad signature / invalid fields |
 | GET | `/api/stats` | Server-side aggregation over recorded events only |
 | GET | `/api/clicks/:clickId` | Click + its conversion (if any) |
 
@@ -29,9 +29,12 @@ for durable tracking.
 
 ## Secrets
 
-`POSTBACK_SECRET` — set with `wrangler secret put POSTBACK_SECRET`. The value
-is kept outside the repo (see `~/.affilayer-secrets` on the build machine).
-Never commit it.
+See [`docs/POSTBACK-SECRETS.md`](../../docs/POSTBACK-SECRETS.md):
+`ADVERTISER_POSTBACK_SECRETS` (JSON, per-advertiser / per-offer keys),
+`CPALEAD_POSTBACK_SECRET`, `LOSPOLLOS_POSTBACK_SECRET`,
+`MOBIDEA_POSTBACK_SECRET`, `OPERATOR_TOKEN`. The old shared `POSTBACK_SECRET`
+is only honoured while `ALLOW_LEGACY_POSTBACK_SECRET=true` (default off).
+Values are kept outside the repo. Never commit them.
 
 ## Develop
 
@@ -46,7 +49,7 @@ npx wrangler dev --remote
 
 ```bash
 npx wrangler deploy            # Worker affilayer-tracking, route go.affilayer.com
-npx wrangler secret put POSTBACK_SECRET
+# secrets: see docs/POSTBACK-SECRETS.md (set them BEFORE deploying)
 ```
 
 The `[[routes]]` entry in `wrangler.toml` attaches `go.affilayer.com`
