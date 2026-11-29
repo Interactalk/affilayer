@@ -7,7 +7,7 @@ import { Icon } from '../components/icons'
 import type { IconName } from '../components/icons'
 import { BarChart, LineChart } from '../components/charts'
 import { useAuth } from '../lib/auth'
-import { acceptTeamInvite, addDomain, addIntegration, applyToOffer, cancelTeamInvite, conversionCommission, createApiKey, createTelegramLinkCode, createTicket, declineTeamInvite, deleteDomain, deleteIntegration, deletePostbackConfig, deleteSavedReportFilter, getAllDocumentRequests, getAnnouncements, getApiKeys, getBankDetails, getClicks, getCompetitionLeaderboard, getCompetitions, getConversions, getLedgerEntries, getMyAffiliateProfile, getMyDocumentRequests, getMyDomains, getMyIntegrations, getMyOfferApplications, getMyPendingInvites, getMyPostbackConfigs, getMyReferrals, getMyTeamInvites, getMyTeamMembers, getNpPayouts, getOfferClickCounts, getOfferHumanStats, getOffers, getOpsSwitch, getPayouts, getReferralRateStatus, getSavedReportFilters, getStats, getTelegramLinkStatus, getTickets, isHumanClick, isRealResult, inviteTeamMember, leaveTeam, offerCommissionLabel, offerHeadline, offerPayoutBadge, offerPayoutLabel, offerPayoutPlain, removeTeamMember, requestPayout, resultNoun, revokeApiKey, saveBankDetails, savePostbackConfig, savePayoutWallet, saveReportFilter, setPostbackConfigActive, sumCommissions, testPostbackConfig } from '../lib/data'
+import { acceptTeamInvite, addDomain, addIntegration, applyToOffer, cancelTeamInvite, conversionCommission, createApiKey, createTelegramLinkCode, createTicket, declineTeamInvite, deleteDomain, deleteIntegration, deletePostbackConfig, deleteSavedReportFilter, getAllDocumentRequests, getAnnouncements, getApiKeys, getBankDetails, getClicks, getCompetitionLeaderboard, getCompetitions, getConversions, getLedgerEntries, getMyAffiliateProfile, getMyDocumentRequests, getMyDomains, getMyIntegrations, getMyOfferApplications, getMyPendingInvites, getMyPostbackConfigs, getMyReferrals, getMyTeamInvites, getMyTeamMembers, getNpPayouts, getOfferClickCounts, getOfferHumanStats, getOffers, loadOffer, loadOffers, canPromoteOffer, LoadError, getOpsSwitch, getPayouts, getReferralRateStatus, getSavedReportFilters, getStats, getTelegramLinkStatus, getTickets, isHumanClick, isRealResult, inviteTeamMember, leaveTeam, offerCommissionLabel, offerHeadline, offerPayoutBadge, offerPayoutLabel, offerPayoutPlain, removeTeamMember, requestPayout, resultNoun, revokeApiKey, saveBankDetails, savePostbackConfig, savePayoutWallet, saveReportFilter, setPostbackConfigActive, sumCommissions, testPostbackConfig } from '../lib/data'
 import { offerPayoutSpeed } from '../lib/payout-speed'
 import { getMyLinkDelivery } from '../lib/data'
 import type { Announcement, ApiKey, Competition, KycDocumentRequest, LeaderboardRow, OfferApplication, OfferHumanStats, PostbackConfig, ReferralRow, ReportFilters, SavedReportFilter, TeamInvite, TeamMember, TrackingDomain, TrafficIntegration } from '../lib/data'
@@ -38,15 +38,46 @@ function last7DaysSeries(rows: { createdAt: string }[]): { label: string; value:
   return days
 }
 
+/** Dashboard loader. Audit FM8 (29 Nov 2026): a failed or hung request
+ *  used to look exactly like "no data" ("All offers 0"). Now a request
+ *  that throws or runs past LOAD_TIMEOUT_MS sets `error`, and `reload`
+ *  retries. Loaders that swallow errors (return []) still render empty. */
+const LOAD_TIMEOUT_MS = 20_000
+
 function useLoad<T>(fn: () => Promise<T>, initial: T) {
   const [data, setData] = useState<T>(initial)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     let alive = true
-    fn().then((d) => { if (alive) { setData(d); setLoading(false) } }).catch(() => alive && setLoading(false))
-    return () => { alive = false }
-  }, [])
-  return { data, loading }
+    setLoading(true)
+    setError('')
+    const timer = setTimeout(() => {
+      if (alive) { alive = false; setError('This took too long to load. Check your connection and try again.'); setLoading(false) }
+    }, LOAD_TIMEOUT_MS)
+    fn()
+      .then((d) => { if (alive) { setData(d); setLoading(false) } })
+      .catch((e: unknown) => {
+        if (!alive) return
+        setError(e instanceof LoadError ? e.message : 'Something went wrong while loading. Try again.')
+        setLoading(false)
+      })
+      .finally(() => { clearTimeout(timer); alive = false })
+    return () => { alive = false; clearTimeout(timer) }
+  }, [attempt])
+  const reload = () => setAttempt((n) => n + 1)
+  return { data, loading, error, reload }
+}
+
+/** Error line with a retry button, for screens backed by useLoad. */
+function LoadErrorNotice({ error, onRetry }: { error: string; onRetry: () => void }) {
+  return (
+    <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
+      <span>{error}</span>
+      <button type="button" className={ghostCls} onClick={onRetry}>Try again</button>
+    </div>
+  )
 }
 
 /** Design-gap fix #1 (29 Nov 2026): KPI tiles with weight — bigger
@@ -815,7 +846,7 @@ function promoCollections(offers: Offer[], clickCounts: Map<string, number>): Pr
 
 export function AffiliateOffers() {
   const { user } = useAuth()
-  const { data: offers, loading } = useLoad(getOffers, [] as Offer[])
+  const { data: offers, loading, error: offersError, reload: reloadOffers } = useLoad(loadOffers, [] as Offer[])
   const { data: applications } = useLoad(getMyOfferApplications, [] as OfferApplication[])
   const { data: clickCounts } = useLoad(getOfferClickCounts, new Map<string, number>())
   const { data: humanStats } = useLoad(getOfferHumanStats, new Map<string, OfferHumanStats>())
@@ -887,6 +918,10 @@ export function AffiliateOffers() {
     const app = appFor(o.id)
     if (app?.status === 'pending') {
       return <span className="text-sm font-semibold text-amber-800">Requested — waiting for review</span>
+    }
+    // A rejected application is not a pass (audit H3): no link for it.
+    if (o.approvalRequired && app?.status === 'rejected') {
+      return <span className="text-sm font-semibold text-slate-600">Not approved for this offer</span>
     }
     if (o.approvalRequired && !app) {
       return (
@@ -1022,7 +1057,9 @@ export function AffiliateOffers() {
           </p>
         )}
         {requestError && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{requestError}</p>}
+        {offersError && <LoadErrorNotice error={offersError} onRetry={reloadOffers} />}
         {loading ? <p className="py-2 text-sm text-slate-500">Loading offers…</p>
+        : offersError && offers.length === 0 ? null
         : active.length === 0 ? <Empty text="No offers match your filters. Clear the search or pick a different category." />
         : view === 'list' ? (
           <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-sm">
@@ -1285,7 +1322,18 @@ export function AffiliateOfferDetail() {
   const [application, setApplication] = useState<OfferApplication | null>(null)
   const [applyError, setApplyError] = useState('')
   const [applying, setApplying] = useState(false)
-  useEffect(() => { if (id) getOffers().then((os) => { setOffer(os.find((o) => o.id === id)); setLoaded(true) }).catch(() => setLoaded(true)) }, [id])
+  const [loadError, setLoadError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    if (!id) return
+    let alive = true
+    setLoaded(false)
+    setLoadError('')
+    loadOffer(id)
+      .then((o) => { if (alive) { setOffer(o); setLoaded(true) } })
+      .catch((e: unknown) => { if (alive) { setLoadError(e instanceof LoadError ? e.message : 'This offer could not be loaded.'); setLoaded(true) } })
+    return () => { alive = false }
+  }, [id, attempt])
   // PostHog offer_viewed (27 Nov 2026): once per offer shown, with id
   // + name only. The ref guard skips the StrictMode double-effect in dev.
   const viewedRef = useRef('')
@@ -1301,6 +1349,7 @@ export function AffiliateOfferDetail() {
   // Show a loading state until the offers arrive — rendering "not found"
   // first flashed it on every click-through from the Offers page.
   if (!loaded) return <Card><p className="text-sm text-slate-500">Loading offer…</p></Card>
+  if (loadError) return <Card><LoadErrorNotice error={loadError} onRetry={() => setAttempt((n) => n + 1)} /></Card>
   if (!offer) return <Card><Empty text="Offer not found." /></Card>
   const apply = async () => {
     setApplying(true)
@@ -1377,9 +1426,20 @@ export function AffiliateMyCampaigns() {
 
 export function AffiliateTrackingLinks() {
   const { user } = useAuth()
-  const { data: offers } = useLoad(getOffers, [] as Offer[])
+  const { data: offers, error: offersError, reload: reloadOffers } = useLoad(loadOffers, [] as Offer[])
   const [searchParams] = useSearchParams()
   const [offerId, setOfferId] = useState(searchParams.get('offer') ?? '')
+  // Audit H3: "On request" offers need an approved application before a
+  // link is made — same rule the Worker enforces per click (migration
+  // 045). null = not known (045 not applied yet): the server decides.
+  const [allowed, setAllowed] = useState<boolean | null>(null)
+  useEffect(() => {
+    let alive = true
+    setAllowed(null)
+    if (offerId) canPromoteOffer(offerId).then((v) => { if (alive) setAllowed(v) })
+    return () => { alive = false }
+  }, [offerId])
+  const blocked = allowed === false
   const [subs, setSubs] = useState({ sub1: '', sub2: '', sub3: '', sub4: '', sub5: '' })
   // Link address for the Dating Smartlink only; every other offer uses
   // the standard address.
@@ -1393,8 +1453,8 @@ export function AffiliateTrackingLinks() {
   // Worker would refuse the click anyway (migration 022 → 403).
   const live = canRunLive(user)
   const url = useMemo(
-    () => (offerId && code && live ? trackingLink(code, offerId, subs, linkDomain) : ''),
-    [offerId, code, subs, live, linkDomain],
+    () => (offerId && code && live && !blocked ? trackingLink(code, offerId, subs, linkDomain) : ''),
+    [offerId, code, subs, live, linkDomain, blocked],
   )
   const [copied, setCopied] = useState(false)
   // PostHog tracking_link_generated (27 Nov 2026): the copy click is
@@ -1418,7 +1478,14 @@ export function AffiliateTrackingLinks() {
             {offers.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </select>
         </div>
+        {offersError && <LoadErrorNotice error={offersError} onRetry={reloadOffers} />}
         {!offerId && <p className="text-sm text-slate-500">Pick an offer above to make your link.</p>}
+        {offerId && blocked && (
+          <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+            This offer is “On request”: {isMember ? 'your team head needs an approved application' : 'you need an approved application'} before a link will count clicks.{' '}
+            <Link to={`/app/affiliate/offers/${offerId}`} className="font-semibold underline">{isMember ? 'See the offer →' : 'Request access →'}</Link>
+          </p>
+        )}
         {offerId === DATING_SMARTLINK_OFFER_ID && (
           <div>
             <p className="mb-1 text-sm font-medium">Link address</p>

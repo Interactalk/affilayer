@@ -1,1 +1,5 @@
-/app/* /index.html 200
+# Dashboard routes are client-side: serve the noindex SPA shell (written by
+# scripts/write-spa-fallbacks.mjs) with 200. Every other unknown path gets
+# dist/404.html with HTTP 404. Generated static rules are prepended at build.
+/app /spa-shell 200
+/app/* /spa-shell 200

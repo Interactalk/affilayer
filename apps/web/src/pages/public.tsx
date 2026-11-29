@@ -6,6 +6,7 @@ import { PageArt, PageHighlights } from '../components/illustrations'
 import { Icon } from '../components/icons'
 import type { IconName } from '../components/icons'
 import { NetworkActivityStrip } from '../components/network-stats'
+import { OFFER_COUNTS } from '../lib/network-stats'
 import { FAQ_GROUPS, HOME_FAQS, PAGE_FAQS, PAGE_FAQS_LOCALIZED, PRICING_FAQS } from '../lib/faq-data'
 import { useLocale, useT, localizePath } from '../lib/i18n'
 import type { Locale } from '../lib/i18n'
@@ -297,7 +298,7 @@ function LaunchCampaignBanner() {
           />
           <span className="block p-6 md:col-span-3">
             <span className="text-xs font-semibold uppercase tracking-widest text-amber-400">{t('home.campaign.kicker')}</span>
-            <span className="mt-2 block text-2xl font-bold text-white">{t('home.campaign.title')}</span>
+            <span className="mt-2 block text-2xl font-bold text-white">{t('home.campaign.title', { count: String(OFFER_COUNTS.publicCatalogue) })}</span>
             <span className="mt-2 block text-sm leading-relaxed text-slate-300">{t('home.campaign.body')}</span>
             <span className="mt-4 inline-flex items-center gap-1.5 font-semibold text-amber-400 group-hover:text-amber-300">
               {t('home.campaign.cta')} <Icon name="arrow-right" className="h-4 w-4" />
@@ -614,21 +615,42 @@ export function Home() {
  *  Files: public/promo.mp4 (the landscape promo) + poster. */
 function PromoVideo() {
   const t = useT()
+  // Audit FM2 (29 Nov 2026): the 6.6 MB file used to download on every
+  // page view (autoPlay + preload="auto"), soft-404s included. Now only
+  // metadata loads up front; playback (still muted + looping, as asked)
+  // starts when the player scrolls into view, and never on Save-Data or
+  // reduced-motion — the poster and the controls stay for a tap.
+  const videoRef = useRef<HTMLVideoElement>(null)
+  useEffect(() => {
+    const v = videoRef.current
+    if (!v || typeof IntersectionObserver === 'undefined') return
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
+    if (conn?.saveData || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        // Mute only the first auto-start, so a visitor who unmuted stays unmuted.
+        if (e.isIntersecting) { if (!v.dataset.autostarted) { v.muted = true; v.dataset.autostarted = '1' } v.play().catch(() => undefined) }
+        else if (!v.paused) v.pause()
+      }
+    }, { threshold: 0.5 })
+    io.observe(v)
+    return () => io.disconnect()
+  }, [])
   return (
     <section className="mt-10">
       <Reveal>
         <h2 className="text-center text-2xl font-bold text-white">{t('home.video.title')}</h2>
         <div className="mx-auto mt-5 aspect-video max-w-3xl overflow-hidden rounded-2xl border border-slate-800">
           <video
+            ref={videoRef}
             className="h-full w-full object-cover"
             src="/promo.mp4"
             poster="/promo-poster.jpg"
-            autoPlay
             muted
             loop
             playsInline
             controls
-            preload="auto"
+            preload="metadata"
           />
         </div>
         <p className="mt-3 text-center text-sm text-slate-400">
@@ -2548,12 +2570,11 @@ export function Offers() {
       </h1>
       <Slogan className="mt-4">Real rates, shown before you sign up.</Slogan>
       <p className="mt-4 max-w-3xl text-slate-300">
-        129 live offers, with the real rate on each one — no login needed
-        to see them. The catalogue below lists the 116 mainstream offers.
-        Dating and adult offers are available inside your dashboard after
-        you sign in. Payouts are in USDT or by bank transfer, $50 minimum, Net-30 on approved
-        balance. Joining is free, and every application is checked once your email is confirmed —
-        clean applications are approved automatically and anything flagged is reviewed by a person.
+        {OFFER_COUNTS.network} live offers in the network: {OFFER_COUNTS.publicCatalogue} mainstream
+        offers in the public catalogue, plus dating, adult and gambling offers inside your dashboard
+        after you sign in. The cards below are the featured offers, with the real rate on each one —
+        no login needed to see them. Payouts are in USDT or by bank transfer, $50 minimum, Net-30 on approved
+        balance. Joining is free, and every application is checked once your email is confirmed — anything flagged is reviewed by a person on our team.
       </p>
       <p className="mt-4 max-w-3xl font-semibold text-amber-300">
         Launch offer: you earn the full rate on every offer until
@@ -2591,7 +2612,7 @@ export function Offers() {
       <p className="mt-6 max-w-3xl text-sm text-slate-400">
         Rates are the rates recorded in the network today, under the
         launch offer until 25 February 2027. If a rate changes, this
-        catalogue changes with it. 129 offers live today — the
+        catalogue changes with it. {OFFER_COUNTS.network} offers live today — the
         catalogue grows as new offers are verified.
       </p>
       <p className="mt-6 max-w-3xl text-sm text-slate-300">

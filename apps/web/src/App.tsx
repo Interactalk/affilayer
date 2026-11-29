@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { AppLayout, ActivationBanner, PageLoader } from './components/layout'
 import type { DashboardNavItem } from './components/layout'
 import { SupportChat } from './components/support-chat'
+import { RouteErrorBoundary } from './components/error-boundary'
 import { useAuth, roleHome } from './lib/auth'
 import { trackPageview } from './lib/analytics'
 import { supabase } from './lib/supabase'
@@ -289,6 +290,7 @@ export default function App() {
       <SignupRedirect />
       <RecoveryRedirect />
       <RouteSeo />
+      <RouteErrorBoundary>
       <Suspense fallback={<PageLoader />}>
         <Routes>
           {/* Public */}
@@ -405,6 +407,7 @@ export default function App() {
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>
+      </RouteErrorBoundary>
       </LocaleProvider>
     </BrowserRouter>
   )

@@ -45,9 +45,13 @@ export function basePath(pathname: string): string {
   return rest === '' ? '/' : rest
 }
 
-/** Prefix a base path for a locale: /affiliates + 'es' -> /es/affiliates, 'en' -> /affiliates. */
+/** Prefix a base path for a locale: /affiliates + 'es' -> /es/affiliates, 'en' -> /affiliates; a page with no localised route (/pricing) stays English. */
 export function localizePath(base: string, locale: Locale): string {
   if (locale === 'en') return base
+  // Only prefix routes that exist in that locale (audit FM7: /es/pricing,
+  // /es/offers, /es/blog/<slug> rendered "Page not found"). Anything
+  // else links the English page.
+  if (!LOCALIZED_BASE_PATHS.includes(base)) return base
   // The language roots are canonical with a trailing slash (/es/, /pt/),
   // matching the sitemap and the canonical tags.
   return base === '/' ? `/${locale}/` : `/${locale}${base}`

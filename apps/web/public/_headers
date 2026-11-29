@@ -50,3 +50,22 @@
   X-Frame-Options: SAMEORIGIN
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://cpaxrqwqyjutrscqvqjp.supabase.co wss://cpaxrqwqyjutrscqvqjp.supabase.co https://go.affilayer.com https://static.cloudflareinsights.com https://cloudflareinsights.com; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
+
+# Audit FM3 (29 Nov 2026): Vite's /assets/* files carry a content hash in
+# the name, so they never change — cache them for a year. Pages' default
+# was max-age=14400 + must-revalidate. Non-hashed images get 30 days;
+# HTML keeps the default (revalidated) so a deploy shows up at once.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/blog/*.jpg
+  Cache-Control: public, max-age=2592000
+
+/brand/*
+  Cache-Control: public, max-age=2592000
+
+/promo-poster.jpg
+  Cache-Control: public, max-age=2592000
+
+/promo.mp4
+  Cache-Control: public, max-age=2592000

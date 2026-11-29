@@ -181,16 +181,93 @@ export function mapTicket(r: Row): SupportTicket {
   }
 }
 
-export async function getOffers(): Promise<Offer[]> {
+/** Offers loader (audit FM8, 29 Nov 2026). PostgREST caps one response
+ *  at the project's max-rows (1,000 on Supabase), so a single select
+ *  silently dropped every offer past the first page; and an error or a
+ *  hung request rendered as "0 offers". Offers are now read page by page
+ *  (stable order: created_at, then id) with a per-request timeout, and
+ *  loadOffers() reports failures so screens can show a retry. */
+export const OFFERS_PAGE_SIZE = 1000
+export const REQUEST_TIMEOUT_MS = 15_000
+const OFFERS_MAX_PAGES = 50
+
+export class LoadError extends Error {
+  constructor(message: string, readonly timedOut = false) {
+    super(message)
+    this.name = 'LoadError'
+  }
+}
+
+function timeoutSignal(ms: number): AbortSignal | undefined {
+  return typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? AbortSignal.timeout(ms) : undefined
+}
+
+function asLoadError(error: { message?: string; code?: string } | null, what: string): LoadError {
+  const msg = error?.message ?? ''
+  const timedOut = /abort|timeout|timed out/i.test(msg) || error?.code === '20'
+  return new LoadError(timedOut ? `${what} took too long to load.` : `${what} could not be loaded${msg ? ` (${msg})` : ''}.`, timedOut)
+}
+
+/** Every offer the caller can read (RLS decides which), all pages. Throws LoadError. */
+export async function loadOffers(): Promise<Offer[]> {
   if (!isSupabaseConfigured || !supabase) return []
-  const { data, error } = await supabase.from('offers').select('*').order('created_at', { ascending: false })
-  if (error || !data) return []
-  return (data as Row[]).map(mapOffer)
+  const rows: Row[] = []
+  for (let page = 0; page < OFFERS_MAX_PAGES; page++) {
+    const from = page * OFFERS_PAGE_SIZE
+    let q = supabase.from('offers').select('*')
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .range(from, from + OFFERS_PAGE_SIZE - 1)
+    const signal = timeoutSignal(REQUEST_TIMEOUT_MS)
+    if (signal) q = q.abortSignal(signal)
+    const { data, error } = await q
+    if (error || !data) throw asLoadError(error, 'Offers')
+    rows.push(...(data as Row[]))
+    if (data.length < OFFERS_PAGE_SIZE) break
+  }
+  return rows.map(mapOffer)
+}
+
+/** Back-compat for callers that only render a list: an error is an empty
+ *  list. Screens that must tell "no offers" from "could not load" use
+ *  loadOffers(). */
+export async function getOffers(): Promise<Offer[]> {
+  try {
+    return await loadOffers()
+  } catch {
+    return []
+  }
+}
+
+/** One offer by id (a single-row read, not the whole catalogue). Throws LoadError. */
+export async function loadOffer(id: string): Promise<Offer | undefined> {
+  if (!isSupabaseConfigured || !supabase) return undefined
+  let q = supabase.from('offers').select('*').eq('id', id)
+  const signal = timeoutSignal(REQUEST_TIMEOUT_MS)
+  if (signal) q = q.abortSignal(signal)
+  const { data, error } = await q.maybeSingle()
+  if (error) throw asLoadError(error, 'This offer')
+  return data ? mapOffer(data as Row) : undefined
 }
 
 export async function getOffer(id: string): Promise<Offer | undefined> {
-  const offers = await getOffers()
-  return offers.find((o) => o.id === id)
+  try {
+    return await loadOffer(id)
+  } catch {
+    return undefined
+  }
+}
+
+/** May the signed-in affiliate (or their team head) earn on this offer?
+ *  Same rule the tracking Worker enforces at click time (migration 045,
+ *  can_promote_offer). Before 045 is applied the RPC does not exist:
+ *  answer "unknown" (null) and let the UI fall back to the application
+ *  status — the server stays the authority either way. */
+export async function canPromoteOffer(offerId: string): Promise<boolean | null> {
+  if (!isSupabaseConfigured || !supabase) return null
+  const { data, error } = await supabase.rpc('can_promote_offer', { p_offer_id: offerId })
+  if (error || typeof data !== 'boolean') return null
+  return data
 }
 
 export interface CreateOfferInput {

@@ -65,6 +65,10 @@ export function Login() {
   )
 }
 
+/** Version of the Terms / Privacy the signup checkbox accepts — the
+ *  "Last updated" date of /terms. Bump it when the Terms change. */
+export const TERMS_VERSION = '2026-11-12'
+
 export function Register() {
   const { signUp } = useAuth()
   const navigate = useNavigate()
@@ -92,6 +96,7 @@ export function Register() {
   const [messengerId, setMessengerId] = useState('')
   const [company, setCompany] = useState('')
   const [website, setWebsite] = useState('')
+  const [agreeTerms, setAgreeTerms] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState(false)
 
@@ -99,6 +104,10 @@ export function Register() {
     e.preventDefault()
     if (password !== confirm) {
       setError('Passwords do not match.')
+      return
+    }
+    if (!agreeTerms) {
+      setError('Please accept the Terms of Service and Privacy Policy to create an account.')
       return
     }
     const r = await signUp(email, password, role, {
@@ -116,6 +125,10 @@ export function Register() {
       website,
       ...(teamToken ? { team_invite: teamToken } : {}),
       ...(refCode ? { referred_by_code: refCode } : {}),
+      // Consent record (audit FM6/M8): handle_new_user (migration 045)
+      // stores these on profiles; the server caps the time at now().
+      terms_accepted_at: new Date().toISOString(),
+      terms_version: TERMS_VERSION,
     })
     if (r.error) setError(r.error)
     else setDone(true)
@@ -131,12 +144,14 @@ export function Register() {
             : 'Affiliate registration — tell us who you are and how you run traffic.'}
         </p>
         <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
-          Free to join. Once your email is confirmed, clean applications are approved automatically; anything flagged is reviewed by a person.
+          Free to join. Every application is checked once your email is confirmed, and anything flagged is reviewed by a person on our team.
           {role === 'affiliate' && ' Affiliates: $50 minimum payout, paid in USDT or by bank transfer, Net-30. No website needed — a traffic source we can verify is enough.'}
         </p>
         {done ? (
           <div className="mt-4">
-            <p className="text-sm text-slate-600">Account created. Complete onboarding to submit your application for approval.</p>
+            <p className="text-sm text-slate-600">{role === 'advertiser'
+              ? 'Request received. Our team reviews every advertiser request and sets up your advertiser account — we will email you. Complete onboarding in the meantime.'
+              : 'Account created. Complete onboarding to submit your application for approval.'}</p>
             <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Important: we have emailed you a confirmation link. Click it to confirm your email address — you will not be able to log in until your email is confirmed, even after your application is approved.</p>
             <button onClick={() => navigate('/onboarding')} className={`${btnCls} mt-4`}>Continue to onboarding</button>
           </div>
@@ -204,6 +219,13 @@ export function Register() {
                 </select>
               </div>
               <div><label className={labelCls} htmlFor="reg-messenger-id">Messenger ID (optional)</label><input id="reg-messenger-id" className={inputCls} placeholder="@username" value={messengerId} onChange={(e) => setMessengerId(e.target.value)} /></div>
+            </div>
+            <div className="flex items-start gap-2">
+              <input id="reg-terms" type="checkbox" className="mt-1 h-4 w-4 shrink-0" required checked={agreeTerms} onChange={(e) => setAgreeTerms(e.target.checked)} />
+              <label htmlFor="reg-terms" className="text-sm text-slate-700">
+                I agree to the <Link to="/terms" target="_blank" rel="noopener" className="font-semibold text-amber-700 underline">Terms of Service</Link> and
+                the <Link to="/privacy" target="_blank" rel="noopener" className="font-semibold text-amber-700 underline">Privacy Policy</Link>.<span className="text-red-500"> *</span>
+              </label>
             </div>
             <button className={btnCls}>Create account</button>
           </form>

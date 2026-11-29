@@ -21,7 +21,7 @@
   "private": true,
   "scripts": {
     "build": "tsc --noEmit && vite build",
-    "postbuild": "node ../../scripts/assert-tracking-url.mjs",
+    "postbuild": "node ../../scripts/assert-tracking-url.mjs && node ../../scripts/write-spa-fallbacks.mjs",
     "prerender": "python3 ../../scripts/prerender.py",
     "sitemap": "python3 ../../scripts/generate-sitemap.py",
     "rss": "python3 ../../scripts/generate-rss.py",
