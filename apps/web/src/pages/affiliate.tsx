@@ -7,7 +7,7 @@ import { Icon } from '../components/icons'
 import type { IconName } from '../components/icons'
 import { BarChart, LineChart } from '../components/charts'
 import { useAuth } from '../lib/auth'
-import { acceptTeamInvite, addDomain, addIntegration, applyToOffer, cancelTeamInvite, conversionCommission, createApiKey, createTicket, declineTeamInvite, deleteDomain, deleteIntegration, deletePostbackConfig, deleteSavedReportFilter, getAllDocumentRequests, getAnnouncements, getApiKeys, getBankDetails, getClicks, getCompetitionLeaderboard, getCompetitions, getConversions, getLedgerEntries, getMyAffiliateProfile, getMyDocumentRequests, getMyDomains, getMyIntegrations, getMyOfferApplications, getMyPendingInvites, getMyPostbackConfigs, getMyReferrals, getMyTeamInvites, getMyTeamMembers, getNpPayouts, getOfferClickCounts, getOffers, getPayouts, getReferralRateStatus, getSavedReportFilters, getStats, getTickets, isHumanClick, isRealResult, inviteTeamMember, leaveTeam, offerCommissionLabel, offerHeadline, offerPayoutBadge, offerPayoutLabel, offerPayoutPlain, removeTeamMember, requestPayout, resultNoun, revokeApiKey, saveBankDetails, savePostbackConfig, savePayoutWallet, saveReportFilter, setPostbackConfigActive, sumCommissions, testPostbackConfig } from '../lib/data'
+import { acceptTeamInvite, addDomain, addIntegration, applyToOffer, cancelTeamInvite, conversionCommission, createApiKey, createTicket, declineTeamInvite, deleteDomain, deleteIntegration, deletePostbackConfig, deleteSavedReportFilter, getAllDocumentRequests, getAnnouncements, getApiKeys, getBankDetails, getClicks, getCompetitionLeaderboard, getCompetitions, getConversions, getLedgerEntries, getMyAffiliateProfile, getMyDocumentRequests, getMyDomains, getMyIntegrations, getMyOfferApplications, getMyPendingInvites, getMyPostbackConfigs, getMyReferrals, getMyTeamInvites, getMyTeamMembers, getNpPayouts, getOfferClickCounts, getOffers, getOpsSwitch, getPayouts, getReferralRateStatus, getSavedReportFilters, getStats, getTickets, isHumanClick, isRealResult, inviteTeamMember, leaveTeam, offerCommissionLabel, offerHeadline, offerPayoutBadge, offerPayoutLabel, offerPayoutPlain, removeTeamMember, requestPayout, resultNoun, revokeApiKey, saveBankDetails, savePostbackConfig, savePayoutWallet, saveReportFilter, setPostbackConfigActive, sumCommissions, testPostbackConfig } from '../lib/data'
 import { getMyLinkDelivery } from '../lib/data'
 import type { Announcement, ApiKey, Competition, KycDocumentRequest, LeaderboardRow, OfferApplication, PostbackConfig, ReferralRow, ReportFilters, SavedReportFilter, TeamInvite, TeamMember, TrackingDomain, TrafficIntegration } from '../lib/data'
 import type { LinkDelivery } from '../lib/data'
@@ -1621,21 +1621,35 @@ export function AffiliateCompetitions() {
  *  attribution) are built; the RATE is Sojib's call and no rate has
  *  been set, so no percentage appears anywhere here. The earnings
  *  line renders only once an admin sets a rate — until then the page
- *  says plainly the terms are being set. */
+ *  says plainly the terms are being set.
+ *  Phase 6 (6.4): the referral_programme kill switch gates this
+ *  page — while OFF the link and the count are hidden and the page
+ *  says the programme is paused. */
 export function AffiliateReferrals() {
   const { user } = useAuth()
   const isMember = !!user?.teamContext
   const code = user?.affiliateCode ?? ''
   const link = code ? `${window.location.origin}/register?ref=${encodeURIComponent(code)}` : ''
   const [rateSet, setRateSet] = useState(false)
+  const [programmeOn, setProgrammeOn] = useState(true)
   const [referrals, setReferrals] = useState<ReferralRow[]>([])
   const [copied, setCopied] = useState(false)
   useEffect(() => {
     getReferralRateStatus().then((r) => setRateSet(r.rateSet))
+    getOpsSwitch('referral_programme').then(setProgrammeOn)
     getMyReferrals().then(setReferrals)
   }, [])
   const copy = async () => {
     try { await navigator.clipboard.writeText(link); setCopied(true) } catch { setCopied(false) }
+  }
+  if (!programmeOn) {
+    return (
+      <div className="space-y-4">
+        <Card title="Referrals">
+          <p className="text-sm text-slate-600">Referrals are paused right now — check back later.</p>
+        </Card>
+      </div>
+    )
   }
   return (
     <div className="space-y-4">

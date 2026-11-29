@@ -3,9 +3,9 @@ import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Card, Empty, Stat } from '../components/layout'
 import { BarChart } from '../components/charts'
-import { buildDailyClickSeries, conversionCommission, createAnnouncement, createCompetition, creditDepositManually, decideConversion, decideHeldConversion, decidePayout, decideProfile, firePostbacksForConversion, getAllAnnouncements, getAllDeposits, getAllDocumentRequests, getAllDomains, getAuditLogs, getAutoApprovalChecks, getAutoApprovalSettings, getCampaigns, getCanViewFinancialInfo, getClicks, getCompetitions, getConversions, getLedgerEntries, getNpPayouts, getOffers, getOnboardingFunnel, getPayouts, getProfiles, getReconciliations, getReferralSettings, getStaffPermissions, getStats, getSupportAvailability, getSupportMessages, getTeamSummary, getTickets, offerPayoutLabel, recordProviderCredit, releasePayoutReservation, requestDocument, reverseConversion, runAutoApprovalCheck, sendSupportMessage, setAnnouncementPublished, setAutoApproveEnabled, setCompetitionStatus, setDocumentRequestStatus, setDomainStatus, setReconciliationStatus, setReferralRate, setStaffFinancialPermission, setSupportAvailability, updateOfferStatus } from '../lib/data'
+import { buildDailyClickSeries, conversionCommission, createAnnouncement, createCompetition, creditDepositManually, decideConversion, decideHeldConversion, decidePayout, decideProfile, firePostbacksForConversion, getAllAnnouncements, getAllDeposits, getAllDocumentRequests, getAllDomains, getAuditLogs, getAutoApprovalChecks, getAutoApprovalSettings, getCampaigns, getCanViewFinancialInfo, getClicks, getCompetitions, getConversions, getEmailEngineFailures, getFraudReviewDecisions, getLatestWeeklyReport, getLedgerEntries, getNpPayouts, getOffers, getOnboardingFunnel, getOpsSwitches, getPayouts, getProfiles, getReconciliations, getReferralSettings, getStaffPermissions, getStats, getSupportAvailability, getSupportMessages, getTeamSummary, getTickets, offerPayoutLabel, recordProviderCredit, releasePayoutReservation, requestDocument, reverseConversion, runAutoApprovalCheck, sendSupportMessage, setAnnouncementPublished, setAutoApproveEnabled, setCompetitionStatus, setDocumentRequestStatus, setDomainStatus, setOpsSwitch, setReconciliationStatus, setReferralRate, setStaffFinancialPermission, setSupportAvailability, updateOfferStatus } from '../lib/data'
 import { listLinkDeliveries, retryLinkDelivery } from '../lib/data'
-import type { Announcement, AuditLogEntry, AutoApprovalCheck, AutoApprovalSettings, Competition, KycDocumentRequest, OnboardingFunnel, ProviderReconciliation, SupportMessage, TrackingDomain } from '../lib/data'
+import type { Announcement, AuditLogEntry, AutoApprovalCheck, AutoApprovalSettings, Competition, EmailEngineFailure, FraudReviewDecision, KycDocumentRequest, OnboardingFunnel, OpsSwitch, OpsSwitchKey, ProviderReconciliation, SupportMessage, TrackingDomain, WeeklyReport } from '../lib/data'
 import { FUNNEL_TARGET } from '../lib/data'
 import type { LinkDelivery } from '../lib/data'
 import { executePayout, getCustodyBalance, refreshPayoutStatus, verifyPayout } from '../lib/payments'
@@ -139,6 +139,197 @@ function ProfilesTable({ filter, showTeam }: { filter?: (p: Profile) => boolean;
 }
 
 export function AdminUsers() { return <ProfilesTable /> }
+
+/** New-System Phase 6 (6.1): the one admin alerts surface. Four
+ *  categories, every count a live query — no invented numbers, and a
+ *  zero says so plainly. Each alert links to the place that resolves
+ *  it: failed link setups and flagged signups to Compliance (the Link
+ *  setup card and the flagged queue live there), held conversions to
+ *  the Hold queue. Email failures have no retry button: a failed send
+ *  is never marked sent, so the next bridge run retries it on its
+ *  own — the card says that, and links to the Weekly report, which
+ *  carries the email-engine summary. */
+export function AdminAlerts() {
+  const [profiles, setProfiles] = useState<Profile[]>([])
+  const [checks, setChecks] = useState<AutoApprovalCheck[]>([])
+  const [deliveries, setDeliveries] = useState<LinkDelivery[]>([])
+  const [conversions, setConversions] = useState<Conversion[]>([])
+  const [emailFailures, setEmailFailures] = useState<EmailEngineFailure[]>([])
+  const [loaded, setLoaded] = useState(false)
+  useEffect(() => {
+    Promise.all([
+      getProfiles().then(setProfiles),
+      getAutoApprovalChecks().then(setChecks),
+      listLinkDeliveries().then(setDeliveries),
+      getConversions().then(setConversions),
+      getEmailEngineFailures().then(setEmailFailures),
+    ]).then(() => setLoaded(true))
+  }, [])
+  if (!loaded) return <p className="py-6 text-center text-sm text-slate-500">Loading the alerts…</p>
+  const latestCheckByProfile = new Map<string, AutoApprovalCheck>()
+  for (const c of checks) {
+    if (c.profileId && !latestCheckByProfile.has(c.profileId)) latestCheckByProfile.set(c.profileId, c)
+  }
+  const flagged = profiles.filter((p) => p.status === 'pending' && latestCheckByProfile.get(p.id)?.verdict === 'flagged')
+  const failedDeliveries = deliveries.filter((d) => d.status === 'failed')
+  const deliveryByProfile = new Map(deliveries.map((d) => [d.profileId, d]))
+  const missingDelivery = profiles.filter((p) => p.status === 'approved' && !deliveryByProfile.has(p.id))
+  const failedLinkCount = failedDeliveries.length + missingDelivery.length
+  const held = conversions.filter((c) => c.held)
+  const deliveryEmail = (profileId: string) => profiles.find((p) => p.id === profileId)?.email ?? profileId
+  return (
+    <div className="space-y-4">
+      <Card title={`Failed link setups — ${failedLinkCount}`}>
+        {failedLinkCount === 0 ? <Empty text="No failed link setups — every approved account has its first link ready." /> : (
+          <>
+            <p className="mb-3 text-sm text-slate-600">{failedDeliveries.length} failed · {missingDelivery.length} approved with no link record.</p>
+            {failedDeliveries.map((d) => (
+              <p key={d.profileId} className="mt-2 text-sm text-slate-700">{deliveryEmail(d.profileId)} — {d.failureReason ?? 'No reason recorded.'}</p>
+            ))}
+            {missingDelivery.map((p) => (
+              <p key={p.id} className="mt-2 text-sm text-slate-700">{p.email} — approved but no link record.</p>
+            ))}
+            <p className="mt-3 text-sm"><Link to="/app/admin/compliance" className="font-semibold text-amber-700">Resolve in Compliance → Link setup →</Link></p>
+          </>
+        )}
+      </Card>
+      <Card title={`Flagged signups awaiting review — ${flagged.length}`}>
+        {flagged.length === 0 ? <Empty text="No flagged signups — nothing the check held back." /> : (
+          <>
+            {flagged.map((p) => (
+              <p key={p.id} className="mt-2 text-sm text-slate-700">{p.email} — flagged, score {latestCheckByProfile.get(p.id)?.score ?? '—'}/100.</p>
+            ))}
+            <p className="mt-3 text-sm"><Link to="/app/admin/compliance" className="font-semibold text-amber-700">Resolve in Compliance → Flagged signups →</Link></p>
+          </>
+        )}
+      </Card>
+      <Card title={`Held conversions awaiting a decision — ${held.length}`}>
+        {held.length === 0 ? <Empty text="No held conversions — nothing waiting on a fraud decision." /> : (
+          <>
+            {held.map((c) => (
+              <p key={c.id} className="mt-2 text-sm text-slate-700">{c.createdAt.slice(0, 10)} · {c.affiliateCode ?? '—'} · score {c.fraudScore ?? '—'} · {(c.fraudReasons ?? []).map((r) => r.detail).join(' ') || 'No reason recorded.'}</p>
+            ))}
+            <p className="mt-3 text-sm"><Link to="/app/admin/hold-queue" className="font-semibold text-amber-700">Resolve in the Hold queue →</Link></p>
+          </>
+        )}
+      </Card>
+      <Card title={`Email-engine failures — ${emailFailures.length}`}>
+        {emailFailures.length === 0 ? <Empty text="No email failures recorded — every event the bridge fired was accepted." /> : (
+          <>
+            <p className="mb-3 text-sm text-slate-600">A failed send is never marked sent, so the next bridge run retries it on its own. Newest first.</p>
+            {emailFailures.map((f) => (
+              <p key={f.id} className="mt-2 text-sm text-slate-700">{f.attemptedAt.slice(0, 19).replace('T', ' ')} · {f.event} to {f.email}{f.statusCode ? ` · status ${f.statusCode}` : ''}</p>
+            ))}
+            <p className="mt-3 text-sm"><Link to="/app/admin/weekly-report" className="font-semibold text-amber-700">See the email summary in the Weekly report →</Link></p>
+          </>
+        )}
+      </Card>
+    </div>
+  )
+}
+
+/** New-System Phase 6 (6.4): the Switches page — one switch per
+ *  system, each gating the thing it names (verified against the code
+ *  path, not just this UI). Auto-approve lives in
+ *  auto_approval_settings (035/038): the check approves only when the
+ *  mode is live AND the switch is ON AND the signup passed AND the
+ *  account is still pending. Email engine: the bridge reads the flag
+ *  before firing anything — OFF fires nothing. Referral programme:
+ *  the affiliate Referrals page hides the link and the count while
+ *  OFF. Smartlink auto-assign: the delivery function returns paused
+ *  and writes nothing while OFF, so approvals create no link row and
+ *  the dashboard keeps showing the preparing state. Every change
+ *  writes an audit row (database trigger) — see Audit logs,
+ *  action ops_switch.changed. */
+export function AdminSwitches() {
+  const [aaSettings, setAaSettings] = useState<AutoApprovalSettings | null>(null)
+  const [switches, setSwitches] = useState<OpsSwitch[]>([])
+  const [notice, setNotice] = useState('')
+  const [error, setError] = useState('')
+  const load = () => { getAutoApprovalSettings().then(setAaSettings); getOpsSwitches().then(setSwitches) }
+  useEffect(() => { load() }, [])
+  const switchByKey = (key: OpsSwitchKey) => switches.find((s) => s.key === key)
+  const flipAutoApprove = async () => {
+    if (!aaSettings) return
+    const r = await setAutoApproveEnabled(!aaSettings.autoApproveEnabled)
+    if (r.error) { setError(r.error); return }
+    setError('')
+    setNotice(`Auto-approve is now ${!aaSettings.autoApproveEnabled ? 'ON' : 'OFF'} — recorded in the audit log.`)
+    load()
+  }
+  const flip = async (key: OpsSwitchKey, label: string) => {
+    const s = switchByKey(key)
+    if (!s) return
+    const r = await setOpsSwitch(key, !s.enabled)
+    if (r.error) { setError(r.error); return }
+    setError('')
+    setNotice(`${label} is now ${!s.enabled ? 'ON' : 'OFF'} — recorded in the audit log.`)
+    load()
+  }
+  const row = (label: string, what: string, on: boolean | undefined, onFlip: () => void, updatedAt?: string) => (
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 py-3 last:border-0">
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-slate-900">{label} — {on === undefined ? 'Loading…' : on ? 'ON' : 'OFF'}</p>
+        <p className="mt-1 text-sm text-slate-600">{what}</p>
+        {updatedAt ? <p className="mt-1 text-xs text-slate-500">Last changed {updatedAt.slice(0, 19).replace('T', ' ')}</p> : null}
+      </div>
+      <button className={btnCls} onClick={onFlip} disabled={on === undefined}>{on ? 'Turn off' : 'Turn on'}</button>
+    </div>
+  )
+  return (
+    <div className="space-y-4">
+      {notice && <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">{notice}</p>}
+      {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      <Card title="Switches">
+        <p className="mb-3 text-sm text-slate-500">Each switch gates the system it names. Turning one off takes effect at once; turning it back on resumes the system (smartlink auto-assign does not backfill — use Retry in Compliance → Link setup for approvals that landed while it was off).</p>
+        {row(
+          'Auto-approve',
+          'Clean confirmed signups are approved automatically; flagged signups still wait for a person. Off falls back to manual approvals.',
+          aaSettings?.autoApproveEnabled, flipAutoApprove, aaSettings?.updatedAt,
+        )}
+        {row(
+          'Email engine',
+          'The automated email sequence. Off stops every automated email — the bridge fires nothing until it is back on.',
+          switchByKey('email_engine')?.enabled, () => flip('email_engine', 'Email engine'), switchByKey('email_engine')?.updatedAt,
+        )}
+        {row(
+          'Referral programme',
+          'The affiliate Referrals page. Off hides the referral link and the referral count from affiliates.',
+          switchByKey('referral_programme')?.enabled, () => flip('referral_programme', 'Referral programme'), switchByKey('referral_programme')?.updatedAt,
+        )}
+        {row(
+          'Smartlink auto-assign',
+          'The first link on approval. Off means approvals create no link — the affiliate sees the preparing state until it is back on and the link is retried.',
+          switchByKey('smartlink_auto_assign')?.enabled, () => flip('smartlink_auto_assign', 'Smartlink auto-assign'), switchByKey('smartlink_auto_assign')?.updatedAt,
+        )}
+      </Card>
+    </div>
+  )
+}
+
+/** New-System Phase 6 (6.2): the latest weekly report — the 200
+ *  funnel + email-engine summary generated by
+ *  weekly-funnel-report.py. This page only shows the latest stored
+ *  report; it never computes one. If none exists yet, it says so. */
+export function AdminWeeklyReport() {
+  const [report, setReport] = useState<WeeklyReport | null | undefined>(undefined)
+  useEffect(() => { getLatestWeeklyReport().then(setReport) }, [])
+  if (report === undefined) return <p className="py-6 text-center text-sm text-slate-500">Loading the weekly report…</p>
+  if (report === null) {
+    return (
+      <Card title="Weekly report">
+        <Empty text="No weekly report generated yet — run weekly-funnel-report.py to generate the first one." />
+      </Card>
+    )
+  }
+  return (
+    <Card title={`Weekly report — ${report.weekStart} to ${report.weekEnd}`}>
+      <p className="mb-3 text-sm text-slate-500">Generated {report.generatedAt.slice(0, 19).replace('T', ' ')}. The report covers the last 7 days: the 200 funnel, who is stuck where, emails sent per step, and auto-approvals vs flags.</p>
+      <pre className="overflow-x-auto whitespace-pre-wrap rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-800">{report.reportMd}</pre>
+    </Card>
+  )
+}
+
 export function AdminAffiliates() { return <ProfilesTable filter={(p) => p.role === 'affiliate'} showTeam /> }
 export function AdminAdvertisers() { return <ProfilesTable filter={(p) => p.role === 'advertiser'} /> }
 
@@ -339,19 +530,27 @@ export function AdminHoldQueue() {
   const [conversions, setConversions] = useState<Conversion[]>([])
   const [ledger, setLedger] = useState<CommissionLedgerEntry[]>([])
   const [offers, setOffers] = useState<Offer[]>([])
+  const [reviewed, setReviewed] = useState<FraudReviewDecision[]>([])
+  const [reasons, setReasons] = useState<Record<string, string>>({})
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const load = () => {
     getConversions().then((cs) => setConversions(cs.filter((c) => c.held)))
     getLedgerEntries().then(setLedger)
     getOffers().then(setOffers)
+    getFraudReviewDecisions().then(setReviewed)
   }
   useEffect(() => { load() }, [])
   const decide = async (id: string, to: 'approved' | 'rejected') => {
     if (!user) return
-    const r = await decideHeldConversion(id, to, user.id)
+    // Phase 6 (6.3): the review loop records the decision + a short
+    // reason, so a reason is required before either button works.
+    const reason = (reasons[id] ?? '').trim()
+    if (!reason) { setNotice('Write a short reason first — every held decision is recorded with its reason.'); return }
+    const r = await decideHeldConversion(id, to, user.id, reason)
     if (r.error) { setError(r.error); return }
     setError('')
+    setReasons((prev) => { const n = { ...prev }; delete n[id]; return n })
     if (to === 'approved') {
       // Held results fired no alerts while held — send them now that
       // the result is approved and visible to the affiliate.
@@ -362,14 +561,18 @@ export function AdminHoldQueue() {
     }
     load()
   }
+  // Phase 6 (6.3): held conversions decided in the last 7 days, with
+  // the score, the rules that fired, the reason and the outcome.
+  const reviewedThisWeek = reviewed.filter((d) => Date.parse(d.decidedAt) >= Date.now() - 7 * 86400000)
   return (
+    <div className="space-y-4">
     <Card title="Hold queue">
-      <p className="mb-3 text-sm text-slate-500">Results held by fraud scoring (score 50 or more). The affiliate cannot see these — not in Reports, not in earnings — until you decide. Each row shows the score and the rules that fired.</p>
+      <p className="mb-3 text-sm text-slate-500">Results held by fraud scoring (score 50 or more). The affiliate cannot see these — not in Reports, not in earnings — until you decide. Each row shows the score and the rules that fired. A short reason is required with every decision, and the decision is recorded below.</p>
       {error && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {notice && <p className="mb-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">{notice}</p>}
       {conversions.length === 0 ? <Empty text="Nothing held. Clean results never reach this queue." /> : (
         <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm">
-          <thead><tr className="text-left text-slate-500"><th className="py-2">Date</th><th>Click ID</th><th>Offer</th><th>Affiliate</th><th>Commission</th><th>Score</th><th>Why held</th><th /></tr></thead>
+          <thead><tr className="text-left text-slate-500"><th className="py-2">Date</th><th>Click ID</th><th>Offer</th><th>Affiliate</th><th>Commission</th><th>Score</th><th>Why held</th><th>Reason</th><th /></tr></thead>
           <tbody>{conversions.map((c) => (
             <tr key={c.id} className="border-t border-slate-100">
               <td className="py-2">{c.createdAt.slice(0, 10)}</td>
@@ -379,6 +582,7 @@ export function AdminHoldQueue() {
               <td>${conversionCommission(c, ledger, offers).toFixed(2)} {c.currency}</td>
               <td className="font-semibold">{c.fraudScore ?? '—'}</td>
               <td>{(c.fraudReasons ?? []).map((r) => r.detail).join(' ') || '—'}</td>
+              <td><input className={`${inputCls} w-44`} placeholder="Reason (required)" aria-label="Reason for this decision" value={reasons[c.id] ?? ''} onChange={(e) => setReasons((r) => ({ ...r, [c.id]: e.target.value }))} /></td>
               <td className="text-right">
                 <span className="flex justify-end gap-2">
                   <button className={btnCls} onClick={() => decide(c.id, 'approved')}>Approve</button>
@@ -391,6 +595,23 @@ export function AdminHoldQueue() {
       )}
       <p className="mt-3 text-xs text-slate-500">Approving follows the normal ledger path (pending → approved) and sends the affiliate's saved alerts. Declining rejects the result and its ledger row. Held rows are hidden from the affiliate by the database, not just by this page.</p>
     </Card>
+    <Card title="Reviewed this week">
+      {reviewedThisWeek.length === 0 ? <Empty text="No held conversions decided in the last 7 days." /> : (
+        <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm">
+          <thead><tr className="text-left text-slate-500"><th className="py-2">Decided</th><th>Outcome</th><th>Score</th><th>Rules that fired</th><th>Reason</th></tr></thead>
+          <tbody>{reviewedThisWeek.map((d) => (
+            <tr key={d.id} className="border-t border-slate-100">
+              <td className="py-2 whitespace-nowrap">{d.decidedAt.slice(0, 19).replace('T', ' ')}</td>
+              <td>{d.decision}</td>
+              <td className="font-semibold">{d.fraudScore}</td>
+              <td>{d.fraudReasons.map((r) => r.detail).join(' ') || '—'}</td>
+              <td>{d.reason}</td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      )}
+    </Card>
+    </div>
   )
 }
 

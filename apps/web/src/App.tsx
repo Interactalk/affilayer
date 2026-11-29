@@ -89,6 +89,9 @@ const AdminSettings = lazy(() => import('./pages/admin').then((m) => ({ default:
 const AdminTickets = lazy(() => import('./pages/admin').then((m) => ({ default: m.AdminTickets })))
 const AdminAnnouncements = lazy(() => import('./pages/admin').then((m) => ({ default: m.AdminAnnouncements })))
 const AdminFunnel = lazy(() => import('./pages/admin').then((m) => ({ default: m.AdminFunnel })))
+const AdminAlerts = lazy(() => import('./pages/admin').then((m) => ({ default: m.AdminAlerts })))
+const AdminSwitches = lazy(() => import('./pages/admin').then((m) => ({ default: m.AdminSwitches })))
+const AdminWeeklyReport = lazy(() => import('./pages/admin').then((m) => ({ default: m.AdminWeeklyReport })))
 
 function RequireAuth({ roles, children }: { roles: Role[]; children: ReactNode }) {
   const { user, loading } = useAuth()
@@ -171,6 +174,9 @@ const adminNav: DashboardNavItem[] = [
   { to: '/app/admin/tickets', label: 'Tickets', icon: 'ticket' },
   { to: '/app/admin/announcements', label: 'Announcements', icon: 'megaphone' },
   { to: '/app/admin/funnel', label: '200 funnel', icon: 'chart' },
+  { to: '/app/admin/alerts', label: 'Alerts', icon: 'alert' },
+  { to: '/app/admin/switches', label: 'Switches', icon: 'settings' },
+  { to: '/app/admin/weekly-report', label: 'Weekly report', icon: 'file' },
 ]
 
 function SkipLink() {
@@ -390,6 +396,9 @@ export default function App() {
             <Route path="tickets" element={<AdminTickets />} />
             <Route path="announcements" element={<AdminAnnouncements />} />
             <Route path="funnel" element={<AdminFunnel />} />
+            <Route path="alerts" element={<AdminAlerts />} />
+            <Route path="switches" element={<AdminSwitches />} />
+            <Route path="weekly-report" element={<AdminWeeklyReport />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>

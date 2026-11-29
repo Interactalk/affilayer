@@ -991,6 +991,136 @@ export async function setAutoApproveEnabled(enabled: boolean): Promise<{ error?:
   return error ? { error: error.message } : {}
 }
 
+// ---------------------------------------------------------------------
+// New-System Phase 6 (6.4): the ops kill switches (migration 042).
+//
+// ops_switches holds email_engine, referral_programme and
+// smartlink_auto_assign — all default ON. The auto-approve switch
+// stays in auto_approval_settings (above) and is surfaced on the
+// Switches page from there. Every flip writes an audit row via a
+// database trigger, so the Switches page never writes audit rows
+// itself. A missing row / failed read means ON — the switches only
+// ever turn a system OFF, so a read failure must never silently
+// pause one.
+// ---------------------------------------------------------------------
+export type OpsSwitchKey = 'email_engine' | 'referral_programme' | 'smartlink_auto_assign'
+
+export interface OpsSwitch {
+  key: OpsSwitchKey
+  enabled: boolean
+  updatedAt: string
+}
+
+export async function getOpsSwitches(): Promise<OpsSwitch[]> {
+  if (!isSupabaseConfigured || !supabase) return []
+  const { data, error } = await supabase.from('ops_switches').select('*').order('key')
+  if (error || !data) return []
+  return (data as Row[]).map((r) => ({
+    key: String(r.key) as OpsSwitchKey,
+    enabled: r.enabled === true,
+    updatedAt: String(r.updated_at ?? ''),
+  }))
+}
+
+/** One switch, default ON when the row is missing or unreadable. */
+export async function getOpsSwitch(key: OpsSwitchKey): Promise<boolean> {
+  const switches = await getOpsSwitches()
+  return switches.find((s) => s.key === key)?.enabled ?? true
+}
+
+/** Admin-only (RLS: is_admin()). Flips one switch; the database
+ *  trigger writes the audit row with the before/after values. */
+export async function setOpsSwitch(key: OpsSwitchKey, enabled: boolean): Promise<{ error?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { error: 'Switches are not available right now.' }
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Sign in first.' }
+  const { error } = await supabase.from('ops_switches').update({
+    enabled, updated_at: new Date().toISOString(), updated_by: user.id,
+  }).eq('key', key)
+  return error ? { error: error.message } : {}
+}
+
+// ---------------------------------------------------------------------
+// New-System Phase 6 (6.1): email-engine failures (migration 042).
+// One row per event the bridge tried to fire and Resend did not
+// accept. The bridge writes them; the admin alerts page reads them.
+// ---------------------------------------------------------------------
+export interface EmailEngineFailure {
+  id: string
+  event: string
+  email: string
+  statusCode?: number
+  attemptedAt: string
+}
+
+export async function getEmailEngineFailures(limit = 50): Promise<EmailEngineFailure[]> {
+  if (!isSupabaseConfigured || !supabase) return []
+  const { data, error } = await supabase.from('email_engine_failures').select('*').order('attempted_at', { ascending: false }).limit(limit)
+  if (error || !data) return []
+  return (data as Row[]).map((r) => ({
+    id: String(r.id),
+    event: String(r.event ?? ''),
+    email: String(r.email ?? ''),
+    statusCode: typeof r.status_code === 'number' ? r.status_code : undefined,
+    attemptedAt: String(r.attempted_at ?? ''),
+  }))
+}
+
+// ---------------------------------------------------------------------
+// New-System Phase 6 (6.2): the latest weekly report (migration 042).
+// Written by weekly-funnel-report.py; the admin page shows the
+// latest row, nothing else.
+// ---------------------------------------------------------------------
+export interface WeeklyReport {
+  weekStart: string
+  weekEnd: string
+  generatedAt: string
+  reportMd: string
+}
+
+export async function getLatestWeeklyReport(): Promise<WeeklyReport | null> {
+  if (!isSupabaseConfigured || !supabase) return null
+  const { data, error } = await supabase.from('weekly_reports').select('*').order('generated_at', { ascending: false }).limit(1).maybeSingle()
+  if (error || !data) return null
+  const r = data as Row
+  return {
+    weekStart: String(r.week_start ?? ''),
+    weekEnd: String(r.week_end ?? ''),
+    generatedAt: String(r.generated_at ?? ''),
+    reportMd: typeof r.report_md === 'string' ? r.report_md : '',
+  }
+}
+
+// ---------------------------------------------------------------------
+// New-System Phase 6 (6.3): fraud review decisions (migration 042).
+// One row per held-conversion decision — decision + reason + the
+// score and rules the admin saw + who + when. Append-only.
+// ---------------------------------------------------------------------
+export interface FraudReviewDecision {
+  id: string
+  conversionId: string
+  decision: 'approved' | 'rejected'
+  reason: string
+  fraudScore: number
+  fraudReasons: { code?: string; detail?: string }[]
+  decidedAt: string
+}
+
+export async function getFraudReviewDecisions(limit = 50): Promise<FraudReviewDecision[]> {
+  if (!isSupabaseConfigured || !supabase) return []
+  const { data, error } = await supabase.from('fraud_review_decisions').select('*').order('decided_at', { ascending: false }).limit(limit)
+  if (error || !data) return []
+  return (data as Row[]).map((r) => ({
+    id: String(r.id),
+    conversionId: String(r.conversion_id ?? ''),
+    decision: r.decision === 'rejected' ? 'rejected' : 'approved',
+    reason: typeof r.reason === 'string' ? r.reason : '',
+    fraudScore: typeof r.fraud_score === 'number' ? r.fraud_score : 0,
+    fraudReasons: Array.isArray(r.fraud_reasons) ? (r.fraud_reasons as FraudReviewDecision['fraudReasons']) : [],
+    decidedAt: String(r.decided_at ?? ''),
+  }))
+}
+
 /** Run the check on one signup (2.1/2.2). Calls the SECURITY DEFINER
  *  function; the database scores, logs the check row + audit row, and
  *  returns the verdict. In live mode with the switch ON, a passed
@@ -1593,11 +1723,14 @@ export async function firePostbacksForConversion(id: string): Promise<{ error?: 
   return { fired: Array.isArray(r.data.postbacks) ? (r.data.postbacks as unknown[]).length : 0 }
 }
 
-/** Admin: approve or decline one held conversion (migration 037). */
-export async function decideHeldConversion(id: string, to: 'approved' | 'rejected', actorId: string): Promise<{ error?: string }> {
+/** Admin: approve or decline one held conversion (migration 037, reason
+ *  added by migration 042 Phase 6.3). The reason is recorded with the
+ *  decision in fraud_review_decisions + an audit row, so the review
+ *  loop is traceable. */
+export async function decideHeldConversion(id: string, to: 'approved' | 'rejected', actorId: string, reason?: string): Promise<{ error?: string }> {
   if (!isSupabaseConfigured || !supabase) return { error: 'Supabase is not configured.' }
   const { error } = await supabase.rpc('decide_held_conversion', {
-    p_conversion_id: id, p_decision: to, p_actor: actorId,
+    p_conversion_id: id, p_decision: to, p_actor: actorId, p_reason: reason ?? null,
   })
   return error ? { error: error.message } : {}
 }
