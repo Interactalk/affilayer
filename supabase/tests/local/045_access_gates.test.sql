@@ -137,11 +137,23 @@ SELECT tst.ok((SELECT status = 'pending' FROM public.offer_applications WHERE of
 SET ROLE anon; SELECT tst.as_role('anon', NULL);
 SELECT tst.expect_error(format($$SELECT tst.click(%L, '0c000000-0000-4000-8000-000000000001')$$, :'aff1_code'), '42501', 'H3 pending application still cannot earn clicks', 'affiliate not approved for offer');
 RESET ROLE;
+SET ROLE anon; SELECT tst.as_role('anon', NULL);
+SELECT tst.expect_error($$SELECT public.affiliate_can_promote_offer('0b000000-0000-4000-8000-000000000002', '0c000000-0000-4000-8000-000000000001')$$, '42501', 'H3 anon: affiliate_can_promote_offer not executable');
+SELECT tst.expect_error($$SELECT public.can_promote_offer('0c000000-0000-4000-8000-000000000001')$$, '42501', 'H3 anon: can_promote_offer not executable');
+RESET ROLE;
+SET ROLE authenticated; SELECT tst.as_role('authenticated', '0b000000-0000-4000-8000-000000000002');
+SELECT tst.expect_error($$SELECT public.affiliate_can_promote_offer('0b000000-0000-4000-8000-000000000001', '0c000000-0000-4000-8000-000000000001')$$, '42501', 'H3 user cannot probe another affiliate''s access');
+SELECT tst.ok(NOT public.can_promote_offer('0c000000-0000-4000-8000-000000000001'), 'H3 can_promote_offer: pending -> false (UI hides the link)');
+SELECT tst.ok(public.can_promote_offer('0c000000-0000-4000-8000-000000000002'), 'H3 can_promote_offer: open offer -> true');
+RESET ROLE;
 -- Reviewer approves -> clicks allowed.
 UPDATE public.offer_applications SET status = 'approved'
  WHERE offer_id = '0c000000-0000-4000-8000-000000000001' AND affiliate_id = '0b000000-0000-4000-8000-000000000002';
 SET ROLE anon; SELECT tst.as_role('anon', NULL);
 SELECT tst.ok((tst.click(:'aff1_code', '0c000000-0000-4000-8000-000000000001') ->> 'duplicate') = 'false', 'H3 click allowed after approval');
+RESET ROLE;
+SET ROLE authenticated; SELECT tst.as_role('authenticated', '0b000000-0000-4000-8000-000000000002');
+SELECT tst.ok(public.can_promote_offer('0c000000-0000-4000-8000-000000000001'), 'H3 can_promote_offer: approved -> true');
 RESET ROLE;
 -- Kill switch.
 UPDATE public.offer_applications SET status = 'rejected'

@@ -286,10 +286,33 @@ AS $$
                 WHERE d.profile_id = p_affiliate_id AND d.smartlink_offer_id = p_offer_id
                   AND d.status = 'ready');
 $$;
-REVOKE EXECUTE ON FUNCTION public.affiliate_can_promote_offer(uuid, uuid) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.affiliate_can_promote_offer(uuid, uuid) TO authenticated;
+-- Internal only: it takes any affiliate id, so exposing it would let one
+-- user probe another's access. The app uses can_promote_offer() below.
+REVOKE EXECUTE ON FUNCTION public.affiliate_can_promote_offer(uuid, uuid) FROM PUBLIC, anon, authenticated;
 COMMENT ON FUNCTION public.affiliate_can_promote_offer(uuid, uuid) IS
-  '045: true when the affiliate may earn on the offer — open offer, approved offer_application, granted affiliate_offer_access, or a network smartlink. Used by tracking_record_click.';
+  '045: true when the affiliate may earn on the offer — open offer, approved offer_application, granted affiliate_offer_access, or a network smartlink. Used by tracking_record_click. Internal (no API grant).';
+
+-- 4b'. The caller's own answer, for the link generator UI. A team member
+-- promotes with the team head's code, so the head's access is what counts.
+CREATE OR REPLACE FUNCTION public.can_promote_offer(p_offer_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  SELECT CASE WHEN auth.uid() IS NULL THEN false ELSE
+    NOT public.offer_approval_gate_enabled()
+    OR public.affiliate_can_promote_offer(
+         COALESCE((SELECT ap.parent_affiliate_id FROM public.affiliate_profiles ap
+                    WHERE ap.profile_id = auth.uid()), auth.uid()),
+         p_offer_id)
+  END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.can_promote_offer(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.can_promote_offer(uuid) TO authenticated;
+COMMENT ON FUNCTION public.can_promote_offer(uuid) IS
+  '045: may the signed-in affiliate (or their team head) earn on this offer? Same rule as tracking_record_click; drives the link generator.';
 
 -- 4c. tracking_record_click — 022 body + the approval check before caps.
 CREATE OR REPLACE FUNCTION public.tracking_record_click(p_click_id text, p_affiliate_code text, p_offer_id uuid, p_ip inet, p_user_agent text, p_referrer text, p_country character, p_device text, p_source text, p_sub1 text, p_sub2 text, p_sub3 text, p_sub4 text, p_sub5 text, p_is_smartlink boolean, p_proof text DEFAULT NULL::text)
