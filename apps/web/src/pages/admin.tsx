@@ -840,6 +840,11 @@ export function AdminPayouts() {
   const [notice, setNotice] = useState('')
   const [payBusy, setPayBusy] = useState('')
   const [verifyCodes, setVerifyCodes] = useState<Record<string, string>>({})
+  // Payout detail view (added 29 Nov 2026): the table never opened a
+  // request — rows did nothing on click and paid/rejected rows showed a
+  // blank action cell. selectedId drives the detail panel below.
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [auditForSelected, setAuditForSelected] = useState<AuditLogEntry[] | null>(null)
   // Phase 4.6: the financial-info permission gates this page (same rule
   // as the ledger — super_admin always passes).
   const [canView, setCanView] = useState<boolean | null>(null)
@@ -895,6 +900,27 @@ export function AdminPayouts() {
     setNotice(`Reservation for $${p.amount.toFixed(2)} released — the request is pending again.`)
     refreshNp()
   }
+  const selected = payouts.find((p) => p.id === selectedId) ?? null
+  const npSelected = selected ? npByRequest.get(selected.id) : undefined
+  const openDetail = (p: PayoutRequest) => {
+    setSelectedId(p.id)
+    setAuditForSelected(null)
+    getAuditLogs().then((logs) => setAuditForSelected(logs.filter((l) => l.entityId === p.id)))
+  }
+  // The status-gated action buttons, shared by the table row and the
+  // detail panel. "Pay via NOWPayments" never shows for Bank transfer —
+  // bank payouts are made by hand and settled with Mark paid.
+  const actionButtons = (p: PayoutRequest, np: NpPayout | undefined) => (<>
+    {p.status === 'requested' && (<>
+      <button className={btnCls} onClick={() => setStatus(p, 'approved')}>Approve</button>
+      <button className={dangerCls} onClick={() => setStatus(p, 'rejected')}>Reject</button>
+    </>)}
+    {p.status === 'approved' && (<>
+      {p.method !== 'Bank transfer' && <button className={btnCls} disabled={payBusy === p.id} onClick={() => payViaNowPayments(p)}>{payBusy === p.id ? 'Paying…' : 'Pay via NOWPayments'}</button>}
+      <button className={btnCls} onClick={() => setStatus(p, 'paid')}>Mark paid</button>
+      {np && (np.status === 'rejected' || np.status === 'failed') && <button className={ghostCls} onClick={() => release(p)}>Release</button>}
+    </>)}
+  </>)
   const setStatus = async (p: PayoutRequest, status: PayoutRequest['status']) => {
     if (!user) return
     // approved = approve (reserves the ledger balance), rejected = reject,
@@ -922,7 +948,7 @@ export function AdminPayouts() {
             <tbody>{payouts.map((p) => {
               const np = npByRequest.get(p.id)
               return (
-              <tr key={p.id} className="border-t border-slate-100">
+              <tr key={p.id} className="cursor-pointer border-t border-slate-100 hover:bg-slate-50" onClick={() => openDetail(p)}>
                 <td className="py-2">{p.createdAt.slice(0, 10)}</td><td>{p.affiliateCode}</td>
                 <td>${p.amount.toFixed(2)} {p.currency}</td><td>{p.method ?? '—'}{p.method === 'Bank transfer' && p.bankDetails && (
                   <span className="mt-1 block text-xs text-slate-500">
@@ -932,7 +958,7 @@ export function AdminPayouts() {
                 )}{p.method === 'Bank transfer' && !p.bankDetails && (
                   <span className="mt-1 block text-xs text-red-600">No bank details on this request.</span>
                 )}</td><td>{p.status}</td>
-                <td>{np ? (<>
+                <td onClick={(e) => e.stopPropagation()}>{np ? (<>
                   <span className="font-mono text-xs">{np.batchId}</span> · {np.status}
                   <span className="mt-1 flex gap-2">
                     <button className={ghostCls} onClick={() => refreshBatch(np.batchId)}>Refresh</button>
@@ -943,21 +969,52 @@ export function AdminPayouts() {
                   </span>
                 </>) : '—'}</td>
                 <td className="text-right">
-                  <span className="flex justify-end gap-2">
-                    {p.status === 'requested' && (<>
-                      <button className={btnCls} onClick={() => setStatus(p, 'approved')}>Approve</button>
-                      <button className={dangerCls} onClick={() => setStatus(p, 'rejected')}>Reject</button>
-                    </>)}
-                    {p.status === 'approved' && (<>
-                      {p.method !== 'Bank transfer' && <button className={btnCls} disabled={payBusy === p.id} onClick={() => payViaNowPayments(p)}>{payBusy === p.id ? 'Paying…' : 'Pay via NOWPayments'}</button>}
-                      <button className={btnCls} onClick={() => setStatus(p, 'paid')}>Mark paid</button>
-                      {np && (np.status === 'rejected' || np.status === 'failed') && <button className={ghostCls} onClick={() => release(p)}>Release</button>}
-                    </>)}
+                  <span className="flex justify-end gap-2" onClick={(e) => e.stopPropagation()}>
+                    <button className={ghostCls} onClick={() => openDetail(p)}>View</button>
+                    {actionButtons(p, np)}
                   </span>
                 </td>
               </tr>
             )})}</tbody>
           </table></div>
+        )}
+        {selected && (
+          <div className="mt-4 rounded-lg border border-slate-200 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-semibold">Payout request · {selected.status}</p>
+              <button className={ghostCls} onClick={() => setSelectedId(null)}>Close</button>
+            </div>
+            <dl className="mt-3 grid gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
+              <div><dt className="text-slate-500">Affiliate</dt><dd>{selected.affiliateCode || '—'}</dd></div>
+              <div><dt className="text-slate-500">Affiliate ID</dt><dd className="break-all font-mono text-xs">{selected.affiliateId ?? '—'}</dd></div>
+              <div><dt className="text-slate-500">Amount</dt><dd>${selected.amount.toFixed(2)} {selected.currency}</dd></div>
+              <div><dt className="text-slate-500">Method</dt><dd>{selected.method ?? 'Not recorded'}</dd></div>
+              <div><dt className="text-slate-500">Requested</dt><dd>{selected.createdAt.slice(0, 10)}</dd></div>
+              <div><dt className="text-slate-500">NOWPayments</dt><dd>{npSelected ? (<><span className="font-mono text-xs">{npSelected.batchId}</span> · {npSelected.status}</>) : '—'}</dd></div>
+            </dl>
+            {selected.method === 'Bank transfer' && (selected.bankDetails ? (
+              <p className="mt-3 text-sm text-slate-600">Bank details on this request: {selected.bankDetails.accountHolder} · {selected.bankDetails.bankName} · Acct {selected.bankDetails.accountNumber}{selected.bankDetails.branch ? ` · ${selected.bankDetails.branch}` : ''}{selected.bankDetails.routing ? ` · ${selected.bankDetails.routing}` : ''}{selected.bankDetails.country ? ` · ${selected.bankDetails.country}` : ''}{selected.bankDetails.currency ? ` · ${selected.bankDetails.currency}` : ''}</p>
+            ) : (
+              <p className="mt-3 text-sm font-semibold text-red-600">No bank details were recorded on this request.</p>
+            ))}
+            {selected.method === 'Bank transfer' && selected.status === 'approved' && (
+              <p className="mt-2 text-sm text-slate-500">Bank transfer is paid by hand — send the money yourself from the details above, then use Mark paid.</p>
+            )}
+            <div className="mt-3 flex flex-wrap gap-2">{actionButtons(selected, npSelected)}</div>
+            {(selected.status === 'paid' || selected.status === 'rejected') && (
+              <p className="mt-2 text-sm text-slate-500">No further action — this request is closed.</p>
+            )}
+            <div className="mt-4">
+              <p className="text-sm font-semibold">History</p>
+              {auditForSelected === null ? (
+                <p className="text-sm text-slate-500">Loading…</p>
+              ) : auditForSelected.length === 0 ? (
+                <p className="text-sm text-slate-500">No audit entries for this request in the recent 200.</p>
+              ) : auditForSelected.map((a) => (
+                <p key={a.id} className="text-sm text-slate-600">{a.createdAt.slice(0, 19).replace('T', ' ')} — {a.action}{a.details ? ` — ${a.details.slice(0, 160)}` : ''}</p>
+              ))}
+            </div>
+          </div>
         )}
       </Card>
     </div>
