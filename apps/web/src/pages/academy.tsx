@@ -30,6 +30,7 @@ const SECTIONS: { name: string; blurb: string; slugs: string[] }[] = [
       'my-cpa-account-was-rejected',
       'how-to-earn-your-first-dollar-with-no-website',
       'how-people-use-affilayer-first-week',
+      'where-to-buy-traffic-for-affilayer-offers',
       'how-to-set-up-your-affilayer-account',
       'how-to-make-your-first-tracking-link',
       'how-to-get-approved-as-an-affiliate',
