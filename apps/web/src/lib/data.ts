@@ -859,16 +859,17 @@ export async function getOfferClickCounts(): Promise<Map<string, number>> {
 }
 
 // ---------------------------------------------------------------------------
-// New-System Phase 2 — Auto-approval engine, REVIEW MODE ONLY (2.1–2.5).
-// The check scores a signup against the approved rules (email confirmed
-// + no fraud signals) and logs its verdict. It NEVER changes a signup's
-// status: in review mode a human still approves every account through
-// decideProfile. The score does NOT include the Phase 3.1 anti-fraud
-// scoring — that is not live yet, and the mode is review-only because
-// of it. There is also no signup IP or user agent captured today, so
-// per-IP velocity and the bot-UA exclusion cannot run in the score;
-// what runs is the global signup burst + same-domain burst (see
-// migration 035 for the exact gates).
+// New-System Phase 2 — Auto-approval engine, LIVE since the switch-on
+// (migration 038, 2.1–2.5). The check scores a signup against the
+// approved rules (email confirmed + no fraud signals); in live mode
+// with the switch ON, a passed check on a still-pending signup
+// approves it, and the check row + audit row record the reason.
+// Flagged signups still wait for a person (decideProfile). The score
+// does NOT include the Phase 3.1 anti-fraud scoring — that scores
+// conversions, not signups. There is also no signup IP or user agent
+// captured today, so per-IP velocity and the bot-UA exclusion cannot
+// run in the score; what runs is the global signup burst +
+// same-domain burst (see migration 035 for the exact gates).
 // ---------------------------------------------------------------------------
 
 export type AutoApprovalMode = 'review' | 'live'
@@ -894,6 +895,7 @@ export interface AutoApprovalCheck {
   reasons: AutoApprovalReason[]
   emailConfirmed: boolean
   autoApproveEnabled: boolean
+  autoApproved?: boolean
   mode: AutoApprovalMode
   createdAt: string
   createdBy?: string
@@ -910,6 +912,7 @@ function mapAutoApprovalCheck(r: Row): AutoApprovalCheck {
     reasons,
     emailConfirmed: r.email_confirmed === true,
     autoApproveEnabled: r.auto_approve_enabled === true,
+    autoApproved: undefined, // the list rows carry no approve flag; runAutoApprovalCheck returns it
     mode: r.mode === 'live' ? 'live' : 'review',
     createdAt: String(r.created_at ?? ''),
     createdBy: typeof r.created_by === 'string' ? r.created_by : undefined,
@@ -931,9 +934,11 @@ export async function getAutoApprovalSettings(): Promise<AutoApprovalSettings> {
   }
 }
 
-/** Admin-only (RLS: is_admin()). Flips the kill switch (2.5). In review
- *  mode this changes the stored switch only — the check still approves
- *  nothing, because the mode gate sits in front of it. */
+/** Admin-only (RLS: is_admin()). Flips the kill switch (2.5). In live
+ *  mode this takes effect at once: ON approves clean confirmed
+ *  signups automatically, OFF falls back to manual approvals. In
+ *  review mode it changes the stored switch only — the check still
+ *  approves nothing, because the mode gate sits in front of it. */
 export async function setAutoApproveEnabled(enabled: boolean): Promise<{ error?: string }> {
   if (!isSupabaseConfigured || !supabase) return { error: 'Auto-approval settings are not available right now.' }
   const { data: { user } } = await supabase.auth.getUser()
@@ -946,7 +951,9 @@ export async function setAutoApproveEnabled(enabled: boolean): Promise<{ error?:
 
 /** Run the check on one signup (2.1/2.2). Calls the SECURITY DEFINER
  *  function; the database scores, logs the check row + audit row, and
- *  returns the verdict. The signup's status is untouched. */
+ *  returns the verdict. In live mode with the switch ON, a passed
+ *  check on a still-pending signup approves it (autoApproved=true);
+ *  flagged signups stay pending for a person. */
 export async function runAutoApprovalCheck(profileId: string): Promise<{ check?: AutoApprovalCheck; error?: string }> {
   if (!isSupabaseConfigured || !supabase) return { error: 'Auto-approval check is not available right now.' }
   const { data, error } = await supabase.rpc('run_auto_approval_check', { p_profile_id: profileId })
@@ -962,6 +969,7 @@ export async function runAutoApprovalCheck(profileId: string): Promise<{ check?:
       reasons: Array.isArray(r.reasons) ? (r.reasons as AutoApprovalReason[]) : [],
       emailConfirmed: r.email_confirmed === true,
       autoApproveEnabled: r.auto_approve_enabled === true,
+      autoApproved: r.auto_approved === true,
       mode: r.mode === 'live' ? 'live' : 'review',
       createdAt: new Date().toISOString(),
     },

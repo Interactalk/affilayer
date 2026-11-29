@@ -1511,8 +1511,8 @@ export function Offers() {
       <p className="mt-4 max-w-3xl text-slate-300">
         Five live offers, with the real rate on each one — no login needed
         to see them. Payouts are in USDT or by bank transfer, $50 minimum, Net-30 on approved
-        balance. Joining is free, and every application is reviewed by a
-        person — complete profiles are usually decided the same day.
+        balance. Joining is free, and every application is checked once your email is confirmed —
+        clean applications are approved automatically and anything flagged is reviewed by a person.
       </p>
       <p className="mt-4 max-w-3xl font-semibold text-amber-300">
         Launch offer: you earn the full rate on every offer until

@@ -342,7 +342,7 @@ export const POSTS: Post[] = [
       { kind: 'h2', text: 'The networks, with their real terms' },
       { kind: 'h3', text: 'AffiLayer — smallest minimum on this list, every term public' },
       { kind: 'list', items: [
-        'Approval: manual — every application is reviewed by a person. Complete profiles with a traffic source we can verify are usually decided the same day.',
+        'Approval: automatic once your email is confirmed and the checks pass — anything flagged is reviewed by a person. Complete profiles with a traffic source we can verify.',
         'Minimum payout: $50.',
         'Schedule: Net-30, stated in the terms, not in a chat message.',
         'Method: USDT (TRC20) or bank transfer. No PayPal — stated plainly.',
@@ -956,7 +956,7 @@ export const POSTS: Post[] = [
     tags: ['setup', 'beginners', 'guide'],
     type: 'article',
     excerpt:
-      'Joining is free and takes a few minutes. The only wait is the review — and a complete application is usually decided the same day.',
+      'Joining is free and takes a few minutes. Once your email is confirmed, the checks run — clean applications are approved automatically, and anything flagged goes to a person for review.',
     body: [
       { kind: 'p', text: 'Setting up an AffiLayer account takes a few minutes of your time and one short wait: the review. Joining is free, you do not need a website, and every application is read by a person, not scored by a machine. This is the whole setup, step by step.' },
       { kind: 'h2', text: '1. Create your account' },
@@ -964,9 +964,9 @@ export const POSTS: Post[] = [
       { kind: 'h2', text: '2. Confirm your email' },
       { kind: 'p', text: 'We email you a confirmation link the moment you sign up. Click it — you cannot log in until your email is confirmed. If the email is not in your inbox, check the spam folder; it comes from AffiLayer, and the link is the only way in.' },
       { kind: 'h2', text: '3. Complete onboarding' },
-      { kind: 'p', text: 'Onboarding asks for three things: your profile, where your traffic comes from, and your payment details. "Where your traffic comes from" means the places you share links — a website, a social account, a channel, a group. Name the real ones; a traffic source we can verify is the single thing that most often decides an application the same day. You do not need a website — many affiliates promote from social accounts alone.' },
+      { kind: 'p', text: 'Onboarding asks for three things: your profile, where your traffic comes from, and your payment details. "Where your traffic comes from" means the places you share links — a website, a social account, a channel, a group. Name the real ones; a traffic source we can verify is the single thing that most often gets an application approved. You do not need a website — many affiliates promote from social accounts alone.' },
       { kind: 'h2', text: '4. Wait for the review' },
-      { kind: 'p', text: 'A person reviews every application. Complete profiles with a traffic source we can verify are usually decided the same day; incomplete ones wait, because there is nothing to verify. If your application is not approved, message the team from the Tickets page and we will tell you why — a rejection is a reason, not a closed door.' },
+      { kind: 'p', text: 'Once your email is confirmed, the checks run: clean applications are approved automatically, and anything flagged is reviewed by a person. Incomplete ones wait, because there is nothing to verify. If your application is not approved, message the team from the Tickets page and we will tell you why — a rejection is a reason, not a closed door.' },
       { kind: 'h2', text: '5. Add your USDT wallet' },
       { kind: 'p', text: 'Payouts go to your USDT wallet on the TRON network (TRC20). Paste your wallet address on the Payouts page, in your dashboard. Make sure it is a TRC20 address — an address from another network will not work, and a payout sent to the wrong network cannot be pulled back. You can change the address later, but check it twice the first time.' },
       { kind: 'callout', title: 'What you need before you start', text: 'An email address you can open, a traffic source you can name, and a TRC20 USDT wallet address. That is the whole list — no documents, no website, no fee.' },
@@ -1007,7 +1007,7 @@ export const POSTS: Post[] = [
         'If you are on a team, your links carry your team head’s code, and clicks and earnings go to the team — that is by design, and your team head is the one who gets paid.',
       ] },
       { kind: 'callout', title: 'One link, one offer', text: 'A tracking link is tied to a single offer. Mixed traffic across many offers needs a SmartLink, which routes each visitor to the offer that fits them — see "What is a SmartLink, and when does it beat a single offer?" (slug: what-is-a-smartlink).' },
-      { kind: 'product', title: 'Make your first link', text: 'Pick an offer, copy your link, share it — your first clicks show up in Reports the same day.', href: '/register', cta: 'Create a free account' },
+      { kind: 'product', title: 'Make your first link', text: 'Pick an offer, copy your link, share it — your first clicks show up in Reports.', href: '/register', cta: 'Create a free account' },
     ],
   },
   {

@@ -671,7 +671,7 @@ export function AdminCompliance() {
     const r = await setAutoApproveEnabled(!aaSettings.autoApproveEnabled)
     if (r.error) { setError(r.error); return }
     setError('')
-    setNotice(`Auto-approve switch is now ${!aaSettings.autoApproveEnabled ? 'ON' : 'OFF'}. Review mode still applies: nothing is approved automatically.`)
+    setNotice(`Auto-approve switch is now ${!aaSettings.autoApproveEnabled ? 'ON' : 'OFF'}.${aaSettings.mode === 'live' ? (!aaSettings.autoApproveEnabled ? ' Clean confirmed signups will now approve automatically; flagged signups still go to a person.' : ' Approvals fall back to manual.') : ' Review mode still applies: nothing is approved automatically.'}`)
     loadChecks()
   }
 
@@ -681,7 +681,7 @@ export function AdminCompliance() {
     setCheckingId('')
     if (r.error) { setError(r.error); return }
     setError('')
-    setNotice(`Check ran for ${p.email}: ${r.check?.verdict === 'flagged' ? `flagged (score ${r.check?.score})` : `passed the rules (score ${r.check?.score})`} — still pending until a person approves.`)
+    setNotice(`Check ran for ${p.email}: ${r.check?.verdict === 'flagged' ? `flagged (score ${r.check?.score})` : `passed the rules (score ${r.check?.score})`}${r.check?.verdict === 'flagged' ? ' — still pending until a person approves.' : (r.check?.autoApproved ? ' — approved automatically.' : ' — still pending (switch OFF or review mode); a person approves.')}`)
     loadChecks()
   }
 
@@ -719,7 +719,7 @@ export function AdminCompliance() {
     const why = c.reasons.length > 0 ? ` — ${c.reasons.map((r) => r.detail).join(' ')}` : ''
     return c.verdict === 'flagged'
       ? `Flagged · score ${c.score}/100${why}`
-      : `Passed the rules · score ${c.score}/100 — still needs a person's approval.`
+      : `Passed the rules · score ${c.score}/100${c.autoApproved ? ' — approved automatically.' : (aaSettings?.mode === 'live' ? ' — approved automatically once the check runs (switch ON).' : ' — still needs a person\'s approval.')}`
   }
   const reasonInput = (p: Profile, placeholder: string) => (
     <input className={`${inputCls} w-full`} placeholder={placeholder} aria-label={placeholder} value={reasons[p.id] ?? ''} onChange={(e) => setReasons((r) => ({ ...r, [p.id]: e.target.value }))} />
@@ -728,28 +728,27 @@ export function AdminCompliance() {
     <div className="space-y-4">
       {notice && <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">{notice}</p>}
       {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-      {/* New-System Phase 2 (2.5): the kill switch. REVIEW MODE — the
-          toggle reads OFF and the engine approves nothing automatically:
-          every check only scores, and a person still approves each
-          account below. The switch stays flippable so the fallback to
-          manual can be proven live; turning it on while the mode is
-          review still approves nothing. Auto-approve switches on only
-          in the later job, after the fraud scoring (Phase 3.1) is live. */}
-      <Card title="Auto-approval — review mode">
+      {/* New-System Phase 2 (2.5): the kill switch. LIVE since the
+          switch-on (migration 038): with the switch ON, a confirmed
+          signup with no fraud signals is approved automatically the
+          moment the email is confirmed; flagged signups still wait
+          for a person below. Turning the switch OFF falls back to
+          manual approvals instantly. */}
+      <Card title={aaSettings?.mode === 'live' ? 'Auto-approval — live' : 'Auto-approval — review mode'}>
         <div className="flex flex-wrap items-center gap-3">
           <span className={`h-2.5 w-2.5 rounded-full ${aaSettings?.autoApproveEnabled ? 'bg-amber-500' : 'bg-slate-400'}`} />
           <p className="text-sm text-slate-700">
             {aaSettings === null ? 'Loading…' : aaSettings.mode === 'review'
               ? `Review mode — auto-approve is OFF. The check runs and scores, but no signup is approved automatically. Switch is ${aaSettings.autoApproveEnabled ? 'ON (still approves nothing while the mode is review)' : 'OFF'}.`
               : aaSettings.autoApproveEnabled
-                ? 'Auto-approve is ON.'
+                ? 'Auto-approve is ON — clean confirmed signups are approved automatically; flagged signups wait for a person.'
                 : 'Auto-approve is OFF — approvals are manual.'}
           </p>
           <button className={btnCls} onClick={flipKillSwitch} disabled={aaSettings === null}>
             {aaSettings?.autoApproveEnabled ? 'Turn auto-approve off' : 'Turn auto-approve on'}
           </button>
         </div>
-        <p className="mt-2 text-xs text-slate-500">Rules: email confirmed + no fraud signals. The score does not yet include the Phase 3.1 fraud scoring (not live yet) — that is why this is review mode. It also has no per-signup IP or browser signal: none is captured at signup today. Every check is logged with its reason, and the log cannot be edited.</p>
+        <p className="mt-2 text-xs text-slate-500">Rules: email confirmed + no fraud signals. The signup score is email confirmation + signup velocity only — the Phase 3.1 fraud scoring scores conversions, not signups, and holds suspicious conversions separately. It also has no per-signup IP or browser signal: none is captured at signup today. Every check is logged with its reason, and the log cannot be edited.</p>
       </Card>
       <Card title="Flagged signups">
         <p className="mb-3 text-sm text-slate-500">Signups the check flagged, with the reason shown. Approve or decline with one tap — the decision uses the same approval path as the queue below, so the audit and status behaviour are identical.</p>
@@ -803,7 +802,7 @@ export function AdminCompliance() {
           <li>Offer terms must state the conversion definition, payout model and traffic rules.</li>
           <li>Accounts pending review cannot run offers until approved.</li>
           <li>Fraud signals are reviewed by a person; no conversion is auto-rejected.</li>
-          <li>Auto-approval runs in review mode: the check scores a signup, a person still approves it, and the check log cannot be edited.</li>
+          <li>Auto-approval is live: a confirmed signup with no fraud signals is approved automatically; flagged signups wait for a person, and the check log cannot be edited.</li>
           <li>Ledger entries are immutable; corrections are made by reversing and re-issuing, not by editing.</li>
         </ul>
       </Card>

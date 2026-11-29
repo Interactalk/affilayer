@@ -29,7 +29,7 @@ const AUDIT_TRAIL: { date: string; round: string; verdict: string; counts: strin
     verdict: 'NO-GO',
     counts: '1 Critical in the morning pass · 0 Critical by the evening pass',
     headline:
-      'The morning pass caught a payment-settlement defect that would have blocked deposit credits. It was fixed and re-proven the same day — before any real deposit had ever been taken.',
+      'The morning pass caught a payment-settlement defect that would have blocked deposit credits. It was fixed and re-proven before any real deposit had ever been taken.',
   },
   {
     date: '11 November 2026',

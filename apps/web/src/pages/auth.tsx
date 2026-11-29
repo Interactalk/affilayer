@@ -125,7 +125,7 @@ export function Register() {
             : 'Affiliate registration — tell us who you are and how you run traffic.'}
         </p>
         <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
-          Free to join. Every application is reviewed by a person — complete profiles are usually decided the same day.
+          Free to join. Once your email is confirmed, clean applications are approved automatically; anything flagged is reviewed by a person.
           {role === 'affiliate' && ' Affiliates: $50 minimum payout, paid in USDT or by bank transfer, Net-30. No website needed — a traffic source we can verify is enough.'}
         </p>
         {done ? (
@@ -299,7 +299,7 @@ export function Onboarding() {
     <PublicLayout>
       <div className="mx-auto max-w-lg rounded-xl bg-white p-6 text-slate-900">
         <h1 className="text-xl font-bold">Onboarding</h1>
-        <p className="mt-1 text-sm text-slate-500">{isMember ? `Tell us about your profile. You're on ${user?.teamContext?.parentEmail}'s team — you can run offers through the team right now, with no approval wait. This helps your team head see how you promote.` : 'Tell us about your profile. We review every application by hand before you can run offers — complete profiles are usually decided the same day.'}</p>
+        <p className="mt-1 text-sm text-slate-500">{isMember ? `Tell us about your profile. You're on ${user?.teamContext?.parentEmail}'s team — you can run offers through the team right now, with no approval wait. This helps your team head see how you promote.` : 'Tell us about your profile. We check every application once your email is confirmed — clean applications are approved automatically, and anything flagged is reviewed by a person before you can run offers.'}</p>
         <form onSubmit={submit} className="mt-4 space-y-3">
           <p className="text-xs text-slate-500">Fields marked <span className="text-red-500">*</span> are required.</p>
           <div><label className={labelCls} htmlFor="onb-full-name">Full name<span className="text-red-500"> *</span></label><input id="onb-full-name" className={inputCls} required value={form.fullName} onChange={set('fullName')} /></div>
