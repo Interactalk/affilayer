@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { Card, Empty, Stat } from '../components/layout'
 import { BarChart } from '../components/charts'
-import { buildDailyClickSeries, conversionCommission, createAnnouncement, createCompetition, creditDepositManually, decideConversion, decideHeldConversion, decidePayout, decideProfile, firePostbacksForConversion, getAllAnnouncements, getAllDeposits, getAllDocumentRequests, getAllDomains, getAuditLogs, getAutoApprovalChecks, getAutoApprovalSettings, getCampaigns, getCanViewFinancialInfo, getClicks, getCompetitions, getConversions, getLedgerEntries, getNpPayouts, getOffers, getPayouts, getProfiles, getReconciliations, getReferralSettings, getStaffPermissions, getStats, getSupportAvailability, getSupportMessages, getTeamSummary, getTickets, offerPayoutLabel, recordProviderCredit, releasePayoutReservation, requestDocument, reverseConversion, runAutoApprovalCheck, sendSupportMessage, setAnnouncementPublished, setAutoApproveEnabled, setCompetitionStatus, setDocumentRequestStatus, setDomainStatus, setReconciliationStatus, setReferralRate, setStaffFinancialPermission, setSupportAvailability, updateOfferStatus } from '../lib/data'
+import { buildDailyClickSeries, conversionCommission, createAnnouncement, createCompetition, creditDepositManually, decideConversion, decideHeldConversion, decidePayout, decideProfile, firePostbacksForConversion, getAllAnnouncements, getAllDeposits, getAllDocumentRequests, getAllDomains, getAuditLogs, getAutoApprovalChecks, getAutoApprovalSettings, getCampaigns, getCanViewFinancialInfo, getClicks, getCompetitions, getConversions, getLedgerEntries, getNpPayouts, getOffers, getOnboardingFunnel, getPayouts, getProfiles, getReconciliations, getReferralSettings, getStaffPermissions, getStats, getSupportAvailability, getSupportMessages, getTeamSummary, getTickets, offerPayoutLabel, recordProviderCredit, releasePayoutReservation, requestDocument, reverseConversion, runAutoApprovalCheck, sendSupportMessage, setAnnouncementPublished, setAutoApproveEnabled, setCompetitionStatus, setDocumentRequestStatus, setDomainStatus, setReconciliationStatus, setReferralRate, setStaffFinancialPermission, setSupportAvailability, updateOfferStatus } from '../lib/data'
 import { listLinkDeliveries, retryLinkDelivery } from '../lib/data'
-import type { Announcement, AuditLogEntry, AutoApprovalCheck, AutoApprovalSettings, Competition, KycDocumentRequest, ProviderReconciliation, SupportMessage, TrackingDomain } from '../lib/data'
+import type { Announcement, AuditLogEntry, AutoApprovalCheck, AutoApprovalSettings, Competition, KycDocumentRequest, OnboardingFunnel, ProviderReconciliation, SupportMessage, TrackingDomain } from '../lib/data'
+import { FUNNEL_TARGET } from '../lib/data'
 import type { LinkDelivery } from '../lib/data'
 import { executePayout, getCustodyBalance, refreshPayoutStatus, verifyPayout } from '../lib/payments'
 import { NETWORK_SETTINGS } from '../lib/network-settings'
@@ -38,6 +40,74 @@ export function AdminOverview() {
         <Stat label="Pending conversions" value={String(stats.pending)} icon="clock" />
       </div>
       <Card title="Clicks — last 7 days"><BarChart data={dailyClicks} /></Card>
+      <p className="text-sm"><Link to="/app/admin/funnel" className="font-semibold text-amber-700">200 funnel — who is onboarded and who is stuck →</Link></p>
+    </div>
+  )
+}
+
+/** New-System Phase 5 (5.2): the 200 funnel — admin only.
+ *
+ *  "X of 200 onboarded" counts affiliates in the cohort who reached the
+ *  final step: a first real result. The cohort is affiliates who signed
+ *  up on or after 29 November 2026, the day the system was approved.
+ *  There is no deadline — none was set — so no date or projection
+ *  appears anywhere here. Every count is a live query (see
+ *  getOnboardingFunnel); a zero is a real zero. */
+export function AdminFunnel() {
+  const [funnel, setFunnel] = useState<OnboardingFunnel | null>(null)
+  const load = () => { setFunnel(null); getOnboardingFunnel().then(setFunnel) }
+  useEffect(() => { load() }, [])
+  if (!funnel) return <p className="py-6 text-center text-sm text-slate-500">Loading the funnel…</p>
+  const { cohortSize, onboarded, steps, stuck } = funnel
+  return (
+    <div className="space-y-4">
+      <Card title="200 funnel">
+        <p className="text-4xl font-extrabold text-slate-900">{onboarded} of {FUNNEL_TARGET} onboarded</p>
+        <p className="mt-2 text-sm text-slate-600">
+          Onboarded means reached the final step: a first real result. Cohort: {cohortSize} {cohortSize === 1 ? 'affiliate' : 'affiliates'} who signed up on or after 29 November 2026, the day the system was approved. There is no deadline.
+        </p>
+        <div className="mt-4 space-y-3">
+          {steps.map((s) => (
+            <div key={s.key}>
+              <div className="flex items-baseline justify-between gap-2 text-sm">
+                <span className="font-semibold text-slate-900">{s.label}</span>
+                <span className="text-slate-600">{s.count} of {cohortSize}</span>
+              </div>
+              <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100">
+                <div className="h-full rounded-full bg-amber-500" style={{ width: `${cohortSize === 0 ? 0 : Math.round((s.count / cohortSize) * 100)}%` }} />
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className="mt-4 text-xs text-slate-500">
+          Counts are live: confirmation from the profile record, approval from the profile status, link readiness from the delivery record, clicks from real browser visits only, results from waiting or approved conversions.
+        </p>
+      </Card>
+      <Card title="Who is stuck where">
+        {stuck.length === 0 ? (
+          <Empty text={cohortSize === 0 ? 'No signups in the cohort yet.' : 'Nobody is stuck — everyone in the cohort reached their first result.'} />
+        ) : (
+          <>
+            <p className="mb-3 text-sm text-slate-600">Days stuck counts whole days since the affiliate reached this step.</p>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[560px] text-sm">
+                <thead><tr className="text-left text-slate-500"><th className="py-2">Email</th><th>Stuck at</th><th>Days stuck</th><th>Signed up</th></tr></thead>
+                <tbody>
+                  {stuck.map((row) => (
+                    <tr key={row.profileId} className="border-t border-slate-100">
+                      <td className="py-2">{row.email}</td>
+                      <td>{row.currentStepLabel}</td>
+                      <td>{row.daysStuck}</td>
+                      <td>{row.signedUpAt.slice(0, 10)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+        <button type="button" className={`${ghostCls} mt-4`} onClick={load}>Refresh</button>
+      </Card>
     </div>
   )
 }

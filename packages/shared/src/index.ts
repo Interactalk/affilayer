@@ -232,6 +232,10 @@ export interface Profile {
   company?: string;
   /** Human-review note from the last approve / reject / suspend decision. */
   reviewNote?: string;
+  /** New-System Phase 5: whether the email is confirmed (profiles.email_confirmed,
+   *  backfilled from auth.users in migration 041, kept fresh by the app on sign-in).
+   *  The 200 funnel reads this for its "email confirmed" step. */
+  emailConfirmed?: boolean;
   createdAt?: string;
 }
 

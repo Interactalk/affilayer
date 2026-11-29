@@ -7,7 +7,7 @@ import { Icon } from '../components/icons'
 import type { IconName } from '../components/icons'
 import { BarChart, LineChart } from '../components/charts'
 import { useAuth } from '../lib/auth'
-import { acceptTeamInvite, addDomain, addIntegration, applyToOffer, cancelTeamInvite, conversionCommission, createApiKey, createTicket, declineTeamInvite, deleteDomain, deleteIntegration, deletePostbackConfig, deleteSavedReportFilter, getAllDocumentRequests, getAnnouncements, getApiKeys, getBankDetails, getClicks, getCompetitionLeaderboard, getCompetitions, getConversions, getLedgerEntries, getMyAffiliateProfile, getMyDocumentRequests, getMyDomains, getMyIntegrations, getMyOfferApplications, getMyPendingInvites, getMyPostbackConfigs, getMyReferrals, getMyTeamInvites, getMyTeamMembers, getNpPayouts, getOfferClickCounts, getOffers, getPayouts, getReferralRateStatus, getSavedReportFilters, getStats, getTickets, inviteTeamMember, leaveTeam, offerCommissionLabel, offerHeadline, offerPayoutBadge, offerPayoutLabel, offerPayoutPlain, removeTeamMember, requestPayout, resultNoun, revokeApiKey, saveBankDetails, savePostbackConfig, savePayoutWallet, saveReportFilter, setPostbackConfigActive, sumCommissions, testPostbackConfig } from '../lib/data'
+import { acceptTeamInvite, addDomain, addIntegration, applyToOffer, cancelTeamInvite, conversionCommission, createApiKey, createTicket, declineTeamInvite, deleteDomain, deleteIntegration, deletePostbackConfig, deleteSavedReportFilter, getAllDocumentRequests, getAnnouncements, getApiKeys, getBankDetails, getClicks, getCompetitionLeaderboard, getCompetitions, getConversions, getLedgerEntries, getMyAffiliateProfile, getMyDocumentRequests, getMyDomains, getMyIntegrations, getMyOfferApplications, getMyPendingInvites, getMyPostbackConfigs, getMyReferrals, getMyTeamInvites, getMyTeamMembers, getNpPayouts, getOfferClickCounts, getOffers, getPayouts, getReferralRateStatus, getSavedReportFilters, getStats, getTickets, isHumanClick, isRealResult, inviteTeamMember, leaveTeam, offerCommissionLabel, offerHeadline, offerPayoutBadge, offerPayoutLabel, offerPayoutPlain, removeTeamMember, requestPayout, resultNoun, revokeApiKey, saveBankDetails, savePostbackConfig, savePayoutWallet, saveReportFilter, setPostbackConfigActive, sumCommissions, testPostbackConfig } from '../lib/data'
 import { getMyLinkDelivery } from '../lib/data'
 import type { Announcement, ApiKey, Competition, KycDocumentRequest, LeaderboardRow, OfferApplication, PostbackConfig, ReferralRow, ReportFilters, SavedReportFilter, TeamInvite, TeamMember, TrackingDomain, TrafficIntegration } from '../lib/data'
 import type { LinkDelivery } from '../lib/data'
@@ -47,6 +47,144 @@ function useLoad<T>(fn: () => Promise<T>, initial: T) {
   return { data, loading }
 }
 
+/** Design-gap fix #1 (29 Nov 2026): KPI tiles with weight — bigger
+ *  numbers, color-coded, Revenue loudest. The weight is earned, never
+ *  faked: a tile only gets its color and big number when the value is
+ *  above zero. A zero stays a plain zero — same quiet size and color
+ *  as any other zero — never a louder zero. */
+function KpiTile({ label, value, sub, icon, accent, loudest }: {
+  label: string
+  value: string
+  sub: string
+  icon: IconName
+  /** Tailwind color classes for the live state (value > 0). */
+  accent: { bar: string; text: string; chip: string }
+  loudest?: boolean
+}) {
+  const isZero = value === '0' || value === '$0.00'
+  return (
+    <div className="relative overflow-hidden rounded-xl bg-white p-5 shadow-sm">
+      <span className={`absolute inset-x-0 top-0 h-1 ${isZero ? 'bg-slate-200' : accent.bar}`} aria-hidden />
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-sm font-semibold text-slate-500">{label}</p>
+        <span className={`rounded-lg p-1.5 ${isZero ? 'bg-slate-100 text-slate-400' : accent.chip}`}>
+          <Icon name={icon} className="h-4 w-4" />
+        </span>
+      </div>
+      <p className={`${loudest && !isZero ? 'text-4xl font-extrabold' : isZero ? 'text-2xl font-bold text-slate-900' : 'text-3xl font-bold'} mt-1 ${isZero ? 'text-slate-900' : accent.text}`}>{value}</p>
+      <p className="mt-1 text-xs text-slate-500">{sub}</p>
+    </div>
+  )
+}
+
+type TrackStep = {
+  key: string
+  label: string
+  done: boolean
+  /** What to do next, shown only on the first step not yet done. */
+  todo: string
+  /** Plain description of the step, shown on later steps not yet done. */
+  desc: string
+  to: string
+  link: string
+}
+
+/** New-System Phase 5 (5.1): the onboarding track on the dashboard
+ *  home. Six steps, each read from live state — never guessed, never
+ *  pre-completed. Only the first step not yet done carries an action,
+ *  and it is the same action the "Your next step" banner shows: one
+ *  next step, in two places, never two different ones. Team members
+ *  share their head's approval and links, so those steps read as done
+ *  with the reason stated. */
+function OnboardingTrack({ user, isMember, linkDelivery, linkLoading, humanClicks, realResults }: {
+  user: { status?: string; emailConfirmed?: boolean } | null
+  isMember: boolean
+  linkDelivery: LinkDelivery | null
+  linkLoading: boolean
+  humanClicks: number
+  realResults: number
+}) {
+  const steps: TrackStep[] = [
+    {
+      key: 'signedUp', label: 'Signed up', done: true,
+      todo: '', desc: 'Your account exists.',
+      to: '', link: '',
+    },
+    {
+      key: 'confirmed', label: 'Email confirmed', done: !!user?.emailConfirmed,
+      todo: 'Check your inbox for the confirmation link we emailed you.',
+      desc: 'Click the confirmation link we emailed you.',
+      to: '/pending', link: 'Check approval status',
+    },
+    {
+      key: 'approved', label: 'Approved', done: user?.status === 'approved' || isMember,
+      todo: user?.status === 'rejected'
+        ? 'Your application was not approved. Message the team and we will tell you why.'
+        : 'Approval follows confirmation — you can check the status any time.',
+      desc: isMember ? 'You joined a team — approval is handled by your team head.' : 'Approval follows confirmation.',
+      to: user?.status === 'rejected' ? '/app/affiliate/tickets' : '/pending',
+      link: user?.status === 'rejected' ? 'Message the team' : 'Check approval status',
+    },
+    {
+      key: 'linkReady', label: 'First link ready', done: isMember || linkDelivery?.status === 'ready',
+      todo: linkDelivery?.status === 'failed'
+        ? 'We are still setting up your links — check back in an hour.'
+        : 'Your first link is being prepared — usually ready within 15 minutes of approval.',
+      desc: isMember ? 'You share your team head’s links — nothing to set up.' : 'Your first link is ready to share within 15 minutes of approval.',
+      to: linkDelivery?.status === 'failed' ? '/app/affiliate/tickets' : '/app/affiliate/tracking-links',
+      link: linkDelivery?.status === 'failed' ? 'Message the team' : 'See your links',
+    },
+    {
+      key: 'firstClick', label: 'First link shared', done: humanClicks > 0,
+      todo: 'Share your first link where your audience is — a real visit from a browser counts as your first click.',
+      desc: 'A real visit from a browser counts as your first click.',
+      to: '/app/affiliate/tracking-links', link: 'Make a tracking link',
+    },
+    {
+      key: 'firstResult', label: 'First result', done: realResults > 0,
+      todo: 'Keep sharing — your first result lands here when a click turns into a sale, sign-up or install.',
+      desc: 'A click that turns into a sale, sign-up or install.',
+      to: '/app/affiliate/reports', link: 'See your reports',
+    },
+  ]
+  const firstOpen = steps.findIndex((s) => !s.done)
+  const allDone = firstOpen === -1
+  return (
+    <Card title="Your onboarding">
+      <p className="text-sm text-slate-600">
+        {allDone
+          ? 'All steps done — your first result is in.'
+          : `${steps.filter((s) => s.done).length} of ${steps.length} done. Each step flips to done as it really happens — nothing here is guessed.`}
+      </p>
+      <ol className="mt-3 space-y-2">
+        {steps.map((s, i) => {
+          const isCurrent = i === firstOpen
+          return (
+            <li key={s.key} className="flex items-start gap-3 rounded-lg border border-slate-100 px-3 py-2">
+              <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 ${s.done ? 'border-emerald-500 bg-emerald-500 text-white' : isCurrent ? 'border-amber-500 text-amber-700' : 'border-slate-300 text-slate-400'}`} aria-hidden>
+                {s.done ? <Icon name="check" className="h-4 w-4" /> : <span className="text-sm font-bold">{i + 1}</span>}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className={`text-sm font-semibold ${s.done ? 'text-slate-900' : isCurrent ? 'text-slate-900' : 'text-slate-500'}`}>{i + 1}. {s.label}{s.done && <span className="ml-2 text-xs font-bold text-emerald-600">Done</span>}</p>
+                {s.done ? null : isCurrent ? (
+                  <p className="text-xs text-slate-600">{s.todo}</p>
+                ) : (
+                  <p className="text-xs text-slate-500">{s.desc}</p>
+                )}
+              </div>
+              {isCurrent && !linkLoading && (
+                <Link to={s.to} className="shrink-0 text-sm font-semibold text-amber-700 hover:text-amber-800">
+                  {s.link} <Icon name="arrow-right" className="inline h-3.5 w-3.5" />
+                </Link>
+              )}
+            </li>
+          )
+        })}
+      </ol>
+    </Card>
+  )
+}
+
 export function AffiliateDashboard() {
   const { user, refreshTeamContext } = useAuth()
   const location = useLocation()
@@ -82,20 +220,34 @@ export function AffiliateDashboard() {
       setHasPayoutMethod(!!ap.payoutWallet?.address || !!bd?.accountNumber)
     }).catch(() => undefined)
   }, [])
+  // Real clicks (human visits only) and real results (waiting or
+  // approved conversions) — the same rows the onboarding track below
+  // reads, so the banner, the track and the tiles can never disagree
+  // about where this affiliate stands. The charts read these filtered
+  // rows too (see the load effects).
+  const humanClicks = chartClicks.filter(isHumanClick)
+  const realResults = chartConvs.filter(isRealResult)
   // The ONE next action, in plain words, from the affiliate's real state.
-  // A team member has no wallet step and no approval wait — they go
-  // straight to making their first tracking link (design §6).
+  // New-System Phase 5 (5.1): this is the onboarding track's first open
+  // step, in banner form — one next step, never two. The payout-method
+  // step moved to after the first result: it only matters once there is
+  // money to pay out, and prompting for it before the first click put
+  // admin ahead of sharing. A team member has no approval wait and no
+  // link setup — they go straight to making their first tracking link
+  // (design §6).
   const nextStep = (() => {
     if (user?.status === 'rejected') return { text: 'Your application was not approved. Message the team and we will tell you why.', to: '/app/affiliate/tickets', link: 'Message the team' }
     if (isMember) {
-      if (stats.clicks === 0) return { text: 'Your next step: make your first tracking link and share it.', to: '/app/affiliate/tracking-links', link: 'Make a tracking link' }
-      if (stats.conversions === 0) return { text: 'You have clicks — now share your link in more places and watch Reports.', to: '/app/affiliate/reports', link: 'See your reports' }
+      if (humanClicks.length === 0) return { text: 'Your next step: make your first tracking link and share it.', to: '/app/affiliate/tracking-links', link: 'Make a tracking link' }
+      if (realResults.length === 0) return { text: 'You have clicks — now share your link in more places and watch Reports.', to: '/app/affiliate/reports', link: 'See your reports' }
       return { text: 'You have results — check your earnings.', to: '/app/affiliate/earnings', link: 'See your earnings' }
     }
     if (user?.status !== 'approved') return { text: 'Your next step: confirm your email, then wait for approval. Click the confirmation link we emailed you — you cannot log in until your email is confirmed.', to: '/pending', link: 'Check approval status' }
+    if (linkDelivery?.status === 'failed') return { text: 'Your next step: we are still setting up your links — check back in an hour.', to: '/app/affiliate/tickets', link: 'Message the team' }
+    if (linkDelivery?.status !== 'ready') return { text: 'Your next step: your first link is being prepared — usually ready within 15 minutes of approval.', to: '/app/affiliate/tracking-links', link: 'See your links' }
+    if (humanClicks.length === 0) return { text: 'Your next step: make your first tracking link and share it.', to: '/app/affiliate/tracking-links', link: 'Make a tracking link' }
+    if (realResults.length === 0) return { text: 'You have clicks — now share your link in more places and watch Reports.', to: '/app/affiliate/reports', link: 'See your reports' }
     if (!hasPayoutMethod) return { text: 'Your next step: add a payout method so you can get paid — a USDT wallet or your bank details.', to: '/app/affiliate/payouts', link: 'Add a payout method' }
-    if (stats.clicks === 0) return { text: 'Your next step: make your first tracking link and share it.', to: '/app/affiliate/tracking-links', link: 'Make a tracking link' }
-    if (stats.conversions === 0) return { text: 'You have clicks — now share your link in more places and watch Reports.', to: '/app/affiliate/reports', link: 'See your reports' }
     return { text: 'You have results — check your earnings. At $50 approved balance you can request a payout.', to: '/app/affiliate/earnings', link: 'See your earnings' }
   })()
   useEffect(() => {
@@ -105,7 +257,10 @@ export function AffiliateDashboard() {
     // load has finished and returned zero active offers.
     setOffersLoading(true)
     getOffers().then((os) => { setOffers(os); setOffersLoading(false) }).catch(() => setOffersLoading(false))
-    getClicks({ affiliateCode: user?.affiliateCode }).then(setChartClicks)
+    // Human visits only (Phase 5): the tile and the track count real
+    // browser visits, so the chart reads the same filtered rows — the
+    // 7-day bars sum to the Clicks tile.
+    getClicks({ affiliateCode: user?.affiliateCode }).then((cs) => setChartClicks(cs.filter(isHumanClick)))
   }, [user?.affiliateCode])
   useEffect(() => {
     // Approved balance, computed exactly like the Payouts page:
@@ -113,7 +268,9 @@ export function AffiliateDashboard() {
     Promise.all([getConversions(), getLedgerEntries(), getOffers()]).then(([convs, ledger, os]) => {
       const mine = convs.filter((c) => c.status === 'approved' && c.affiliateId === user?.id)
       setBalance(sumCommissions(mine, ledger, os))
-      setChartConvs(convs)
+      // Real results only (Phase 5): waiting or approved — rejected and
+      // reversed rows never reach the tile, the track or this chart.
+      setChartConvs(convs.filter(isRealResult))
     })
   }, [user?.affiliateCode, user?.id])
   return (
@@ -146,6 +303,9 @@ export function AffiliateDashboard() {
         <Link to={nextStep.to} className="mt-2 inline-block text-sm font-semibold text-amber-700">{nextStep.link} →</Link>
         <Link to="/app/affiliate/guide" className="ml-4 mt-2 inline-block text-sm font-semibold text-amber-700">Getting-started guide →</Link>
       </div>
+      {/* New-System Phase 5 (5.1): the onboarding track — the banner's
+          single next step as one step of six, each read from live state. */}
+      <OnboardingTrack user={user} isMember={isMember} linkDelivery={linkDelivery} linkLoading={linkLoading} humanClicks={humanClicks.length} realResults={realResults.length} />
       {/* New-System Phase 3 (3.1–3.3): your links, with a visible status
           that reflects the real delivery row — "ready" only when the
           approval trigger recorded the link, "preparing" while it has
@@ -187,11 +347,25 @@ export function AffiliateDashboard() {
       <Card title="Support">
         <SupportPresence />
       </Card>
+      {/* Design-gap fix #1 (29 Nov 2026): KPI tiles with weight — bigger
+          numbers, color-coded, Revenue loudest. All four numbers are real:
+          Revenue is approved commission from the ledger, Clicks counts
+          real browser visits only, Results counts waiting or approved
+          conversions, Balance is the affiliate's own approved balance.
+          A zero renders plain — the weight only appears above zero. */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Clicks" value={String(stats.clicks)} sub={isMember ? 'People who clicked your team links' : 'People who clicked your links'} icon="chart" />
-        <Stat label="Results" value={String(stats.conversions)} sub="Clicks that turned into a sale, sign-up or install" icon="check" />
-        <Stat label="Approved results" value={String(stats.approved)} sub={isMember ? 'Confirmed — these earn money for the team' : 'Confirmed — these earn you money'} icon="shield" />
-        <Stat label="Revenue" value={`$${stats.revenue.toFixed(2)}`} sub={stats.clicks === 0 ? 'No clicks yet — share your tracking link to start earning.' : `About $${stats.epc.toFixed(2)} earned per click · ${stats.clicks} clicks, ${stats.conversions} results`} icon="wallet" />
+        <KpiTile label="Revenue" value={`$${stats.revenue.toFixed(2)}`} icon="wallet" loudest
+          accent={{ bar: 'bg-emerald-500', text: 'text-emerald-700', chip: 'bg-emerald-500/10 text-emerald-700' }}
+          sub={humanClicks.length === 0 ? 'No real clicks yet — share your tracking link to start earning.' : `About $${(stats.revenue / humanClicks.length).toFixed(2)} earned per real click · ${humanClicks.length} real clicks, ${realResults.length} results`} />
+        <KpiTile label="Clicks" value={String(humanClicks.length)} icon="chart"
+          accent={{ bar: 'bg-sky-500', text: 'text-sky-700', chip: 'bg-sky-500/10 text-sky-700' }}
+          sub={isMember ? 'Real visits to your team links' : 'Real visits to your links — automated clicks are not counted'} />
+        <KpiTile label="Results" value={String(realResults.length)} icon="check"
+          accent={{ bar: 'bg-indigo-500', text: 'text-indigo-700', chip: 'bg-indigo-500/10 text-indigo-700' }}
+          sub="Clicks that turned into a sale, sign-up or install" />
+        <KpiTile label="Balance" value={`$${balance.toFixed(2)}`} icon="banknote"
+          accent={{ bar: 'bg-amber-500', text: 'text-amber-700', chip: 'bg-amber-500/10 text-amber-700' }}
+          sub={isMember ? 'Your own approved balance — new team results are paid to your team head' : 'Your approved balance — withdraw from Payouts at $50'} />
       </div>
       <Card title="Your balance">
         <div className="flex flex-wrap items-center justify-between gap-3">

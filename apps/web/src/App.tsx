@@ -88,6 +88,7 @@ const AdminAuditLogs = lazy(() => import('./pages/admin').then((m) => ({ default
 const AdminSettings = lazy(() => import('./pages/admin').then((m) => ({ default: m.AdminSettings })))
 const AdminTickets = lazy(() => import('./pages/admin').then((m) => ({ default: m.AdminTickets })))
 const AdminAnnouncements = lazy(() => import('./pages/admin').then((m) => ({ default: m.AdminAnnouncements })))
+const AdminFunnel = lazy(() => import('./pages/admin').then((m) => ({ default: m.AdminFunnel })))
 
 function RequireAuth({ roles, children }: { roles: Role[]; children: ReactNode }) {
   const { user, loading } = useAuth()
@@ -169,6 +170,7 @@ const adminNav: DashboardNavItem[] = [
   { to: '/app/admin/settings', label: 'Settings', icon: 'settings' },
   { to: '/app/admin/tickets', label: 'Tickets', icon: 'ticket' },
   { to: '/app/admin/announcements', label: 'Announcements', icon: 'megaphone' },
+  { to: '/app/admin/funnel', label: '200 funnel', icon: 'chart' },
 ]
 
 function SkipLink() {
@@ -387,6 +389,7 @@ export default function App() {
             <Route path="settings" element={<AdminSettings />} />
             <Route path="tickets" element={<AdminTickets />} />
             <Route path="announcements" element={<AdminAnnouncements />} />
+            <Route path="funnel" element={<AdminFunnel />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>

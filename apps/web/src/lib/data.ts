@@ -94,7 +94,49 @@ export function mapProfile(r: Row): Profile {
     vertical: str(r, 'vertical'), geo: str(r, 'geo'), volume: str(r, 'volume'),
     paymentMethod: str(r, 'payment_method'), paymentDetails: str(r, 'payment_details'),
     company: str(r, 'company'), createdAt: str(r, 'created_at'),
+    // New-System Phase 5 (migration 041): email confirmation recorded on
+    // the profile so the 200 funnel can read it — auth.users is not
+    // readable with the anon key.
+    emailConfirmed: r.email_confirmed === true,
   }
+}
+
+/** A click counts as a real visit only — the same rule the network stats
+ *  strip uses (win #4, 29 Nov 2026, see affi-stats-pull.py): the user
+ *  agent starts with "Mozilla" and carries no bot / crawler / spider /
+ *  facebookexternalhit / WhatsApp / headless / python / httpclient
+ *  marker. A missing user agent is never human. The dashboard tiles,
+ *  the onboarding track and the 200 funnel all use this one rule, so
+ *  the numbers agree wherever they appear. */
+export function isHumanClick(c: Click): boolean {
+  const ua = c.userAgent
+  if (!ua) return false
+  const lower = ua.toLowerCase()
+  if (!lower.startsWith('mozilla')) return false
+  for (const marker of ['bot', 'crawler', 'spider', 'facebookexternalhit', 'whatsapp', 'headless', 'python', 'httpclient']) {
+    if (lower.includes(marker)) return false
+  }
+  return true
+}
+
+/** A conversion counts as a real result when it is waiting or approved.
+ *  Rejected conversions never happened as far as the affiliate is
+ *  concerned, and reversed rows are undone test conversions — neither
+ *  counts toward a first result, on the dashboard or in the funnel. */
+export function isRealResult(c: Conversion): boolean {
+  return c.status === 'approved' || c.status === 'pending'
+}
+
+/** Record this sign-in's email confirmation on the caller's own
+ *  profiles row (migration 041). Fire-and-forget: a failed write is
+ *  silent — the session flag in auth.tsx is the live source of truth
+ *  for the signed-in user, this column is the funnel's record. Only
+ *  ever called when the session user is confirmed. */
+export async function markEmailConfirmed(): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return
+  await supabase.from('profiles').update({ email_confirmed: true }).eq('id', user.id)
 }
 
 /** Parse the bank-details snapshot on a payout request row
@@ -1039,6 +1081,156 @@ export async function listLinkDeliveries(limit = 100): Promise<LinkDelivery[]> {
   const { data, error } = await supabase.from('link_deliveries').select('*').order('created_at', { ascending: false }).limit(limit)
   if (error || !data) return []
   return (data as Row[]).map(mapLinkDelivery)
+}
+
+// ---------------------------------------------------------------------
+// New-System Phase 5 (5.2): the 200 funnel — admin only.
+//
+// Cohort: affiliates who signed up on or after 2026-11-29 (the day the
+// system was approved). No deadline — none was set — so none is shown
+// or computed anywhere here. "Onboarded" means reached the final step:
+// a first real result. Every count is a live query against the tables
+// the dashboard already reads; nothing is cached or invented.
+//
+// Steps, in order: signed up → email confirmed → approved → first link
+// ready → first real click → first real result. A step counts an
+// affiliate only when the underlying row exists: confirmation from
+// profiles.email_confirmed (migration 041), approval from
+// profiles.status, link readiness from a 'ready' link_deliveries row,
+// clicks from human clicks only (isHumanClick — the same rule as the
+// dashboard tiles), results from real conversions only (isRealResult).
+// Team members are in the cohort like anyone else: they share their
+// head's links, so their link step counts as ready — there is no
+// delivery row to wait for on their side.
+//
+// "Days stuck" counts whole days since the affiliate entered their
+// current step: since signup for the confirmed / approved steps, since
+// approval for the link step, since the link was ready for the click
+// step, since the first real click for the result step. */
+export const FUNNEL_COHORT_ANCHOR = '2026-11-29T00:00:00.000Z'
+export const FUNNEL_TARGET = 200
+
+export type FunnelStepKey = 'signedUp' | 'confirmed' | 'approved' | 'linkReady' | 'firstClick' | 'firstResult'
+
+export interface FunnelStepCount { key: FunnelStepKey; label: string; count: number }
+
+export interface FunnelStuckRow {
+  profileId: string
+  email: string
+  currentStep: FunnelStepKey
+  currentStepLabel: string
+  daysStuck: number
+  signedUpAt: string
+}
+
+export interface OnboardingFunnel {
+  cohortSize: number
+  onboarded: number
+  steps: FunnelStepCount[]
+  stuck: FunnelStuckRow[]
+}
+
+const FUNNEL_STEP_LABELS: Record<FunnelStepKey, string> = {
+  signedUp: 'Signed up',
+  confirmed: 'Email confirmed',
+  approved: 'Approved',
+  linkReady: 'First link ready',
+  firstClick: 'First real click',
+  firstResult: 'First result',
+}
+
+function daysBetween(fromIso: string | undefined, nowMs: number): number {
+  if (!fromIso) return 0
+  const ms = nowMs - Date.parse(fromIso)
+  if (!Number.isFinite(ms) || ms < 0) return 0
+  return Math.floor(ms / 86400000)
+}
+
+export async function getOnboardingFunnel(): Promise<OnboardingFunnel> {
+  const empty: OnboardingFunnel = {
+    cohortSize: 0, onboarded: 0,
+    steps: (Object.keys(FUNNEL_STEP_LABELS) as FunnelStepKey[]).map((key) => ({ key, label: FUNNEL_STEP_LABELS[key], count: 0 })),
+    stuck: [],
+  }
+  if (!isSupabaseConfigured || !supabase) return empty
+  const profiles = (await getProfiles()).filter(
+    (p) => p.role === 'affiliate' && p.createdAt && p.createdAt >= FUNNEL_COHORT_ANCHOR,
+  )
+  if (profiles.length === 0) return empty
+  const ids = profiles.map((p) => p.id)
+  const byId = new Map(profiles.map((p) => [p.id, p]))
+  // Team members share their head's links — no delivery row of their own.
+  const { data: teamRows } = await supabase.from('affiliate_profiles').select('profile_id, parent_affiliate_id').in('profile_id', ids)
+  const isMember = new Set(((teamRows as Row[] | null) ?? []).filter((r) => r.parent_affiliate_id).map((r) => String(r.profile_id)))
+  const { data: deliveryRows } = await supabase.from('link_deliveries').select('profile_id, status, approved_at, ready_at').in('profile_id', ids)
+  const deliveryById = new Map<string, Row>()
+  for (const r of (deliveryRows as Row[] | null) ?? []) deliveryById.set(String(r.profile_id), r)
+  const { data: clickRows } = await supabase.from('clicks').select('affiliate_id, affiliate_code, user_agent, created_at').in('affiliate_id', ids)
+  const idByCode = new Map(profiles.map((p) => [p.affiliateCode ?? '', p.id]))
+  const firstHumanClickAt = new Map<string, string>()
+  for (const r of (clickRows as Row[] | null) ?? []) {
+    const click: Click = {
+      id: '', clickId: '', affiliateCode: String(r.affiliate_code ?? ''),
+      offerId: '', userAgent: typeof r.user_agent === 'string' ? r.user_agent : undefined,
+      createdAt: String(r.created_at ?? ''),
+    }
+    if (!isHumanClick(click)) continue
+    const pid = r.affiliate_id ? String(r.affiliate_id) : idByCode.get(String(r.affiliate_code ?? '')) ?? ''
+    if (!pid || !byId.has(pid)) continue
+    const at = String(r.created_at ?? '')
+    const prev = firstHumanClickAt.get(pid)
+    if (!prev || at < prev) firstHumanClickAt.set(pid, at)
+  }
+  const { data: convRows } = await supabase.from('conversions').select('affiliate_id, status').in('affiliate_id', ids)
+  const hasResult = new Set<string>()
+  for (const r of (convRows as Row[] | null) ?? []) {
+    if (isRealResult({ status: (r.status as Conversion['status']) ?? 'pending' } as Conversion)) hasResult.add(String(r.affiliate_id))
+  }
+  const nowMs = Date.now()
+  const counts: Record<FunnelStepKey, number> = { signedUp: 0, confirmed: 0, approved: 0, linkReady: 0, firstClick: 0, firstResult: 0 }
+  const stuck: FunnelStuckRow[] = []
+  for (const p of profiles) {
+    const delivery = deliveryById.get(p.id)
+    const approved = p.status === 'approved'
+    const linkReady = isMember.has(p.id) || delivery?.status === 'ready'
+    const clicked = firstHumanClickAt.has(p.id)
+    const resulted = hasResult.has(p.id)
+    const reached: Record<FunnelStepKey, boolean> = {
+      signedUp: true,
+      confirmed: p.emailConfirmed === true,
+      approved,
+      linkReady,
+      firstClick: clicked,
+      firstResult: resulted,
+    }
+    for (const key of Object.keys(counts) as FunnelStepKey[]) if (reached[key]) counts[key] += 1
+    if (resulted) continue
+    // First step not yet reached — that is where this affiliate is stuck.
+    const order: FunnelStepKey[] = ['signedUp', 'confirmed', 'approved', 'linkReady', 'firstClick', 'firstResult']
+    const current = order.find((k) => !reached[k]) ?? 'firstResult'
+    const approvedAt = typeof delivery?.approved_at === 'string' ? delivery.approved_at : undefined
+    const readyAt = typeof delivery?.ready_at === 'string' ? delivery.ready_at : undefined
+    const stuckSince = current === 'confirmed' || current === 'approved'
+      ? p.createdAt
+      : current === 'linkReady'
+        ? approvedAt ?? p.createdAt
+        : current === 'firstClick'
+          ? readyAt ?? approvedAt ?? p.createdAt
+          : firstHumanClickAt.get(p.id) ?? p.createdAt
+    stuck.push({
+      profileId: p.id, email: p.email, currentStep: current,
+      currentStepLabel: FUNNEL_STEP_LABELS[current],
+      daysStuck: daysBetween(stuckSince, nowMs),
+      signedUpAt: p.createdAt ?? '',
+    })
+  }
+  stuck.sort((a, b) => b.daysStuck - a.daysStuck || a.email.localeCompare(b.email))
+  return {
+    cohortSize: profiles.length,
+    onboarded: counts.firstResult,
+    steps: (Object.keys(FUNNEL_STEP_LABELS) as FunnelStepKey[]).map((key) => ({ key, label: FUNNEL_STEP_LABELS[key], count: counts[key] })),
+    stuck,
+  }
 }
 
 /** Admin: retry one failed delivery (calls the admin-only RPC, which

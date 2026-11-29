@@ -4,7 +4,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { supabase, isSupabaseConfigured } from './supabase'
-import { getMyTeamContext } from './data'
+import { getMyTeamContext, markEmailConfirmed } from './data'
 import { identifyUser, trackEvent } from './analytics'
 import type { TeamContext } from './data'
 import type { Profile, Role } from './types'
@@ -106,6 +106,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // only — never email. Runs on every session start, so it covers
       // sign-in, page reload, and confirmation-link sign-in alike.
       identifyUser(s.user.id, affiliateCode)
+      // New-System Phase 5 (migration 041): record the confirmation on
+      // the profiles row so the 200 funnel can read it. The confirmation
+      // link signs the user in, so this lands at the same moment
+      // confirmation does. Silent on failure — the session flag above
+      // is the live source of truth for this user.
+      if (s.user.email_confirmed_at) markEmailConfirmed().catch(() => undefined)
       setLoading(false)
     })
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
