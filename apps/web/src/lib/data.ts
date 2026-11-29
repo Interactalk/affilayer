@@ -900,6 +900,20 @@ export async function getOfferClickCounts(): Promise<Map<string, number>> {
   return new Map((data as { offer_id: string; clicks: number }[]).map((r) => [String(r.offer_id), Number(r.clicks) || 0]))
 }
 
+/** Network-wide human clicks + approved conversions per active offer
+ *  (aggregate only — no affiliate identity). Drives the Conversion
+ *  Rate row on the dashboard offer cards (migration 043 RPC
+ *  offer_human_stats — the app cannot compute this from
+ *  getClicks()/getConversions(), whose RLS hides other affiliates'
+ *  rows, and offer_click_counts counts bots too). */
+export interface OfferHumanStats { humanClicks: number; approvedConversions: number }
+export async function getOfferHumanStats(): Promise<Map<string, OfferHumanStats>> {
+  if (!isSupabaseConfigured || !supabase) return new Map()
+  const { data, error } = await supabase.rpc('offer_human_stats')
+  if (error || !data) return new Map()
+  return new Map((data as { offer_id: string; human_clicks: number; approved_conversions: number }[]).map((r) => [String(r.offer_id), { humanClicks: Number(r.human_clicks) || 0, approvedConversions: Number(r.approved_conversions) || 0 }]))
+}
+
 // ---------------------------------------------------------------------------
 // New-System Phase 2 — Auto-approval engine, LIVE since the switch-on
 // (migration 038, 2.1–2.5). The check scores a signup against the

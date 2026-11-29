@@ -7,9 +7,9 @@ import { Icon } from '../components/icons'
 import type { IconName } from '../components/icons'
 import { BarChart, LineChart } from '../components/charts'
 import { useAuth } from '../lib/auth'
-import { acceptTeamInvite, addDomain, addIntegration, applyToOffer, cancelTeamInvite, conversionCommission, createApiKey, createTicket, declineTeamInvite, deleteDomain, deleteIntegration, deletePostbackConfig, deleteSavedReportFilter, getAllDocumentRequests, getAnnouncements, getApiKeys, getBankDetails, getClicks, getCompetitionLeaderboard, getCompetitions, getConversions, getLedgerEntries, getMyAffiliateProfile, getMyDocumentRequests, getMyDomains, getMyIntegrations, getMyOfferApplications, getMyPendingInvites, getMyPostbackConfigs, getMyReferrals, getMyTeamInvites, getMyTeamMembers, getNpPayouts, getOfferClickCounts, getOffers, getOpsSwitch, getPayouts, getReferralRateStatus, getSavedReportFilters, getStats, getTickets, isHumanClick, isRealResult, inviteTeamMember, leaveTeam, offerCommissionLabel, offerHeadline, offerPayoutBadge, offerPayoutLabel, offerPayoutPlain, removeTeamMember, requestPayout, resultNoun, revokeApiKey, saveBankDetails, savePostbackConfig, savePayoutWallet, saveReportFilter, setPostbackConfigActive, sumCommissions, testPostbackConfig } from '../lib/data'
+import { acceptTeamInvite, addDomain, addIntegration, applyToOffer, cancelTeamInvite, conversionCommission, createApiKey, createTicket, declineTeamInvite, deleteDomain, deleteIntegration, deletePostbackConfig, deleteSavedReportFilter, getAllDocumentRequests, getAnnouncements, getApiKeys, getBankDetails, getClicks, getCompetitionLeaderboard, getCompetitions, getConversions, getLedgerEntries, getMyAffiliateProfile, getMyDocumentRequests, getMyDomains, getMyIntegrations, getMyOfferApplications, getMyPendingInvites, getMyPostbackConfigs, getMyReferrals, getMyTeamInvites, getMyTeamMembers, getNpPayouts, getOfferClickCounts, getOfferHumanStats, getOffers, getOpsSwitch, getPayouts, getReferralRateStatus, getSavedReportFilters, getStats, getTickets, isHumanClick, isRealResult, inviteTeamMember, leaveTeam, offerCommissionLabel, offerHeadline, offerPayoutBadge, offerPayoutLabel, offerPayoutPlain, removeTeamMember, requestPayout, resultNoun, revokeApiKey, saveBankDetails, savePostbackConfig, savePayoutWallet, saveReportFilter, setPostbackConfigActive, sumCommissions, testPostbackConfig } from '../lib/data'
 import { getMyLinkDelivery } from '../lib/data'
-import type { Announcement, ApiKey, Competition, KycDocumentRequest, LeaderboardRow, OfferApplication, PostbackConfig, ReferralRow, ReportFilters, SavedReportFilter, TeamInvite, TeamMember, TrackingDomain, TrafficIntegration } from '../lib/data'
+import type { Announcement, ApiKey, Competition, KycDocumentRequest, LeaderboardRow, OfferApplication, OfferHumanStats, PostbackConfig, ReferralRow, ReportFilters, SavedReportFilter, TeamInvite, TeamMember, TrackingDomain, TrafficIntegration } from '../lib/data'
 import type { LinkDelivery } from '../lib/data'
 import { looksLikeTrc20, validatePayoutAddress } from '../lib/payments'
 import { NETWORK_SETTINGS } from '../lib/network-settings'
@@ -673,9 +673,10 @@ function countriesText(o: Offer): string {
 /** Per-offer targeting, from the offer row only (Phase 1.4): countries,
  *  devices, payout model and the action that earns. There is no OS
  *  column on offers, so no OS is shown — devices is what the row
- *  holds. CR/EPC are deliberately NOT shown: with 39 clicks and 12
- *  conversions network-wide, no per-offer rate is real enough to
- *  print. */
+ *  holds. Conversion rate IS shown on the card, from the migration
+ *  043 RPC (approved results ÷ human clicks, real numbers only, "—"
+ *  when an offer has no real visits yet). eCPM is never shown:
+ *  AffiLayer tracks no impressions, so no honest eCPM exists. */
 function offerTargeting(o: Offer): string {
   const devices = !o.devices || o.devices.length === 0 ? 'All devices' : o.devices.join(', ')
   const action = resultNoun(o.conversionType) === 'result' ? 'a completed action' : `a ${resultNoun(o.conversionType)}`
@@ -697,6 +698,16 @@ function offerIcon(o: Offer): IconName {
   return byVertical[o.vertical ?? ''] ?? 'tag'
 }
 
+/** Small mark per coming-soon card — same icon set as the live cards,
+ *  matched on the category text (the static rows carry no vertical). */
+function comingSoonIcon(c: ComingSoonOffer): IconName {
+  const v = (c.category ?? '').toLowerCase()
+  if (v.includes('adult') || v.includes('dating')) return 'link'
+  if (v.includes('finance') || v.includes('payment')) return 'banknote'
+  if (v.includes('security') || v.includes('vpn')) return 'shield'
+  return 'tag'
+}
+
 /** Coming-soon showcase — STATIC, by design. These offers are paused in
  *  the DB and RLS hides paused offers from affiliates, so the page
  *  cannot read them from the API; the cards below are the showcase.
@@ -706,7 +717,7 @@ function offerIcon(o: Offer): IconName {
  *  NEVER list here: the internal Test Finance Offer, the 9 CPAlead rows
  *  (account denied), the 23 Beans drafts (unverified), Velocity Outdoor
  *  (programme deactivated). */
-type ComingSoonOffer = { name: string; payout: string; category: string; countries?: string }
+type ComingSoonOffer = { name: string; payout: string; category: string; countries?: string; offerId?: string; payoutModel?: string; capDaily?: number | null }
 const COMING_SOON_NAMED: ComingSoonOffer[] = [
   { name: 'GearUP', payout: '70% of each sale', category: 'Gaming & Software', countries: 'All countries' },
   { name: 'EdenFantasys', payout: '25% of each sale', category: 'Adult', countries: 'All countries' },
@@ -725,41 +736,106 @@ const COMING_SOON_NAMED: ComingSoonOffer[] = [
   { name: 'Gambling Smartlink', payout: 'Up to 45% of net revenue', category: 'Gambling', countries: 'Bangladesh, India, Pakistan, Nepal' },
 ]
 const COMING_SOON_MOBIDEA: ComingSoonOffer[] = [
-  // Real € payouts from the DB rows (imported 27 Nov 2026, all CPA, EUR),
-  // best first. Names are the cleaned DB names, spellings as stored.
-  { name: 'NO Download Now PIN', payout: '€5.47 EUR per sign-up', category: 'Entertainment', countries: 'NO' },
-  { name: 'FR Metaplay PIN', payout: '€3.19 EUR per sign-up', category: 'Entertainment', countries: 'FR' },
-  { name: 'CZ Access to Content SMS', payout: '€0.91 EUR per sign-up', category: 'Entertainment', countries: 'CZ' },
-  { name: 'YT Fitness All Click2SMS', payout: '€0.70 EUR per sign-up', category: 'Entertainment', countries: 'YT' },
-  { name: 'IN Starly PayU', payout: '€0.64 EUR per sign-up', category: 'Entertainment', countries: 'IN' },
-  { name: 'IN Starly PayU 7', payout: '€0.64 EUR per sign-up', category: 'Entertainment', countries: 'IN' },
-  { name: 'EE AI Art Download SMS', payout: '€0.64 EUR per sign-up', category: 'Entertainment', countries: 'EE' },
-  { name: 'PK Metaplay BILL Jazz Non billable PIN', payout: '€0.51 EUR per sign-up', category: 'Entertainment', countries: 'PK' },
-  { name: 'PK Sypee Jazz billable PIN', payout: '€0.51 EUR per sign-up', category: 'Entertainment', countries: 'PK' },
-  { name: 'PT Download File SMS', payout: '€0.47 EUR per sign-up', category: 'Entertainment', countries: 'PT' },
-  { name: 'GH Story Portal MTN 2 Click', payout: '€0.32 EUR per sign-up', category: 'Entertainment', countries: 'GH' },
-  { name: 'NG Game Win Evina MTN 2 Click', payout: '€0.29 EUR per sign-up', category: 'Gaming & Software', countries: 'NG' },
-  { name: 'ZW Hardy Games Econet PIN', payout: '€0.29 EUR per sign-up', category: 'Gaming & Software', countries: 'ZW' },
-  { name: 'GH HomiTV Videos MTN 2 click', payout: '€0.26 EUR per sign-up', category: 'Entertainment', countries: 'GH' },
-  { name: 'JO MAGZMOBI All Non Billable PIN', payout: '€0.26 EUR per sign-up', category: 'Entertainment', countries: 'JO' },
-  { name: 'JO Metaplay All Non Billable PIN', payout: '€0.26 EUR per sign-up', category: 'Entertainment', countries: 'JO' },
-  { name: 'LK Metaplay Hutch Non Billable PIN', payout: '€0.26 EUR per sign-up', category: 'Entertainment', countries: 'LK' },
-  { name: 'GH 233 Comics MTN 2 Click', payout: '€0.22 EUR per sign-up', category: 'Entertainment', countries: 'GH' },
-  { name: 'MM Get Access ATOM PIN', payout: '€0.22 EUR per sign-up', category: 'Entertainment', countries: 'MM' },
-  { name: 'NG Century Games MTN Evina 2Click', payout: '€0.19 EUR per sign-up', category: 'Gaming & Software', countries: 'NG' },
-  { name: 'TZ Hardy Games Vodacom PIN', payout: '€0.19 EUR per sign-up', category: 'Gaming & Software', countries: 'TZ' },
-  { name: 'ID Classic Histeria Telkomsel Evina PIN', payout: '€0.16 EUR per sign-up', category: 'Entertainment', countries: 'ID' },
-  { name: 'ID FITRI Hot Telkomsel Evina PIN', payout: '€0.16 EUR per sign-up', category: 'Entertainment', countries: 'ID' },
-  { name: 'ID Fun Fun Telkomsel Evina PIN', payout: '€0.16 EUR per sign-up', category: 'Entertainment', countries: 'ID' },
-  { name: 'ID GAME 2.0 Telkomsel PIN', payout: '€0.16 EUR per sign-up', category: 'Gaming & Software', countries: 'ID' },
-  { name: 'ID IZZ Hotquiz', payout: '€0.16 EUR per sign-up', category: 'Gaming & Software', countries: 'ID' },
-  { name: 'BR Win Mistery Box PIN Revshare', payout: '€0.15 EUR per sign-up', category: 'Sweeps', countries: 'BR' },
-  { name: 'CD Metaplay Africell Non billable PIN', payout: '€0.13 EUR per sign-up', category: 'Entertainment', countries: 'CD' },
-  { name: 'PH Darna Play Games', payout: '€0.13 EUR per sign-up', category: 'Gaming & Software', countries: 'PH' },
-  { name: 'PK Metagame Jazz Non billable PIN', payout: '€0.13 EUR per sign-up', category: 'Gaming & Software', countries: 'PK' },
-  { name: 'PK Slypee Jazz Non billable PIN', payout: '€0.13 EUR per sign-up', category: 'Entertainment', countries: 'PK' },
-  { name: 'TZ TeeAI Vodacom PIN', payout: '€0.10 EUR per sign-up', category: 'Entertainment', countries: 'TZ' },
-  { name: 'IN Mystery Box PIN', payout: '€0.02 EUR per sign-up', category: 'Sweeps', countries: 'IN' },
+  { name: 'BabeChat', payout: '€14.16 EUR per sign-up', category: 'Adult', countries: 'CH', offerId: '68bbd47f-b883-402c-a73b-b219b0552071', payoutModel: 'CPA', capDaily: null },
+  { name: 'Star.Babes', payout: '€10.55 EUR per sign-up', category: 'Adult', countries: 'AT', offerId: 'bf864ef1-a3c4-4853-8e9c-2dd363a1f5e8', payoutModel: 'CPA', capDaily: null },
+  { name: 'BabeChat', payout: '€9.59 EUR per sign-up', category: 'Adult', countries: 'PT', offerId: '1ce4d893-a6e1-4ecb-bdca-07252fbb1633', payoutModel: 'CPA', capDaily: null },
+  { name: 'Chat4Flirts', payout: '€9.59 EUR per sign-up', category: 'Adult', countries: 'PT', offerId: '749cb7f5-a24f-44b9-ac27-fef07f32bb02', payoutModel: 'CPA', capDaily: null },
+  { name: 'Star.Babes', payout: '€9.11 EUR per sign-up', category: 'Adult', countries: 'AT', offerId: '579c78b0-2b47-401e-bf17-19e95b7b82bd', payoutModel: 'CPA', capDaily: null },
+  { name: '123 Quiz', payout: '€9.08 EUR per sign-up', category: 'Mobile Content - Videos', countries: 'AT', offerId: '479ea26d-b7ab-4c78-883e-bcc3122b0f20', payoutModel: 'CPA', capDaily: 100 },
+  { name: 'NO Download Now PIN', payout: '€5.47 EUR per sign-up', category: 'Entertainment', countries: 'NO', offerId: 'fae2760b-bbfe-446b-b570-d687a04d2995', payoutModel: 'CPA', capDaily: null },
+  { name: 'Content Access', payout: '€4.48 EUR per sign-up', category: 'Mobile Content - Downloads', countries: 'SI', offerId: 'cf7d59b9-1d03-418e-8b37-fe0595d5a240', payoutModel: 'CPA', capDaily: null },
+  { name: '123 Quiz', payout: '€4.16 EUR per sign-up', category: 'Mobile Content - Games', countries: 'GH', offerId: '3d1940bc-a8f6-44f1-9501-9f07fcc11e18', payoutModel: 'CPA', capDaily: 50 },
+  { name: '123 Quiz', payout: '€3.84 EUR per sign-up', category: 'Mobile Content - Videos', countries: 'BG', offerId: '57b5d675-f41d-4c2d-8bcd-4e1796d49ebc', payoutModel: 'CPA', capDaily: 30 },
+  { name: '123 Quiz', payout: '€3.84 EUR per sign-up', category: 'Mobile Content - Games', countries: 'GH', offerId: 'a7a2db5c-2b65-4921-87fb-2b97003dccc6', payoutModel: 'CPA', capDaily: 50 },
+  { name: 'FR Metaplay PIN', payout: '€3.19 EUR per sign-up', category: 'Entertainment', countries: 'FR', offerId: 'f4723e2b-dbb9-44bb-b259-124a1ef7f3a6', payoutModel: 'CPA', capDaily: null },
+  { name: '123 Quiz', payout: '€2.88 EUR per sign-up', category: 'Mobile Content - Games', countries: 'CL', offerId: '2c5fa097-d545-4637-a263-ed59c6663f9c', payoutModel: 'CPA', capDaily: null },
+  { name: 'Unlimited Content', payout: '€2.88 EUR per sign-up', category: 'Mobile Content - Downloads', countries: 'TR', offerId: '46905514-c0e2-49fa-a9fd-8c43bd44c6fa', payoutModel: 'CPA', capDaily: null },
+  { name: 'D3d3', payout: '€2.56 EUR per sign-up', category: 'Mobile Content - Downloads', countries: 'AE', offerId: '5cb4668a-d2e9-4a7e-badc-4b0ba2c8825f', payoutModel: 'CPA', capDaily: null },
+  { name: 'Trivia Game', payout: '€2.56 EUR per sign-up', category: 'Mobile Content - Games', countries: 'CR', offerId: 'ce62df38-a6f6-4f30-b3a4-c7c027d3e7ed', payoutModel: 'CPA', capDaily: null },
+  { name: 'FIFA WorldCup', payout: '€2.56 EUR per sign-up', category: 'Mobile Content - Videos', countries: 'PL', offerId: 'e0321a44-ac7f-401c-946d-f839c5d8ef2c', payoutModel: 'CPA', capDaily: null },
+  { name: 'Movie Reviews', payout: '€2.42 EUR per sign-up', category: 'Mobile Content - Videos', countries: 'AE', offerId: '48073831-8b8f-43dd-b257-4cd846548943', payoutModel: 'CPA', capDaily: 300 },
+  { name: '123 Quiz', payout: '€2.30 EUR per sign-up', category: 'Mobile Content - Games', countries: 'PL', offerId: '15bc0864-010b-474f-9266-da4e42bc8af9', payoutModel: 'CPA', capDaily: null },
+  { name: '123 Quiz', payout: '€2.30 EUR per sign-up', category: 'Mobile Content - Games', countries: 'PL', offerId: 'd48ce969-aec3-47de-bef3-3a5a86a07f33', payoutModel: 'CPA', capDaily: null },
+  { name: 'D3d3', payout: '€2.11 EUR per sign-up', category: 'Mobile Content - Downloads', countries: 'AE', offerId: '8572baf4-c1a0-4420-9bfd-4faa34070ae3', payoutModel: 'CPA', capDaily: null },
+  { name: 'D3d3', payout: '€2.11 EUR per sign-up', category: 'Mobile Content - Downloads', countries: 'AE', offerId: 'cce10928-2737-4534-8b6a-ef4829813b86', payoutModel: 'CPA', capDaily: null },
+  { name: 'D3d3', payout: '€2.05 EUR per sign-up', category: 'Mobile Content - Downloads', countries: 'CH', offerId: '9c51aa3d-d4e2-4875-be25-2b42ad657e23', payoutModel: 'CPA', capDaily: 50 },
+  { name: 'D3d3', payout: '€1.92 EUR per sign-up', category: 'Mobile Content - Downloads', countries: 'CZ', offerId: 'a3360053-5e55-482f-9622-ecbad8f51f77', payoutModel: 'CPA', capDaily: 125 },
+  { name: '123 Quiz', payout: '€1.92 EUR per sign-up', category: 'Mobile Content - Videos', countries: 'PL', offerId: '34d96aa0-65c9-4c42-b349-5a15e1538aa1', payoutModel: 'CPA', capDaily: null },
+  { name: '123 Quiz', payout: '€1.92 EUR per sign-up', category: 'Mobile Content - Games', countries: 'PL', offerId: '37c201c7-857b-4d63-b5fb-caf01ee02e07', payoutModel: 'CPA', capDaily: null },
+  { name: 'D3d3', payout: '€1.92 EUR per sign-up', category: 'Mobile Content - Downloads', countries: 'AE', offerId: '517204cd-174e-498a-9e74-628e33441940', payoutModel: 'CPA', capDaily: 50 },
+  { name: 'D3d3', payout: '€1.73 EUR per sign-up', category: 'Mobile Content - Videos', countries: 'SA', offerId: '186c4707-8c10-4300-ae82-4bed3f1f5b62', payoutModel: 'CPA', capDaily: null },
+  { name: 'Game X', payout: '€1.60 EUR per sign-up', category: 'Mobile Content - Games', countries: 'BH', offerId: '00e2bbd2-bdb9-436f-8ebf-25fcf8d9b76a', payoutModel: 'CPA', capDaily: 100 },
+  { name: 'Game X', payout: '€1.60 EUR per sign-up', category: 'Mobile Content - Games', countries: 'BH', offerId: '11e0ed9d-e7eb-4bf8-b006-5842143cb4c2', payoutModel: 'CPA', capDaily: 100 },
+  { name: 'D3d3', payout: '€1.60 EUR per sign-up', category: 'Mobile Content - Downloads', countries: 'SA', offerId: 'b770972c-9ad6-4d4f-a123-d32a0cf5350c', payoutModel: 'CPA', capDaily: null },
+  { name: 'D3d3', payout: '€1.60 EUR per sign-up', category: 'Mobile Content - Downloads', countries: 'SA', offerId: 'c174baf6-9ab4-4f25-a53e-a7745b8be827', payoutModel: 'CPA', capDaily: null },
+  { name: 'Battle UP', payout: '€1.60 EUR per sign-up', category: 'Mobile Content - Games', countries: 'SA', offerId: 'c6562236-185f-47c1-a1bf-05f85ec2e822', payoutModel: 'CPA', capDaily: 500 },
+  { name: 'D3d3', payout: '€1.46 EUR per sign-up', category: 'Mobile Content - Downloads', countries: 'KW', offerId: '2ef1b287-4fad-418d-8cbb-45b9d99eaef6', payoutModel: 'CPA', capDaily: null },
+  { name: 'Live Chat', payout: '€1.28 EUR per sign-up', category: 'Adult', countries: 'CL', offerId: '35ade21d-5899-42f8-a46e-bb36fe1b6cc9', payoutModel: 'CPA', capDaily: 75 },
+  { name: 'Movie Reviews', payout: '€1.28 EUR per sign-up', category: 'Mobile Content - Videos', countries: 'CR', offerId: 'acd911bd-6b20-4cdc-82da-5c2f9e06b92a', payoutModel: 'CPA', capDaily: 100 },
+  { name: '123 Quiz', payout: '€1.28 EUR per sign-up', category: 'Mobile Content - Videos', countries: 'MY', offerId: 'ade85160-85d1-4c92-b87a-e0d60325bc02', payoutModel: 'CPA', capDaily: 25 },
+  { name: '123 Quiz', payout: '€1.28 EUR per sign-up', category: 'Mobile Content - Videos', countries: 'MY', offerId: 'c5ec4489-9159-448a-8f0a-3224b8ce01c8', payoutModel: 'CPA', capDaily: 50 },
+  { name: '123 Quiz', payout: '€1.28 EUR per sign-up', category: 'Mobile Content - Games', countries: 'SA', offerId: 'fb8fdcb9-a9a2-428e-9274-923b8cc5739d', payoutModel: 'CPA', capDaily: 50 },
+  { name: 'VODAVIBE', payout: '€0.96 EUR per sign-up', category: 'Mobile Content - Videos', countries: 'FR', offerId: '920344d6-fbbd-4270-afae-c943d330afc2', payoutModel: 'CPA', capDaily: null },
+  { name: 'Game X', payout: '€0.96 EUR per sign-up', category: 'Mobile Content - Downloads', countries: 'MY', offerId: '56c12da7-5dd8-4316-84f1-cd0d8ef9bb09', payoutModel: 'CPA', capDaily: null },
+  { name: 'Game X', payout: '€0.96 EUR per sign-up', category: 'Mobile Content - Games', countries: 'MY', offerId: '70f17366-9eb6-44e7-846c-a9bf1f9f0f8e', payoutModel: 'CPA', capDaily: null },
+  { name: 'Lucky Draw', payout: '€0.96 EUR per sign-up', category: 'Sweepstakes & Coupons - Others', countries: 'TH', offerId: '8a2330aa-e660-4691-8911-d22c3ac2277f', payoutModel: 'CPA', capDaily: null },
+  { name: 'Sexy Dating', payout: '€0.96 EUR per sign-up', category: 'Adult', countries: 'MY', offerId: 'cc9660ae-b543-48d5-aad2-9079dcba799e', payoutModel: 'CPA', capDaily: 200 },
+  { name: 'Game X', payout: '€0.96 EUR per sign-up', category: 'Mobile Content - Games', countries: 'MY', offerId: 'ff69592a-7290-4591-beaf-dc2b352035fd', payoutModel: 'CPA', capDaily: null },
+  { name: 'CZ Access to Content SMS', payout: '€0.91 EUR per sign-up', category: 'Entertainment', countries: 'CZ', offerId: 'f7973825-8344-4969-a99c-edfd36d66ab5', payoutModel: 'CPA', capDaily: null },
+  { name: 'Movie Reviews', payout: '€0.90 EUR per sign-up', category: 'Mobile Content - Videos', countries: 'IN', offerId: 'd76e5ddb-3e77-4409-befc-1a8a7ffc7e03', payoutModel: 'CPA', capDaily: 700 },
+  { name: 'FlirtDate', payout: '€0.77 EUR per sign-up', category: 'Adult', countries: 'DE', offerId: '1cdb3311-9e1c-4375-9d4f-9a6b0ebbc738', payoutModel: 'CPA', capDaily: null },
+  { name: 'Quiz Challenge', payout: '€0.77 EUR per sign-up', category: 'Mobile Content - Games', countries: 'ID', offerId: '9cf1b75e-8736-4d4a-aa5e-198c5aad4476', payoutModel: 'CPA', capDaily: null },
+  { name: 'Movie Reviews', payout: '€0.77 EUR per sign-up', category: 'Mobile Content - Videos', countries: 'IN', offerId: 'e10ecb94-2829-413b-834d-5f7c0579f3ef', payoutModel: 'CPA', capDaily: 700 },
+  { name: 'Quiz Challenge', payout: '€0.77 EUR per sign-up', category: 'Mobile Content - Games', countries: 'ID', offerId: 'ebe894d3-8076-4db1-b17c-7a0de37a87f3', payoutModel: 'CPA', capDaily: null },
+  { name: 'FlirtDate', payout: '€0.70 EUR per sign-up', category: 'Adult', countries: 'CN', offerId: '33a4bad4-7516-4bec-8a52-afdf4f64b92d', payoutModel: 'CPA', capDaily: null },
+  { name: 'Game X', payout: '€0.70 EUR per sign-up', category: 'Mobile Content - Games', countries: 'ZA', offerId: '9a367d59-6d3c-44f1-8731-a69c9de46c66', payoutModel: 'CPA', capDaily: 100 },
+  { name: 'YT Fitness All Click2SMS', payout: '€0.70 EUR per sign-up', category: 'Entertainment', countries: 'YT', offerId: 'a77190d7-c424-4a5c-b491-edd46ed37d55', payoutModel: 'CPA', capDaily: null },
+  { name: 'EE AI Art Download SMS', payout: '€0.64 EUR per sign-up', category: 'Entertainment', countries: 'EE', offerId: '26f31f09-0a71-4362-86ca-386c56900799', payoutModel: 'CPA', capDaily: null },
+  { name: 'FlirtDate', payout: '€0.64 EUR per sign-up', category: 'Adult', countries: 'NL', offerId: 'd60c235a-1b85-43aa-b5bc-56d37c53ef84', payoutModel: 'CPA', capDaily: null },
+  { name: 'Call', payout: '€0.64 EUR per sign-up', category: 'Mobile Content - Downloads', countries: 'FR', offerId: 'f34b0966-6890-4044-824b-4849aa186420', payoutModel: 'CPA', capDaily: 50 },
+  { name: '123 Quiz', payout: '€0.64 EUR per sign-up', category: 'Mobile Content - Games', countries: 'TH', offerId: '11a07be2-45c6-4899-8b0c-5f05ef5ab276', payoutModel: 'CPA', capDaily: 50 },
+  { name: 'D3d3', payout: '€0.64 EUR per sign-up', category: 'Mobile Content - Downloads', countries: 'GH', offerId: '3a42ac30-63e0-42e0-94d3-72c7732331e7', payoutModel: 'CPA', capDaily: null },
+  { name: 'IN Starly PayU 7', payout: '€0.64 EUR per sign-up', category: 'Entertainment', countries: 'IN', offerId: '42aacf88-db1a-47c0-8ed4-5e8304c86881', payoutModel: 'CPA', capDaily: null },
+  { name: 'IN Starly PayU', payout: '€0.64 EUR per sign-up', category: 'Entertainment', countries: 'IN', offerId: '7076fe2f-a496-4103-8e1f-d8b256fd06b0', payoutModel: 'CPA', capDaily: null },
+  { name: '123 Quiz', payout: '€0.64 EUR per sign-up', category: 'Mobile Content - Games', countries: 'TH', offerId: '70a8391e-2382-4849-8623-14814643ae16', payoutModel: 'CPA', capDaily: 150 },
+  { name: 'Kathalok', payout: '€0.64 EUR per sign-up', category: 'Mobile Content - Videos', countries: 'IN', offerId: '823870af-341d-4de0-a2c3-dddb21fcbdd3', payoutModel: 'CPA', capDaily: 250 },
+  { name: '123 Quiz', payout: '€0.64 EUR per sign-up', category: 'Mobile Content - Games', countries: 'TH', offerId: '82f4f422-790b-49f3-b8f4-2ea9ac5284e2', payoutModel: 'CPA', capDaily: 200 },
+  { name: 'Celeb Videos', payout: '€0.64 EUR per sign-up', category: 'Mobile Content - Videos', countries: 'TH', offerId: 'ace82558-1f4d-4d55-9b05-673a5d7b8450', payoutModel: 'CPA', capDaily: 150 },
+  { name: 'Battle UP', payout: '€0.64 EUR per sign-up', category: 'Mobile Content - Games', countries: 'ZA', offerId: 'eb2406af-aa55-4175-b7ce-329a8a791f98', payoutModel: 'CPA', capDaily: 200 },
+  { name: 'Watch Videos', payout: '€0.51 EUR per sign-up', category: 'Mobile Content - Wellness', countries: 'TH', offerId: '0b79ea3b-95d2-4731-a37e-40f940c94104', payoutModel: 'CPA', capDaily: null },
+  { name: 'Magic', payout: '€0.51 EUR per sign-up', category: 'Mobile Content - Games', countries: 'MM', offerId: '10e27aa2-6e84-4cba-8d7a-d1deb72313ed', payoutModel: 'CPA', capDaily: null },
+  { name: 'Movie Reviews', payout: '€0.51 EUR per sign-up', category: 'Mobile Content - Videos', countries: 'ZA', offerId: '84ec842e-101d-4e21-a969-db7cb0698b4a', payoutModel: 'CPA', capDaily: 500 },
+  { name: 'PK Metaplay BILL Jazz PIN', payout: '€0.51 EUR per sign-up', category: 'Entertainment', countries: 'PK', offerId: '856d453b-ff84-426a-b9f3-67dab27ed88a', payoutModel: 'CPA', capDaily: null },
+  { name: 'Love Zone', payout: '€0.51 EUR per sign-up', category: 'Mobile Content - Downloads', countries: 'TH', offerId: '90f59c3e-a874-4b75-8e06-93b7c72d9a50', payoutModel: 'CPA', capDaily: null },
+  { name: 'PK Sypee Jazz PIN', payout: '€0.51 EUR per sign-up', category: 'Entertainment', countries: 'PK', offerId: '98254564-b2c5-4bf7-960d-092e602b79c5', payoutModel: 'CPA', capDaily: null },
+  { name: 'Watch Videos', payout: '€0.51 EUR per sign-up', category: 'Mobile Content - Wellness', countries: 'TH', offerId: 'b4aa4e1d-bd90-4c2c-9910-5c184b66dcc5', payoutModel: 'CPA', capDaily: 1000 },
+  { name: '123 Quiz', payout: '€0.51 EUR per sign-up', category: 'Mobile Content - Downloads', countries: 'BG', offerId: 'cd169c08-4454-49b6-a2cd-d95e31d2d503', payoutModel: 'CPA', capDaily: 100 },
+  { name: 'Thai Love', payout: '€0.50 EUR per sign-up', category: 'Adult', countries: 'TH', offerId: '66a231cf-396a-47b9-b5df-3db17702a383', payoutModel: 'CPA', capDaily: null },
+  { name: 'Gamesbeat', payout: '€0.48 EUR per sign-up', category: 'Gaming & Software', countries: 'PT', offerId: '2df05b6c-1218-456e-88c2-ecc9fc3b39b1', payoutModel: 'CPA', capDaily: null },
+  { name: 'PT Download File SMS', payout: '€0.47 EUR per sign-up', category: 'Entertainment', countries: 'PT', offerId: '203a78bd-b652-4a82-9f91-b2e6b9118389', payoutModel: 'CPA', capDaily: null },
+  { name: '123 Quiz', payout: '€0.46 EUR per sign-up', category: 'Mobile Content - Games', countries: 'TH', offerId: '3708953f-a814-44fe-bea0-0b468a691acd', payoutModel: 'CPA', capDaily: null },
+  { name: 'Gangstar', payout: '€0.46 EUR per sign-up', category: 'Gaming & Software', countries: 'TH', offerId: '577ee308-1908-4ea3-ac7b-4b180632bdd1', payoutModel: 'CPA', capDaily: null },
+  { name: 'Love Zone', payout: '€0.46 EUR per sign-up', category: 'Mobile Content - Videos', countries: 'TH', offerId: '5f5b1439-1d85-4d71-82c1-bc2d6062bbd3', payoutModel: 'CPA', capDaily: 100 },
+  { name: 'MiracleHoro', payout: '€0.46 EUR per sign-up', category: 'Mobile Content - Videos', countries: 'TH', offerId: '66ea37d9-9762-4048-bbe1-4e9cbcbd67b1', payoutModel: 'CPA', capDaily: null },
+  { name: '123 Quiz', payout: '€0.46 EUR per sign-up', category: 'Mobile Content - Games', countries: 'TH', offerId: '828ebb74-4e1b-44be-a87b-8a3f725b67ae', payoutModel: 'CPA', capDaily: null },
+  { name: '123 Quiz', payout: '€0.46 EUR per sign-up', category: 'Mobile Content - Games', countries: 'TH', offerId: 'ad012fce-da03-4ad8-889c-69155478f337', payoutModel: 'CPA', capDaily: null },
+  { name: 'Celeb Videos', payout: '€0.46 EUR per sign-up', category: 'Mobile Content - Videos', countries: 'TH', offerId: 'aff79c92-a00a-4fbb-b04d-87d301764222', payoutModel: 'CPA', capDaily: 500 },
+  { name: 'Zen', payout: '€0.46 EUR per sign-up', category: 'Mobile Content - Wellness', countries: 'TH', offerId: 'b9474c0a-d9f5-4dad-87f6-2563f8d9f09c', payoutModel: 'CPA', capDaily: 500 },
+  { name: '123 Quiz', payout: '€0.46 EUR per sign-up', category: 'Mobile Content - Games', countries: 'TH', offerId: 'c0eae287-f8f1-426b-ba86-243d7cded7e4', payoutModel: 'CPA', capDaily: null },
+  { name: 'Pista de Hielo', payout: '€0.46 EUR per sign-up', category: 'Mobile Content - Games', countries: 'MX', offerId: 'cffcfc32-5441-433a-a93e-b9a7803fb543', payoutModel: 'CPA', capDaily: null },
+  { name: '123 Quiz', payout: '€0.46 EUR per sign-up', category: 'Mobile Content - Videos', countries: 'TH', offerId: 'd2d61850-a041-459a-b3f5-0bdaa946700a', payoutModel: 'CPA', capDaily: 300 },
+  { name: 'Testi', payout: '€0.46 EUR per sign-up', category: 'Mobile Content - Games', countries: 'SN', offerId: 'fee1bea1-988b-4510-9c76-4a86c304cc8a', payoutModel: 'CPA', capDaily: null },
+  { name: 'Love Zone', payout: '€0.45 EUR per sign-up', category: 'Mobile Content - Glamour', countries: 'TH', offerId: '87b27aab-fdfd-4312-9d87-caacb52a8249', payoutModel: 'CPA', capDaily: 500 },
+  { name: 'Love Zone', payout: '€0.45 EUR per sign-up', category: 'Mobile Content - Videos', countries: 'TH', offerId: 'e8bc0f59-58f5-46c6-89b6-bdddd1756e18', payoutModel: 'CPA', capDaily: 500 },
+  { name: 'Movie Reviews', payout: '€0.44 EUR per sign-up', category: 'Mobile Content - Videos', countries: 'RU', offerId: '8c596545-bc6a-494f-9acb-a58319e828e0', payoutModel: 'CPA', capDaily: 300 },
+  { name: 'Movie Reviews', payout: '€0.44 EUR per sign-up', category: 'Adult', countries: 'RU', offerId: 'c0176872-4cc2-45aa-b4cf-678e9b26c1f4', payoutModel: 'CPA', capDaily: 300 },
+  { name: 'Prizes', payout: '€0.38 EUR per sign-up', category: 'Mobile Content - Downloads', countries: 'MX', offerId: '006defbd-060b-4f16-b36b-0c9761c49ff8', payoutModel: 'CPA', capDaily: null },
+  { name: 'Rush Games', payout: '€0.38 EUR per sign-up', category: 'Mobile Content - Games', countries: 'KE', offerId: '59981861-0701-4dae-a2d6-456b3088c407', payoutModel: 'CPA', capDaily: 1000 },
+  { name: 'Testi', payout: '€0.38 EUR per sign-up', category: 'Mobile Content - Videos', countries: 'AR', offerId: '5f1f340d-51bc-4ac4-8558-16e139496234', payoutModel: 'CPA', capDaily: 100 },
+  { name: 'Prizes', payout: '€0.38 EUR per sign-up', category: 'Sweepstakes & Coupons - Electronics', countries: 'MX', offerId: '646d2f00-e496-48e1-a320-802872294bfc', payoutModel: 'CPA', capDaily: null },
+  { name: 'Testi', payout: '€0.38 EUR per sign-up', category: 'Mobile Content - Education', countries: 'VN', offerId: '9efe7723-9dad-45ae-8de5-290421844f93', payoutModel: 'CPA', capDaily: null },
+  { name: 'Testi', payout: '€0.38 EUR per sign-up', category: 'Mobile Content - Games', countries: 'IQ', offerId: 'a354d862-aaf8-4678-b41d-b77c4cb6531f', payoutModel: 'CPA', capDaily: null },
+  { name: 'Testi', payout: '€0.38 EUR per sign-up', category: 'Mobile Content - Education', countries: 'VN', offerId: 'cd488efe-17d1-4346-9665-16068df84d1f', payoutModel: 'CPA', capDaily: null },
 ]
 const COMING_SOON_CJ: ComingSoonOffer[] = [
   // Rates from the CJ welcome emails (verified 26 Nov 2026). No DB rows
@@ -847,6 +923,7 @@ export function AffiliateOffers() {
   const { data: offers, loading } = useLoad(getOffers, [] as Offer[])
   const { data: applications } = useLoad(getMyOfferApplications, [] as OfferApplication[])
   const { data: clickCounts } = useLoad(getOfferClickCounts, new Map<string, number>())
+  const { data: humanStats } = useLoad(getOfferHumanStats, new Map<string, OfferHumanStats>())
   const [searchParams, setSearchParams] = useSearchParams()
   const [q, setQ] = useState('')
   const [vertical, setVertical] = useState('')
@@ -905,7 +982,42 @@ export function AffiliateOffers() {
     if (!live) {
       return <Link to="/pending" className="text-sm font-semibold text-amber-700">Complete activation to make a live link →</Link>
     }
-    return <Link to={`/app/affiliate/tracking-links?offer=${o.id}`} className={btnCls}>Get tracking link</Link>
+    // Mobidea-style card: one-tap copy of the same tracking link the
+    // Tracking links page builds (tags are optional there). No code
+    // yet → keep the link to the Tracking links page instead.
+    const code = user?.teamContext?.parentCode ?? user?.affiliateCode ?? ''
+    if (!code) {
+      return <Link to={`/app/affiliate/tracking-links?offer=${o.id}`} className={btnCls}>Get tracking link</Link>
+    }
+    return <CopyButton text={trackingLink(code, o.id)} label="Copy link" />
+  }
+  /** Conversion rate from the migration 043 RPC: approved results ÷
+   *  human clicks, real numbers only. "—" when the offer has no real
+   *  visits yet. Never a provider number, never invented. */
+  const conversionRateText = (o: Offer) => {
+    const s = humanStats.get(o.id)
+    if (!s || s.humanClicks <= 0) return '—'
+    return `${((s.approvedConversions / s.humanClicks) * 100).toFixed(1)}%`
+  }
+  /** Coming-soon cards for paused offers that exist in the DB
+   *  (offerId set): the affiliate can already request access — the
+   *  same applyToOffer path as a live offer. Never a tracking link:
+   *  a paused offer cannot run yet. Rows without an offerId (CJ /
+   *  named) have no DB row to apply to. */
+  const comingSoonActions = (c: ComingSoonOffer) => {
+    if (!c.offerId) return null
+    const app = appFor(c.offerId)
+    if (app?.status === 'pending') {
+      return <span className="text-sm font-semibold text-amber-800">Requested — waiting for review</span>
+    }
+    if (app?.status === 'approved') {
+      return <span className="text-sm font-semibold text-slate-600">Access approved — your link appears when this offer goes live</span>
+    }
+    return (
+      <button type="button" className={btnCls} disabled={requesting === c.offerId} onClick={() => { if (c.offerId) requestAccess({ id: c.offerId, approvalRequired: true } as Offer) }}>
+        {requesting === c.offerId ? 'Requesting…' : 'Request access'}
+      </button>
+    )
   }
   /** Design-gap #3 — GEO as code chips, devices as labelled chips.
    *  There is no OS column on offers, so no OS is shown or invented. */
@@ -1016,41 +1128,100 @@ export function AffiliateOffers() {
             ))}</tbody>
           </table></div>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2">
-            {active.map((o) => (
-              <div key={o.id} className="flex flex-col rounded-xl border border-slate-200 bg-white p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="text-base font-semibold text-slate-900">{o.name}</h3>
-                  <OfferStatusBadge offer={o} application={appFor(o.id)} />
+          <>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {active.map((o) => (
+                <div key={o.id} className="flex flex-col rounded-xl border border-slate-200 bg-white p-4">
+                  <div className="flex items-start gap-3">
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#1e1b4b] to-[#294ffc] text-white">
+                      <Icon name={offerIcon(o)} className="h-6 w-6" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-base font-semibold text-slate-900">{o.name}</span>
+                      <span className="mt-0.5 block text-xs text-slate-500">{o.vertical ?? 'Offer'} · {countriesText(o)}</span>
+                    </span>
+                    <OfferStatusBadge offer={o} application={appFor(o.id)} />
+                  </div>
+                  <dl className="mt-3 space-y-1.5 text-sm">
+                    <div className="flex items-baseline justify-between gap-2 border-b border-slate-100 pb-1.5">
+                      <dt className="shrink-0 text-slate-500">Payout</dt>
+                      <dd className="text-right font-semibold text-slate-900">{offerPayoutPlain(o)}</dd>
+                    </div>
+                    <div className="flex items-baseline justify-between gap-2 border-b border-slate-100 pb-1.5">
+                      <dt className="shrink-0 text-slate-500">Country</dt>
+                      <dd className="text-right">{geoChips(o)}</dd>
+                    </div>
+                    <div className="flex items-baseline justify-between gap-2 border-b border-slate-100 pb-1.5">
+                      <dt className="shrink-0 text-slate-500">Price model</dt>
+                      <dd className="font-semibold text-slate-900">{o.payoutModel}</dd>
+                    </div>
+                    <div className="flex items-baseline justify-between gap-2 border-b border-slate-100 pb-1.5">
+                      <dt className="shrink-0 text-slate-500">Type</dt>
+                      <dd className="text-right text-slate-700">{o.vertical ?? '—'}</dd>
+                    </div>
+                    <div className="flex items-baseline justify-between gap-2 border-b border-slate-100 pb-1.5">
+                      <dt className="shrink-0 text-slate-500">Daily cap</dt>
+                      <dd className="font-semibold text-slate-900">{o.capDaily != null ? `${o.capDaily} / day` : '—'}</dd>
+                    </div>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <dt className="shrink-0 text-slate-500">Conversion rate</dt>
+                      <dd className="font-semibold text-slate-900" title="Approved results ÷ real visits on AffiLayer">{conversionRateText(o)}</dd>
+                    </div>
+                  </dl>
+                  {isSmartlink(o) && (
+                    <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{SMARTLINK_LINE}</p>
+                  )}
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <Link to={`/app/affiliate/offers/${o.id}`} className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700">View</Link>
+                    {offerActions(o)}
+                  </div>
                 </div>
-                <p className="mt-2 text-2xl font-bold text-slate-900">{offerHeadline(o)}</p>
-                <p className="mt-0.5 text-sm text-slate-600">{offerPayoutPlain(o)}</p>
-                {isSmartlink(o) && (
-                  <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{SMARTLINK_LINE}</p>
-                )}
-                <p className="mt-2 text-sm text-slate-500">{o.vertical ?? '—'} · {countriesText(o)}</p>
-                <p className="mt-1 text-sm text-slate-500" title="Who this offer accepts: devices, payout model, and the action that earns.">{offerTargeting(o)}</p>
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <Link to={`/app/affiliate/offers/${o.id}`} className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700">View</Link>
-                  {offerActions(o)}
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+            <p className="mt-3 text-xs text-slate-500">Conversion rate = approved results ÷ real visits on AffiLayer. “—” means no real visits yet. Daily cap is the most results the offer takes in one day.</p>
+          </>
         )}
       </Card>
       <Card title="Coming soon">
-        <p className="mb-4 text-sm text-slate-600">Offers we're finishing the setup for — they'll open here when they're ready. Nothing below can be run yet.</p>
+        <p className="mb-4 text-sm text-slate-600">Offers we're finishing the setup for — they'll open here when they're ready. Nothing below can be run yet, but you can already request access to the paused offers.</p>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {comingSoon.map((c) => (
-            <div key={c.name} className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4">
-              <div className="flex items-start justify-between gap-2">
-                <h3 className="text-sm font-semibold text-slate-800">{c.name}</h3>
-                <span className="shrink-0 rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-600">Coming soon</span>
+            <div key={c.offerId ?? c.name} className="flex flex-col rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4">
+              <div className="flex items-start gap-3">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-200 text-slate-600">
+                  <Icon name={comingSoonIcon(c)} className="h-6 w-6" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-base font-semibold text-slate-800">{c.name}</span>
+                  <span className="mt-0.5 block text-xs text-slate-500">{c.category}</span>
+                </span>
+                <span className="shrink-0 rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-600">{c.offerId ? 'Paused' : 'Coming soon'}</span>
               </div>
-              <p className="mt-1 text-base font-bold text-slate-800">{c.payout}</p>
-              <p className="mt-0.5 text-sm text-slate-500">{c.category}{c.countries ? ` · ${c.countries}` : ''}</p>
-              <p className="mt-2 text-sm text-slate-500">Opening soon — we're finishing the setup.</p>
+              <dl className="mt-3 space-y-1.5 text-sm">
+                <div className="flex items-baseline justify-between gap-2 border-b border-slate-200/70 pb-1.5">
+                  <dt className="shrink-0 text-slate-500">Payout</dt>
+                  <dd className="text-right font-semibold text-slate-800">{c.payout}</dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-2 border-b border-slate-200/70 pb-1.5">
+                  <dt className="shrink-0 text-slate-500">Country</dt>
+                  <dd className="text-right font-semibold text-slate-800">{c.countries ?? 'All countries'}</dd>
+                </div>
+                {c.payoutModel && (
+                  <div className="flex items-baseline justify-between gap-2 border-b border-slate-200/70 pb-1.5">
+                    <dt className="shrink-0 text-slate-500">Price model</dt>
+                    <dd className="font-semibold text-slate-800">{c.payoutModel}</dd>
+                  </div>
+                )}
+                {c.offerId && (
+                  <div className="flex items-baseline justify-between gap-2">
+                    <dt className="shrink-0 text-slate-500">Daily cap</dt>
+                    <dd className="font-semibold text-slate-800">{c.capDaily != null ? `${c.capDaily} / day` : '—'}</dd>
+                  </div>
+                )}
+              </dl>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                {c.offerId ? comingSoonActions(c) : <p className="text-sm text-slate-500">Opening soon — we're finishing the setup.</p>}
+              </div>
             </div>
           ))}
         </div>
