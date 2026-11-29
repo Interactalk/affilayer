@@ -1735,3 +1735,301 @@ export async function leaveTeam(): Promise<{ error?: string }> {
 export async function cancelTeamInvite(id: string): Promise<{ error?: string }> {
   return teamRpc('cancel_team_invite', { p_invite_id: id })
 }
+
+/* ==========================================================================
+ * Running-Plan Phase 4 — Growth mechanics (29 Nov 2026, migration 040).
+ * ========================================================================== */
+
+/** 4.1 — Referrals. The rate is Sojib's call and no rate has been set:
+ *  the app reads only a boolean (rate_set) for affiliates — the number
+ *  itself is admin-only and is NEVER rendered in affiliate copy. */
+
+export interface ReferralRow {
+  referredAt: string
+  signedUpOn: string
+  accountStatus: string
+}
+
+export async function getReferralRateStatus(): Promise<{ rateSet: boolean }> {
+  if (!isSupabaseConfigured || !supabase) return { rateSet: false }
+  const { data, error } = await supabase.rpc('get_referral_rate_status')
+  if (error || !data) return { rateSet: false }
+  return { rateSet: (data as Row).rate_set === true }
+}
+
+export async function getMyReferrals(): Promise<ReferralRow[]> {
+  if (!isSupabaseConfigured || !supabase) return []
+  const { data, error } = await supabase.rpc('get_my_referrals')
+  if (error || !data) return []
+  return (data as Row[]).map((r) => ({
+    referredAt: String(r.referred_at ?? ''),
+    signedUpOn: String(r.signed_up_on ?? ''),
+    accountStatus: String(r.account_status ?? ''),
+  }))
+}
+
+export async function getReferralSettings(): Promise<{ rateBps: number | null }> {
+  if (!isSupabaseConfigured || !supabase) return { rateBps: null }
+  const { data, error } = await supabase.from('referral_settings').select('rate_bps').eq('id', 1).maybeSingle()
+  if (error || !data) return { rateBps: null }
+  const v = (data as Row).rate_bps
+  return { rateBps: typeof v === 'number' ? v : null }
+}
+
+export async function setReferralRate(rateBps: number | null): Promise<{ error?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { error: 'Referral settings are not available right now.' }
+  const { error } = await supabase.rpc('set_referral_rate', { p_rate_bps: rateBps })
+  return error ? { error: error.message } : {}
+}
+
+/** 4.2 — Competitions. prize_description is admin-entered text, stored
+ *  empty until the admin types it — never a pre-filled amount. */
+
+export interface Competition {
+  id: string
+  name: string
+  description: string
+  startsAt: string
+  endsAt: string
+  prizeDescription: string
+  status: 'draft' | 'active' | 'ended'
+  createdAt: string
+}
+
+export interface LeaderboardRow {
+  rank: number
+  affiliateCode: string
+  approvedResults: number
+}
+
+function mapCompetition(r: Row): Competition {
+  return {
+    id: String(r.id), name: String(r.name ?? ''), description: String(r.description ?? ''),
+    startsAt: String(r.starts_at ?? ''), endsAt: String(r.ends_at ?? ''),
+    prizeDescription: String(r.prize_description ?? ''),
+    status: (r.status as Competition['status']) ?? 'draft',
+    createdAt: String(r.created_at ?? ''),
+  }
+}
+
+export async function getCompetitions(): Promise<Competition[]> {
+  if (!isSupabaseConfigured || !supabase) return []
+  const { data, error } = await supabase.from('competitions').select('*').order('starts_at', { ascending: false })
+  if (error || !data) return []
+  return (data as Row[]).map(mapCompetition)
+}
+
+export async function createCompetition(args: { name: string; description: string; startsAt: string; endsAt: string; prizeDescription: string }): Promise<{ error?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { error: 'Competitions are not available right now.' }
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Sign in first.' }
+  const { error } = await supabase.from('competitions').insert({
+    name: args.name, description: args.description,
+    starts_at: args.startsAt, ends_at: args.endsAt,
+    prize_description: args.prizeDescription, status: 'draft', created_by: user.id,
+  })
+  return error ? { error: error.message } : {}
+}
+
+export async function setCompetitionStatus(id: string, status: 'draft' | 'active' | 'ended'): Promise<{ error?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { error: 'Competitions are not available right now.' }
+  const { error } = await supabase.from('competitions').update({ status, updated_at: new Date().toISOString() }).eq('id', id)
+  return error ? { error: error.message } : {}
+}
+
+export async function getCompetitionLeaderboard(competitionId: string): Promise<LeaderboardRow[]> {
+  if (!isSupabaseConfigured || !supabase) return []
+  const { data, error } = await supabase.rpc('get_competition_leaderboard', { p_competition_id: competitionId })
+  if (error || !data) return []
+  return (data as Row[]).map((r) => ({
+    rank: Number(r.rank ?? 0),
+    affiliateCode: String(r.affiliate_code ?? ''),
+    approvedResults: Number(r.approved_results ?? 0),
+  }))
+}
+
+/** 4.3 — Traffic-source integrations (shell). The table starts empty:
+ *  no provider is named anywhere, and a row an affiliate adds stays
+ *  'requested' — it records the ask, it does not claim a connection. */
+
+export interface TrafficIntegration {
+  id: string
+  name: string
+  destination?: string
+  status: 'requested' | 'connected' | 'error'
+  lastExportAt?: string
+  createdAt: string
+}
+
+function mapIntegration(r: Row): TrafficIntegration {
+  return {
+    id: String(r.id), name: String(r.name ?? ''),
+    destination: str(r, 'destination'),
+    status: (r.status as TrafficIntegration['status']) ?? 'requested',
+    lastExportAt: str(r, 'last_export_at'),
+    createdAt: String(r.created_at ?? ''),
+  }
+}
+
+export async function getMyIntegrations(): Promise<TrafficIntegration[]> {
+  if (!isSupabaseConfigured || !supabase) return []
+  const { data, error } = await supabase.from('traffic_integrations').select('*').order('created_at', { ascending: false })
+  if (error || !data) return []
+  return (data as Row[]).map(mapIntegration)
+}
+
+export async function addIntegration(name: string, destination: string): Promise<{ error?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { error: 'Integrations are not available right now.' }
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'You are not signed in.' }
+  const { error } = await supabase.from('traffic_integrations').insert({
+    affiliate_id: user.id, name: name.trim(),
+    destination: destination.trim() || null, status: 'requested',
+  })
+  return error ? { error: error.message } : {}
+}
+
+export async function deleteIntegration(id: string): Promise<{ error?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { error: 'Integrations are not available right now.' }
+  const { error } = await supabase.from('traffic_integrations').delete().eq('id', id)
+  return error ? { error: error.message } : {}
+}
+
+/** 4.4 — Tracking domains. Registration + DNS instructions ship now;
+ *  activation needs Cloudflare for SaaS custom hostnames (account-level,
+ *  outside this repo) — until then a domain stays pending_dns with SSL
+ *  not_issued, and the UI says so instead of claiming a working domain. */
+
+export interface TrackingDomain {
+  id: string
+  hostname: string
+  status: 'pending_dns' | 'verifying' | 'active' | 'failed'
+  sslStatus: 'not_issued' | 'pending' | 'active' | 'failed'
+  verificationToken: string
+  createdAt: string
+  verifiedAt?: string
+}
+
+function mapDomain(r: Row): TrackingDomain {
+  return {
+    id: String(r.id), hostname: String(r.hostname ?? ''),
+    status: (r.status as TrackingDomain['status']) ?? 'pending_dns',
+    sslStatus: (r.ssl_status as TrackingDomain['sslStatus']) ?? 'not_issued',
+    verificationToken: String(r.verification_token ?? ''),
+    createdAt: String(r.created_at ?? ''),
+    verifiedAt: str(r, 'verified_at'),
+  }
+}
+
+export async function getMyDomains(): Promise<TrackingDomain[]> {
+  if (!isSupabaseConfigured || !supabase) return []
+  const { data, error } = await supabase.from('tracking_domains').select('*').order('created_at', { ascending: false })
+  if (error || !data) return []
+  return (data as Row[]).map(mapDomain)
+}
+
+export async function getAllDomains(): Promise<TrackingDomain[]> {
+  return getMyDomains()
+}
+
+export async function addDomain(hostname: string): Promise<{ error?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { error: 'Domains are not available right now.' }
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'You are not signed in.' }
+  const clean = hostname.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '')
+  if (!/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}$/.test(clean)) return { error: 'Enter a domain like track.example.com.' }
+  const { error } = await supabase.from('tracking_domains').insert({
+    affiliate_id: user.id, hostname: clean, status: 'pending_dns', ssl_status: 'not_issued',
+  })
+  if (error) return { error: error.message.includes('duplicate') || error.message.includes('unique') ? 'That domain is already registered.' : error.message }
+  return {}
+}
+
+export async function deleteDomain(id: string): Promise<{ error?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { error: 'Domains are not available right now.' }
+  const { error } = await supabase.from('tracking_domains').delete().eq('id', id)
+  return error ? { error: error.message } : {}
+}
+
+export async function setDomainStatus(id: string, status: TrackingDomain['status'], sslStatus?: TrackingDomain['sslStatus']): Promise<{ error?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { error: 'Domains are not available right now.' }
+  const { error } = await supabase.rpc('set_tracking_domain_status', { p_domain_id: id, p_status: status, p_ssl_status: sslStatus ?? null })
+  return error ? { error: error.message } : {}
+}
+
+/** 4.6 — KYC document requests (minimal) + financial-info permission. */
+
+export interface KycDocumentRequest {
+  id: string
+  profileId: string
+  documentType: string
+  note: string
+  status: 'requested' | 'submitted' | 'approved' | 'declined'
+  createdAt: string
+  resolvedAt?: string
+}
+
+function mapDocRequest(r: Row): KycDocumentRequest {
+  return {
+    id: String(r.id), profileId: String(r.profile_id ?? ''),
+    documentType: String(r.document_type ?? ''), note: String(r.note ?? ''),
+    status: (r.status as KycDocumentRequest['status']) ?? 'requested',
+    createdAt: String(r.created_at ?? ''),
+    resolvedAt: str(r, 'resolved_at'),
+  }
+}
+
+export async function getMyDocumentRequests(): Promise<KycDocumentRequest[]> {
+  if (!isSupabaseConfigured || !supabase) return []
+  const { data, error } = await supabase.from('kyc_document_requests').select('*').order('created_at', { ascending: false })
+  if (error || !data) return []
+  return (data as Row[]).map(mapDocRequest)
+}
+
+export async function getAllDocumentRequests(): Promise<KycDocumentRequest[]> {
+  return getMyDocumentRequests()
+}
+
+export async function requestDocument(profileId: string, documentType: string, note: string): Promise<{ error?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { error: 'Document requests are not available right now.' }
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Sign in first.' }
+  const { error } = await supabase.from('kyc_document_requests').insert({
+    profile_id: profileId, requested_by: user.id,
+    document_type: documentType.trim(), note: note.trim(), status: 'requested',
+  })
+  return error ? { error: error.message } : {}
+}
+
+export async function setDocumentRequestStatus(id: string, status: KycDocumentRequest['status']): Promise<{ error?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { error: 'Document requests are not available right now.' }
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Sign in first.' }
+  const { error } = await supabase.from('kyc_document_requests').update({
+    status, resolved_at: new Date().toISOString(), resolved_by: user.id,
+  }).eq('id', id)
+  return error ? { error: error.message } : {}
+}
+
+export async function getCanViewFinancialInfo(): Promise<boolean> {
+  if (!isSupabaseConfigured || !supabase) return false
+  const { data, error } = await supabase.rpc('can_view_financial_info')
+  if (error) return false
+  return data === true
+}
+
+export async function setStaffFinancialPermission(profileId: string, allowed: boolean): Promise<{ error?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { error: 'Staff permissions are not available right now.' }
+  const { error } = await supabase.rpc('set_staff_financial_permission', { p_profile_id: profileId, p_allowed: allowed })
+  return error ? { error: error.message } : {}
+}
+
+/** Admin-only: the staff_permissions rows (who on the team may see
+ *  financial information). super_admin needs no row — access is
+ *  unconditional — so only network_manager rows ever appear here. */
+export async function getStaffPermissions(): Promise<Map<string, boolean>> {
+  if (!isSupabaseConfigured || !supabase) return new Map()
+  const { data, error } = await supabase.from('staff_permissions').select('profile_id, can_view_financial_info')
+  if (error || !data) return new Map()
+  return new Map((data as Row[]).map((r) => [String(r.profile_id), r.can_view_financial_info === true]))
+}

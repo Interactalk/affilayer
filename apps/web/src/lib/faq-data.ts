@@ -17,7 +17,7 @@ export const FAQ_GROUPS: { group: string; items: { q: string; a: string }[] }[] 
       },
       {
         q: 'How do I join a CPA network as a beginner?',
-        a: 'Create an account, complete onboarding, and wait for approval — every application is reviewed by our team, and approval is not instant. Once approved, start with one offer in a vertical and country you understand, generate a tracking link, and send a little traffic first. There is no bonus or referral program, and no payout figure is promised up front: approved commissions enter the ledger and become payable Net30 by default.',
+        a: 'Create an account, complete onboarding, and wait for approval — every application is reviewed by our team, and approval is not instant. Once approved, start with one offer in a vertical and country you understand, generate a tracking link, and send a little traffic first. There is no bonus, and no payout figure is promised up front: approved commissions enter the ledger and become payable Net30 by default. You can also invite other affiliates from the Referrals page in your dashboard.',
       },
       {
         q: 'What is sub-ID tracking?',

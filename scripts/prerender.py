@@ -75,6 +75,14 @@ ROUTES = {
     # "Browse live CPA offers" is the H1 but a grad-text <span> splits it
     # in the serialised HTML, so the marker must be contiguous text instead.
     "/offers": ["Real rates, shown before you sign up.", "NordVPN", "NOWPayments"],
+    # Phase 4.5: one page per vertical with live offers. Markers are
+    # contiguous serialised text — H1s split by the grad-text span and
+    # "&" (serialised as &amp;) are both avoided.
+    "/verticals": ["One page per vertical we serve", "3 live offers", "Dating"],
+    "/verticals/dating": ["rotates over 1,000 dating offers", "Tips for running Dating", "How does the Dating Smartlink pick an offer?"],
+    "/verticals/vpn-security": ["VPNs and a password manager", "40% of every new subscription sale", "Tips for running VPN"],
+    "/verticals/crypto-payments": ["crypto payment processor for online businesses", "25% of the profit", "You cannot refer your own business"],
+    "/verticals/web-security": ["Sucuri is a website security platform", "$57.25 for each sale", "Tips for running Web Security"],
     "/trust": ["The CPA network you can", "0 Critical", "$12.02"],
     "/terms": ["Terms of Service"],
     "/privacy": ["Privacy Policy"],

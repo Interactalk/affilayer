@@ -75,6 +75,11 @@ export function Register() {
   // the inviting team (design §2b). A bad token is ignored server-side
   // and signup still succeeds as a standalone affiliate.
   const teamToken = searchParams.get('team') ?? ''
+  // Phase 4.1: a referral link carries ?ref=<affiliate code>. It is
+  // passed through to signup metadata as referred_by_code (same pattern
+  // as team_invite) so handle_new_user() can stamp the attribution.
+  // An unknown code is ignored server-side and signup still succeeds.
+  const refCode = searchParams.get('ref') ?? ''
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [email, setEmail] = useState('')
@@ -110,6 +115,7 @@ export function Register() {
       company,
       website,
       ...(teamToken ? { team_invite: teamToken } : {}),
+      ...(refCode ? { referred_by_code: refCode } : {}),
     })
     if (r.error) setError(r.error)
     else setDone(true)

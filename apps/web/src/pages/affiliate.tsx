@@ -7,9 +7,9 @@ import { Icon } from '../components/icons'
 import type { IconName } from '../components/icons'
 import { BarChart, LineChart } from '../components/charts'
 import { useAuth } from '../lib/auth'
-import { acceptTeamInvite, applyToOffer, cancelTeamInvite, conversionCommission, createApiKey, createTicket, declineTeamInvite, deletePostbackConfig, deleteSavedReportFilter, getAnnouncements, getApiKeys, getBankDetails, getClicks, getConversions, getLedgerEntries, getMyAffiliateProfile, getMyOfferApplications, getMyPendingInvites, getMyPostbackConfigs, getMyTeamInvites, getMyTeamMembers, getNpPayouts, getOfferClickCounts, getOffers, getPayouts, getSavedReportFilters, getStats, getTickets, inviteTeamMember, leaveTeam, offerCommissionLabel, offerHeadline, offerPayoutBadge, offerPayoutLabel, offerPayoutPlain, removeTeamMember, requestPayout, resultNoun, revokeApiKey, saveBankDetails, savePostbackConfig, savePayoutWallet, saveReportFilter, setPostbackConfigActive, sumCommissions, testPostbackConfig } from '../lib/data'
+import { acceptTeamInvite, addDomain, addIntegration, applyToOffer, cancelTeamInvite, conversionCommission, createApiKey, createTicket, declineTeamInvite, deleteDomain, deleteIntegration, deletePostbackConfig, deleteSavedReportFilter, getAllDocumentRequests, getAnnouncements, getApiKeys, getBankDetails, getClicks, getCompetitionLeaderboard, getCompetitions, getConversions, getLedgerEntries, getMyAffiliateProfile, getMyDocumentRequests, getMyDomains, getMyIntegrations, getMyOfferApplications, getMyPendingInvites, getMyPostbackConfigs, getMyReferrals, getMyTeamInvites, getMyTeamMembers, getNpPayouts, getOfferClickCounts, getOffers, getPayouts, getReferralRateStatus, getSavedReportFilters, getStats, getTickets, inviteTeamMember, leaveTeam, offerCommissionLabel, offerHeadline, offerPayoutBadge, offerPayoutLabel, offerPayoutPlain, removeTeamMember, requestPayout, resultNoun, revokeApiKey, saveBankDetails, savePostbackConfig, savePayoutWallet, saveReportFilter, setPostbackConfigActive, sumCommissions, testPostbackConfig } from '../lib/data'
 import { getMyLinkDelivery } from '../lib/data'
-import type { Announcement, ApiKey, OfferApplication, PostbackConfig, ReportFilters, SavedReportFilter, TeamInvite, TeamMember } from '../lib/data'
+import type { Announcement, ApiKey, Competition, KycDocumentRequest, LeaderboardRow, OfferApplication, PostbackConfig, ReferralRow, ReportFilters, SavedReportFilter, TeamInvite, TeamMember, TrackingDomain, TrafficIntegration } from '../lib/data'
 import type { LinkDelivery } from '../lib/data'
 import { looksLikeTrc20, validatePayoutAddress } from '../lib/payments'
 import { NETWORK_SETTINGS } from '../lib/network-settings'
@@ -1360,6 +1360,287 @@ export function AffiliateReports() {
   )
 }
 
+/** Reports tabs (Phase 4.2): the Reports page and the Competitions tab
+ *  share one route. The tab bar lives here so AffiliateReports itself
+ *  stays untouched. */
+export function AffiliateReportsTabs() {
+  const [tab, setTab] = useState<'reports' | 'competitions'>('reports')
+  return (
+    <div className="space-y-4">
+      <div className="flex gap-2" role="tablist" aria-label="Reports sections">
+        <button type="button" role="tab" aria-selected={tab === 'reports'} className={tab === 'reports' ? btnCls : ghostCls} onClick={() => setTab('reports')}>Reports</button>
+        <button type="button" role="tab" aria-selected={tab === 'competitions'} className={tab === 'competitions' ? btnCls : ghostCls} onClick={() => setTab('competitions')}>Competitions</button>
+      </div>
+      {tab === 'reports' ? <AffiliateReports /> : <AffiliateCompetitions />}
+    </div>
+  )
+}
+
+/** Phase 4.2 — Competitions. The leaderboard counts APPROVED results
+ *  only, from real conversions inside the competition period. If no
+ *  competition is defined, the tab says so plainly — never a fake
+ *  contest. A prize is shown only when the admin wrote one. */
+export function AffiliateCompetitions() {
+  const [competitions, setCompetitions] = useState<Competition[]>([])
+  const [selectedId, setSelectedId] = useState('')
+  const [leaderboard, setLeaderboard] = useState<LeaderboardRow[]>([])
+  useEffect(() => {
+    getCompetitions().then((cs) => {
+      setCompetitions(cs)
+      const active = cs.find((c) => c.status === 'active') ?? cs[0]
+      if (active) setSelectedId(active.id)
+    })
+  }, [])
+  useEffect(() => {
+    if (selectedId) getCompetitionLeaderboard(selectedId).then(setLeaderboard)
+    else setLeaderboard([])
+  }, [selectedId])
+  const selected = competitions.find((c) => c.id === selectedId)
+  const visible = competitions.filter((c) => c.status === 'active' || c.status === 'ended')
+  return (
+    <div className="space-y-4">
+      <Card title="Competitions">
+        {visible.length === 0 ? (
+          <Empty text="No competition is running right now. When the team starts one, it will appear here with its leaderboard." />
+        ) : (
+          <>
+            <div className="mb-4 flex flex-wrap gap-2">
+              {visible.map((c) => (
+                <button key={c.id} type="button" className={c.id === selectedId ? btnCls : ghostCls} onClick={() => setSelectedId(c.id)}>{c.name}</button>
+              ))}
+            </div>
+            {selected && (
+              <div className="text-sm">
+                <p className="font-semibold text-slate-900">{selected.name} <span className="ml-2 font-normal text-slate-500">{selected.status === 'active' ? 'Running now' : 'Ended'}</span></p>
+                <p className="mt-1 text-slate-600">{selected.startsAt.slice(0, 10)} to {selected.endsAt.slice(0, 10)}</p>
+                {selected.description && <p className="mt-1 text-slate-600">{selected.description}</p>}
+                <p className="mt-1 text-slate-600">Prize: {selected.prizeDescription ? selected.prizeDescription : 'Not announced yet.'}</p>
+                <p className="mt-3 text-xs text-slate-500">The leaderboard counts approved results only, from real conversions in the competition period.</p>
+              </div>
+            )}
+          </>
+        )}
+      </Card>
+      {selected && (
+        <Card title="Leaderboard">
+          {leaderboard.length === 0 ? (
+            <Empty text="No approved results in this competition yet." />
+          ) : (
+            <div className="overflow-x-auto"><table className="w-full min-w-[480px] text-sm">
+              <thead><tr className="text-left text-slate-500"><th className="py-2">Place</th><th>Affiliate</th><th>Approved results</th></tr></thead>
+              <tbody>{leaderboard.map((row) => (
+                <tr key={row.affiliateCode} className="border-t border-slate-100">
+                  <td className="py-2">{row.rank}</td>
+                  <td className="font-mono text-xs">{row.affiliateCode}</td>
+                  <td>{row.approvedResults}</td>
+                </tr>
+              ))}</tbody>
+            </table></div>
+          )}
+        </Card>
+      )}
+    </div>
+  )
+}
+
+/** Phase 4.1 — Referral programme. The mechanics (link + count +
+ *  attribution) are built; the RATE is Sojib's call and no rate has
+ *  been set, so no percentage appears anywhere here. The earnings
+ *  line renders only once an admin sets a rate — until then the page
+ *  says plainly the terms are being set. */
+export function AffiliateReferrals() {
+  const { user } = useAuth()
+  const isMember = !!user?.teamContext
+  const code = user?.affiliateCode ?? ''
+  const link = code ? `${window.location.origin}/register?ref=${encodeURIComponent(code)}` : ''
+  const [rateSet, setRateSet] = useState(false)
+  const [referrals, setReferrals] = useState<ReferralRow[]>([])
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    getReferralRateStatus().then((r) => setRateSet(r.rateSet))
+    getMyReferrals().then(setReferrals)
+  }, [])
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(link); setCopied(true) } catch { setCopied(false) }
+  }
+  return (
+    <div className="space-y-4">
+      <Card title="Referrals">
+        {isMember ? (
+          <p className="text-sm text-slate-600">You are on a team — referrals are counted for your team head. Ask them for their referral link.</p>
+        ) : !code ? (
+          <p className="text-sm text-slate-600">Your affiliate code is not assigned yet, so there is no referral link to share. Once it is assigned, your link appears here.</p>
+        ) : (
+          <>
+            <p className="text-sm text-slate-600">Share your link. When someone registers through it, they count here as your referral.</p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <input className={`${inputCls} min-w-64 flex-1 font-mono text-xs`} readOnly value={link} aria-label="Your referral link" onFocus={(e) => e.target.select()} />
+              <button type="button" className={btnCls} onClick={copy}>{copied ? 'Copied' : 'Copy link'}</button>
+            </div>
+            {rateSet ? (
+              <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">You earn when someone you refer earns.</p>
+            ) : (
+              <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">Programme terms are being set — the earnings line will appear here once they are.</p>
+            )}
+          </>
+        )}
+      </Card>
+      <Card title="Your referrals">
+        <div className="grid gap-4 sm:grid-cols-1">
+          <Stat label="Referred signups" value={String(referrals.length)} sub="People who registered through your link" icon="users" />
+        </div>
+        {referrals.length === 0 ? (
+          <p className="mt-4 text-sm text-slate-500">No referrals yet.</p>
+        ) : (
+          <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[480px] text-sm">
+            <thead><tr className="text-left text-slate-500"><th className="py-2">Signed up</th><th>Account status</th></tr></thead>
+            <tbody>{referrals.map((r, i) => (
+              <tr key={`${r.signedUpOn}-${i}`} className="border-t border-slate-100">
+                <td className="py-2">{r.signedUpOn.slice(0, 10)}</td>
+                <td>{r.accountStatus}</td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+        )}
+      </Card>
+    </div>
+  )
+}
+
+/** Phase 4.3 — Traffic-source integrations (UI shell). No provider is
+ *  named or claimed: the list starts empty, and a row added here stays
+ *  "Requested — not connected yet" until one is actually wired. */
+export function AffiliateIntegrations() {
+  const [rows, setRows] = useState<TrafficIntegration[]>([])
+  const [name, setName] = useState('')
+  const [destination, setDestination] = useState('')
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const reload = () => { getMyIntegrations().then(setRows) }
+  useEffect(() => { reload() }, [])
+  const add = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!name.trim()) { setError('Give the integration a name first.'); return }
+    const r = await addIntegration(name.trim(), destination.trim())
+    if (r.error) { setError(r.error); return }
+    setError('')
+    setNotice('Integration request saved — it is recorded as requested, not connected.')
+    setName('')
+    setDestination('')
+    reload()
+  }
+  const remove = async (id: string) => {
+    const r = await deleteIntegration(id)
+    if (r.error) { setError(r.error); return }
+    reload()
+  }
+  return (
+    <div className="space-y-4">
+      <Card title="Traffic-source integrations">
+        <p className="mb-3 text-sm text-slate-500">No integrations are connected yet. Integrations appear here only when one is actually wired — adding one below records the request; it does not claim a live connection.</p>
+        {error && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+        {notice && <p className="mb-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">{notice}</p>}
+        <form onSubmit={add} className="flex flex-wrap gap-2">
+          <input className={`${inputCls} min-w-48 flex-1`} placeholder="Integration name" aria-label="Integration name" value={name} onChange={(e) => setName(e.target.value)} />
+          <input className={`${inputCls} min-w-48 flex-1`} placeholder="Destination or address (optional)" aria-label="Destination or address" value={destination} onChange={(e) => setDestination(e.target.value)} />
+          <button className={btnCls}>Add integration</button>
+        </form>
+        {rows.length === 0 ? (
+          <p className="mt-4 text-sm text-slate-500">No integrations yet.</p>
+        ) : rows.map((row) => (
+          <div key={row.id} className="mt-3 rounded-lg bg-slate-50 px-3 py-2">
+            <p className="text-sm font-semibold">{row.name} <span className="ml-2 font-normal text-slate-500">{row.status === 'requested' ? 'Requested — not connected yet' : row.status === 'connected' ? 'Connected' : 'Error'}</span></p>
+            <p className="text-xs text-slate-500">{row.destination ? `${row.destination} · ` : ''}Last export: {row.lastExportAt ? row.lastExportAt.slice(0, 10) : 'Never exported'} · Added {row.createdAt.slice(0, 10)}</p>
+            <button type="button" className="mt-1 text-sm font-semibold text-red-700" onClick={() => remove(row.id)}>Remove</button>
+          </div>
+        ))}
+      </Card>
+    </div>
+  )
+}
+
+/** Phase 4.4 — Custom tracking domains. Registration + DNS
+ *  instructions ship now; activation is the owed step (the team
+ *  switches a domain on after the DNS check, once the connection
+ *  step on our side is done). Until then a domain stays waiting and
+ *  your tracking links keep working on the standard address. */
+export function AffiliateDomains() {
+  const [rows, setRows] = useState<TrackingDomain[]>([])
+  const [hostname, setHostname] = useState('')
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const reload = () => { getMyDomains().then(setRows) }
+  useEffect(() => { reload() }, [])
+  const add = async (e: FormEvent) => {
+    e.preventDefault()
+    const r = await addDomain(hostname)
+    if (r.error) { setError(r.error); return }
+    setError('')
+    setNotice('Domain registered. Point it at AffiLayer with the CNAME record below, then the team verifies it and switches it on.')
+    setHostname('')
+    reload()
+  }
+  const remove = async (id: string) => {
+    const r = await deleteDomain(id)
+    if (r.error) { setError(r.error); return }
+    reload()
+  }
+  const statusPlain = (d: TrackingDomain) =>
+    d.status === 'pending_dns' ? 'Waiting for DNS — not live yet'
+    : d.status === 'verifying' ? 'Verifying'
+    : d.status === 'active' ? 'Live' : 'Failed — check the DNS record and ask the team'
+  const sslPlain = (d: TrackingDomain) =>
+    d.sslStatus === 'not_issued' ? 'No certificate yet'
+    : d.sslStatus === 'pending' ? 'Certificate pending'
+    : d.sslStatus === 'active' ? 'Certificate active' : 'Certificate failed'
+  return (
+    <div className="space-y-4">
+      <Card title="Custom tracking domains">
+        <p className="mb-3 text-sm text-slate-500">Use your own domain for tracking links instead of the standard address. Point your domain at AffiLayer with a CNAME record to <span className="font-mono">go.affilayer.com</span>, register it below, and the team verifies the DNS and switches it on.</p>
+        <p className="mb-3 text-sm text-slate-500">Custom domains are switched on by the team after the DNS check. The connection step on our side is still being set up — a domain you register stays waiting until that step is done. Your tracking links keep working on the standard address in the meantime.</p>
+        {error && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+        {notice && <p className="mb-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">{notice}</p>}
+        <form onSubmit={add} className="flex flex-wrap gap-2">
+          <input className={`${inputCls} min-w-64 flex-1 font-mono text-sm`} placeholder="track.example.com" aria-label="Domain name" value={hostname} onChange={(e) => setHostname(e.target.value)} />
+          <button className={btnCls}>Register domain</button>
+        </form>
+        {rows.length === 0 ? (
+          <p className="mt-4 text-sm text-slate-500">No custom domains yet.</p>
+        ) : rows.map((d) => (
+          <div key={d.id} className="mt-3 rounded-lg bg-slate-50 px-3 py-2">
+            <p className="font-mono text-sm font-semibold">{d.hostname}</p>
+            <p className="text-xs text-slate-500">Status: {statusPlain(d)} · SSL: {sslPlain(d)} · Registered {d.createdAt.slice(0, 10)}{d.verifiedAt ? ` · Live since ${d.verifiedAt.slice(0, 10)}` : ''}</p>
+            {d.status === 'pending_dns' && <p className="mt-1 text-xs text-slate-500">DNS record: CNAME {d.hostname} → go.affilayer.com</p>}
+            {d.status !== 'active' && <button type="button" className="mt-1 text-sm font-semibold text-red-700" onClick={() => remove(d.id)}>Remove</button>}
+          </div>
+        ))}
+      </Card>
+    </div>
+  )
+}
+
+/** Phase 4.6 — documents the team asked this publisher for. No upload
+ *  in this phase: send the document through a support ticket and
+ *  mention the document type so the team can match it. */
+export function MyDocumentRequests() {
+  const [rows, setRows] = useState<KycDocumentRequest[]>([])
+  useEffect(() => { getMyDocumentRequests().then(setRows) }, [])
+  if (rows.length === 0) return null
+  return (
+    <Card title="Documents asked for">
+      <p className="mb-3 text-sm text-slate-500">The team asked for these supporting documents. Send each one through a support ticket and mention the document type so the team can match it.</p>
+      {rows.map((r) => (
+        <div key={r.id} className="border-b border-slate-100 py-2 text-sm last:border-0">
+          <p className="font-medium">{r.documentType} <span className="ml-2 text-slate-500">· {r.status}</span></p>
+          {r.note && <p className="text-slate-600">{r.note}</p>}
+          <p className="text-xs text-slate-500">Asked {r.createdAt.slice(0, 10)}{r.resolvedAt ? ` · Decided ${r.resolvedAt.slice(0, 10)}` : ''}</p>
+        </div>
+      ))}
+      <Link to="/app/affiliate/tickets" className={`${btnCls} mt-3 inline-block`}>Open a ticket to send a document →</Link>
+    </Card>
+  )
+}
+
 /** Phase 3.2 — Conversion alerts. The affiliate-facing name for the
  *  saved alert setup (the word "postback" stays in code identifiers
  *  and admin views only — never in affiliate-facing copy). One
@@ -1712,6 +1993,7 @@ export function AffiliateProfile() {
       <Link to="/onboarding" className={`${btnCls} mt-4 inline-block`}>Edit onboarding details →</Link>
     </Card>
     <AffiliateApiKeys />
+    <MyDocumentRequests />
     </div>
   )
 }

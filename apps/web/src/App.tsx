@@ -28,6 +28,8 @@ const WhiteLabel = lazy(() => import('./pages/public').then((m) => ({ default: m
 const Advertise = lazy(() => import('./pages/public').then((m) => ({ default: m.Advertise })))
 const Pricing = lazy(() => import('./pages/public').then((m) => ({ default: m.Pricing })))
 const Offers = lazy(() => import('./pages/public').then((m) => ({ default: m.Offers })))
+const Verticals = lazy(() => import('./pages/public').then((m) => ({ default: m.Verticals })))
+const VerticalPage = lazy(() => import('./pages/public').then((m) => ({ default: m.VerticalPage })))
 const Trust = lazy(() => import('./pages/trust').then((m) => ({ default: m.Trust })))
 const NotFound = lazy(() => import('./pages/public').then((m) => ({ default: m.NotFound })))
 const Blog = lazy(() => import('./pages/blog').then((m) => ({ default: m.Blog })))
@@ -48,7 +50,10 @@ const AffiliateOffers = lazy(() => import('./pages/affiliate').then((m) => ({ de
 const AffiliateOfferDetail = lazy(() => import('./pages/affiliate').then((m) => ({ default: m.AffiliateOfferDetail })))
 const AffiliateMyCampaigns = lazy(() => import('./pages/affiliate').then((m) => ({ default: m.AffiliateMyCampaigns })))
 const AffiliateTrackingLinks = lazy(() => import('./pages/affiliate').then((m) => ({ default: m.AffiliateTrackingLinks })))
-const AffiliateReports = lazy(() => import('./pages/affiliate').then((m) => ({ default: m.AffiliateReports })))
+const AffiliateReports = lazy(() => import('./pages/affiliate').then((m) => ({ default: m.AffiliateReportsTabs })))
+const AffiliateReferrals = lazy(() => import('./pages/affiliate').then((m) => ({ default: m.AffiliateReferrals })))
+const AffiliateIntegrations = lazy(() => import('./pages/affiliate').then((m) => ({ default: m.AffiliateIntegrations })))
+const AffiliateDomains = lazy(() => import('./pages/affiliate').then((m) => ({ default: m.AffiliateDomains })))
 const AffiliatePostbacks = lazy(() => import('./pages/affiliate').then((m) => ({ default: m.AffiliatePostbacks })))
 const AffiliateEarnings = lazy(() => import('./pages/affiliate').then((m) => ({ default: m.AffiliateEarnings })))
 const AffiliatePayouts = lazy(() => import('./pages/affiliate').then((m) => ({ default: m.AffiliatePayouts })))
@@ -122,12 +127,15 @@ const affiliateNav: DashboardNavItem[] = [
   { to: '/app/affiliate/offers/4862c284-05cf-4fe2-ab6f-ae290473ca91', label: 'Smartlink', icon: 'link', group: 'Grow' },
   { to: '/app/affiliate/my-campaigns', label: 'My campaigns', icon: 'megaphone', group: 'Grow' },
   { to: '/app/affiliate/tracking-links', label: 'Tracking links', icon: 'link', group: 'Grow' },
+  { to: '/app/affiliate/referrals', label: 'Referrals', icon: 'users', group: 'Grow' },
   { to: '/app/affiliate/earnings', label: 'Earnings', icon: 'wallet', group: 'Money' },
   { to: '/app/affiliate/payouts', label: 'Payouts', icon: 'banknote', group: 'Money' },
   { to: '/app/affiliate/reports', label: 'Reports', icon: 'chart', group: 'Track' },
   { to: '/app/affiliate/alerts', label: 'Conversion alerts', icon: 'send', group: 'Track' },
   { to: '/app/affiliate/team', label: 'Team', icon: 'users', group: 'Account' },
   { to: '/app/affiliate/profile', label: 'Profile', icon: 'user', group: 'Account' },
+  { to: '/app/affiliate/integrations', label: 'Integrations', icon: 'layers', group: 'Account' },
+  { to: '/app/affiliate/domains', label: 'Domains', icon: 'globe', group: 'Account' },
   { to: '/app/affiliate/tickets', label: 'Tickets', icon: 'ticket', group: 'Help' },
   { to: '/app/affiliate/faq', label: 'FAQ', icon: 'search', group: 'Help' },
 ]
@@ -251,7 +259,7 @@ function RecoveryRedirect() {
 function AffiliateLayout() {
   const { user } = useAuth()
   const nav = user?.teamContext
-    ? affiliateNav.filter((n) => n.to !== '/app/affiliate/payouts' && n.to !== '/app/affiliate/alerts')
+    ? affiliateNav.filter((n) => n.to !== '/app/affiliate/payouts' && n.to !== '/app/affiliate/alerts' && n.to !== '/app/affiliate/integrations' && n.to !== '/app/affiliate/domains')
     : affiliateNav
   // New-System Phase 1 (1.2): the in-app support chat rides on every
   // affiliate page — instant FAQ answers, tickets when a person is
@@ -299,6 +307,8 @@ export default function App() {
           <Route path="/advertise" element={<Advertise />} />
           <Route path="/pricing" element={<Pricing />} />
           <Route path="/offers" element={<Offers />} />
+          <Route path="/verticals" element={<Verticals />} />
+          <Route path="/verticals/:slug" element={<VerticalPage />} />
           <Route path="/trust" element={<Trust />} />
           <Route path="/geo" element={<GeoIndex />} />
           <Route path="/geo/:code" element={<GeoPage />} />
@@ -336,6 +346,9 @@ export default function App() {
             <Route path="team" element={<AffiliateTeam />} />
             <Route path="tracking-links" element={<AffiliateTrackingLinks />} />
             <Route path="reports" element={<AffiliateReports />} />
+            <Route path="referrals" element={<AffiliateReferrals />} />
+            <Route path="integrations" element={<AffiliateIntegrations />} />
+            <Route path="domains" element={<AffiliateDomains />} />
             <Route path="alerts" element={<AffiliatePostbacks />} />
             <Route path="postbacks" element={<Navigate to="/app/affiliate/alerts" replace />} />
             <Route path="earnings" element={<AffiliateEarnings />} />

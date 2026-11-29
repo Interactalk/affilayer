@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Card, Empty, Stat } from '../components/layout'
 import { BarChart } from '../components/charts'
-import { buildDailyClickSeries, conversionCommission, createAnnouncement, creditDepositManually, decideConversion, decideHeldConversion, decidePayout, decideProfile, firePostbacksForConversion, getAllAnnouncements, getAllDeposits, getAuditLogs, getAutoApprovalChecks, getAutoApprovalSettings, getCampaigns, getClicks, getConversions, getLedgerEntries, getNpPayouts, getOffers, getPayouts, getProfiles, getReconciliations, getStats, getSupportAvailability, getSupportMessages, getTeamSummary, getTickets, offerPayoutLabel, recordProviderCredit, releasePayoutReservation, reverseConversion, runAutoApprovalCheck, sendSupportMessage, setAnnouncementPublished, setAutoApproveEnabled, setReconciliationStatus, setSupportAvailability, updateOfferStatus } from '../lib/data'
+import { buildDailyClickSeries, conversionCommission, createAnnouncement, createCompetition, creditDepositManually, decideConversion, decideHeldConversion, decidePayout, decideProfile, firePostbacksForConversion, getAllAnnouncements, getAllDeposits, getAllDocumentRequests, getAllDomains, getAuditLogs, getAutoApprovalChecks, getAutoApprovalSettings, getCampaigns, getCanViewFinancialInfo, getClicks, getCompetitions, getConversions, getLedgerEntries, getNpPayouts, getOffers, getPayouts, getProfiles, getReconciliations, getReferralSettings, getStaffPermissions, getStats, getSupportAvailability, getSupportMessages, getTeamSummary, getTickets, offerPayoutLabel, recordProviderCredit, releasePayoutReservation, requestDocument, reverseConversion, runAutoApprovalCheck, sendSupportMessage, setAnnouncementPublished, setAutoApproveEnabled, setCompetitionStatus, setDocumentRequestStatus, setDomainStatus, setReconciliationStatus, setReferralRate, setStaffFinancialPermission, setSupportAvailability, updateOfferStatus } from '../lib/data'
 import { listLinkDeliveries, retryLinkDelivery } from '../lib/data'
-import type { Announcement, AuditLogEntry, AutoApprovalCheck, AutoApprovalSettings, ProviderReconciliation, SupportMessage } from '../lib/data'
+import type { Announcement, AuditLogEntry, AutoApprovalCheck, AutoApprovalSettings, Competition, KycDocumentRequest, ProviderReconciliation, SupportMessage, TrackingDomain } from '../lib/data'
 import type { LinkDelivery } from '../lib/data'
 import { executePayout, getCustodyBalance, refreshPayoutStatus, verifyPayout } from '../lib/payments'
 import { NETWORK_SETTINGS } from '../lib/network-settings'
@@ -328,14 +328,25 @@ export function AdminLedger() {
   const [liveConversions, setLiveConversions] = useState<Conversion[]>([])
   const [ledger, setLedger] = useState<CommissionLedgerEntry[]>([])
   const [offers, setOffers] = useState<Offer[]>([])
+  // Phase 4.6: the financial-info permission gates this page. A
+  // super_admin always passes; a network_manager only when granted.
+  const [canView, setCanView] = useState<boolean | null>(null)
   // Reads the ledger itself (previously this card rendered conversion
   // payout as if it were the ledger amount — for CPS that showed the
   // $12 sale value instead of the $1.20 commission).
   useEffect(() => {
+    getCanViewFinancialInfo().then(setCanView)
     getLedgerEntries().then(setLedger)
     getOffers().then(setOffers)
     getConversions().then(setLiveConversions)
   }, [])
+  if (canView === false) {
+    return (
+      <Card title="Commission ledger">
+        <p className="text-sm text-slate-600">You do not have access to financial information. Ask a super_admin to grant it.</p>
+      </Card>
+    )
+  }
   const conversions = liveConversions
   const codeByConversion = new Map(conversions.map((c) => [c.id, c.affiliateCode ?? c.affiliateId ?? '—']))
   const rows = ledger.map((l) => ({ id: l.id, conversionId: l.conversionId, code: codeByConversion.get(l.conversionId) ?? '—', amount: l.amount, currency: l.currency, status: l.status }))
@@ -538,13 +549,24 @@ export function AdminPayouts() {
   const [notice, setNotice] = useState('')
   const [payBusy, setPayBusy] = useState('')
   const [verifyCodes, setVerifyCodes] = useState<Record<string, string>>({})
+  // Phase 4.6: the financial-info permission gates this page (same rule
+  // as the ledger — super_admin always passes).
+  const [canView, setCanView] = useState<boolean | null>(null)
   useEffect(() => {
+    getCanViewFinancialInfo().then(setCanView)
     getPayouts().then(setLivePayouts)
     getNpPayouts().then(setNpPayouts)
     getCustodyBalance().then((r) => {
       if (r.balances && typeof r.balances === 'object') setCustody(r.balances as Record<string, { amount: number }>)
     })
   }, [])
+  if (canView === false) {
+    return (
+      <Card title="Payouts">
+        <p className="text-sm text-slate-600">You do not have access to financial information. Ask a super_admin to grant it.</p>
+      </Card>
+    )
+  }
   const payouts = livePayouts ?? []
   const payable = payouts.filter((p) => p.status === 'approved').reduce((s, p) => s + p.amount, 0)
   const npByRequest = new Map(npPayouts.map((n) => [n.payoutRequestId, n]))
@@ -651,6 +673,69 @@ export function AdminPayouts() {
   )
 }
 
+/** Phase 4.6 (admin) — request a supporting document from a publisher
+ *  (for On-Request campaigns). Minimal: the admin names the document,
+ *  the publisher sees the request on their Profile and sends the
+ *  document through a support ticket. No upload in this phase. */
+function AdminDocumentRequests({ profiles }: { profiles: Profile[] }) {
+  const [rows, setRows] = useState<KycDocumentRequest[]>([])
+  const [profileId, setProfileId] = useState('')
+  const [docType, setDocType] = useState('')
+  const [note, setNote] = useState('')
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const load = () => { getAllDocumentRequests().then(setRows) }
+  useEffect(() => { load() }, [])
+  const emailOf = (id: string) => profiles.find((p) => p.id === id)?.email ?? id
+  const ask = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!profileId || !docType.trim()) { setError('Pick a publisher and name the document first.'); return }
+    const r = await requestDocument(profileId, docType.trim(), note.trim())
+    if (r.error) { setError(r.error); return }
+    setError('')
+    setNotice(`Document requested from ${emailOf(profileId)}.`)
+    setDocType(''); setNote('')
+    load()
+  }
+  const decide = async (row: KycDocumentRequest, to: 'approved' | 'declined') => {
+    const r = await setDocumentRequestStatus(row.id, to)
+    if (r.error) { setError(r.error); return }
+    setNotice(`Request for ${emailOf(row.profileId)} marked ${to}.`)
+    load()
+  }
+  const affiliates = profiles.filter((p) => p.role === 'affiliate')
+  return (
+    <Card title="Supporting documents">
+      <p className="mb-3 text-sm text-slate-500">Ask a publisher for a supporting document (for On-Request campaigns). The publisher sees the request on their Profile and sends the document through a support ticket — there is no upload here.</p>
+      {error && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {notice && <p className="mb-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">{notice}</p>}
+      <form onSubmit={ask} className="flex flex-wrap gap-2">
+        <select className={inputCls} aria-label="Publisher" value={profileId} onChange={(e) => setProfileId(e.target.value)}>
+          <option value="">Publisher…</option>
+          {affiliates.map((p) => <option key={p.id} value={p.id}>{p.email}</option>)}
+        </select>
+        <input className={`${inputCls} min-w-48 flex-1`} placeholder="Document, e.g. Government ID" aria-label="Document type" value={docType} onChange={(e) => setDocType(e.target.value)} />
+        <input className={`${inputCls} min-w-48 flex-1`} placeholder="Note for the publisher (optional)" aria-label="Note for the publisher" value={note} onChange={(e) => setNote(e.target.value)} />
+        <button className={btnCls}>Request document</button>
+      </form>
+      {rows.length === 0 ? (
+        <p className="mt-4 text-sm text-slate-500">No document requests yet.</p>
+      ) : rows.map((r) => (
+        <div key={r.id} className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm">
+          <p className="font-semibold">{r.documentType} <span className="ml-2 font-normal text-slate-500">{emailOf(r.profileId)} · {r.status} · {r.createdAt.slice(0, 10)}</span></p>
+          {r.note && <p className="text-slate-600">{r.note}</p>}
+          {(r.status === 'requested' || r.status === 'submitted') && (
+            <p className="mt-1 flex gap-2">
+              <button type="button" className="font-semibold text-amber-700" onClick={() => decide(r, 'approved')}>Approve</button>
+              <button type="button" className="font-semibold text-red-700" onClick={() => decide(r, 'declined')}>Decline</button>
+            </p>
+          )}
+        </div>
+      ))}
+    </Card>
+  )
+}
+
 export function AdminCompliance() {
   const { user } = useAuth()
   const [liveProfiles, setLiveProfiles] = useState<Profile[] | null>(null)
@@ -752,6 +837,7 @@ export function AdminCompliance() {
     <div className="space-y-4">
       {notice && <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">{notice}</p>}
       {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      <AdminDocumentRequests profiles={profiles} />
       {/* New-System Phase 2 (2.5): the kill switch. LIVE since the
           switch-on (migration 038): with the switch ON, a confirmed
           signup with no fraud signals is approved automatically the
@@ -908,13 +994,207 @@ export function AdminSettings() {
     ['New accounts require approval', s.requireApproval ? 'Yes' : 'No'],
   ]
   return (
-    <Card title="Network settings">
-      <p className="mb-3 text-sm text-slate-500">These are the network's live terms. They are set in code (lib/network-settings.ts) and match the public pricing page — there is no settings table yet, so nothing here is editable in the browser.</p>
-      <dl className="grid gap-2 text-sm sm:grid-cols-2">
-        {rows.map(([k, v]) => (
-          <div key={k}><dt className="text-slate-500">{k}</dt><dd className="font-medium">{v}</dd></div>
-        ))}
-      </dl>
+    <div className="space-y-4">
+      <Card title="Network settings">
+        <p className="mb-3 text-sm text-slate-500">These are the network's live terms. They are set in code (lib/network-settings.ts) and match the public pricing page — there is no settings table yet, so nothing here is editable in the browser.</p>
+        <dl className="grid gap-2 text-sm sm:grid-cols-2">
+          {rows.map(([k, v]) => (
+            <div key={k}><dt className="text-slate-500">{k}</dt><dd className="font-medium">{v}</dd></div>
+          ))}
+        </dl>
+      </Card>
+      <AdminReferralSettings />
+      <AdminCompetitions />
+      <AdminDomains />
+      <AdminStaffPermissions />
+    </div>
+  )
+}
+
+/** Phase 4.1 (admin) — the referral rate. No rate has been set and
+ *  none is picked here: the field starts empty, and leaving it empty
+ *  keeps the programme without an earnings line. Setting a rate is
+ *  Sojib's call; this is only the control that records it. */
+function AdminReferralSettings() {
+  const [rateBps, setRateBps] = useState<number | null>(null)
+  const [input, setInput] = useState('')
+  const [notice, setNotice] = useState('')
+  const [error, setError] = useState('')
+  const load = () => { getReferralSettings().then((r) => { setRateBps(r.rateBps); setInput(r.rateBps === null ? '' : String(r.rateBps / 100)) }) }
+  useEffect(() => { load() }, [])
+  const save = async (e: FormEvent) => {
+    e.preventDefault()
+    const pct = Number(input)
+    if (input.trim() === '' || !Number.isFinite(pct) || pct < 0 || pct > 100) { setError('Enter a rate between 0 and 100, or clear it to unset.'); return }
+    const r = await setReferralRate(Math.round(pct * 100))
+    if (r.error) { setError(r.error); return }
+    setError('')
+    setNotice(`Referral rate set to ${pct}%.`)
+    load()
+  }
+  const unset = async () => {
+    const r = await setReferralRate(null)
+    if (r.error) { setError(r.error); return }
+    setError('')
+    setNotice('Referral rate unset — the affiliate page hides the earnings line again.')
+    load()
+  }
+  return (
+    <Card title="Referral programme — rate">
+      <p className="mb-3 text-sm text-slate-500">The referral rate is Sojib's call. Until a rate is set, affiliates see their link and their referral count, but no earnings line and no percentage anywhere.</p>
+      <p className="mb-3 text-sm">Current rate: <span className="font-semibold">{rateBps === null ? 'Not set' : `${(rateBps / 100).toString()}%`}</span></p>
+      {error && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {notice && <p className="mb-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">{notice}</p>}
+      <form onSubmit={save} className="flex flex-wrap gap-2">
+        <input className={`${inputCls} w-32`} type="number" min="0" max="100" step="0.5" placeholder="Rate %" aria-label="Referral rate percent" value={input} onChange={(e) => setInput(e.target.value)} />
+        <button className={btnCls}>Save rate</button>
+        <button type="button" className={ghostCls} onClick={unset}>Unset rate</button>
+      </form>
+    </Card>
+  )
+}
+
+/** Phase 4.2 (admin) — define competitions. The prize is typed here in
+ *  the admin's own words and stays blank until written — never a
+ *  pre-filled amount. The leaderboard is built from real conversions. */
+function AdminCompetitions() {
+  const [rows, setRows] = useState<Competition[]>([])
+  const [name, setName] = useState('')
+  const [description, setDescription] = useState('')
+  const [startsAt, setStartsAt] = useState('')
+  const [endsAt, setEndsAt] = useState('')
+  const [prize, setPrize] = useState('')
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const load = () => { getCompetitions().then(setRows) }
+  useEffect(() => { load() }, [])
+  const create = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!name.trim() || !startsAt || !endsAt) { setError('Name, start and end are required.'); return }
+    if (endsAt <= startsAt) { setError('The end must be after the start.'); return }
+    const r = await createCompetition({ name: name.trim(), description: description.trim(), startsAt: new Date(startsAt).toISOString(), endsAt: new Date(endsAt).toISOString(), prizeDescription: prize.trim() })
+    if (r.error) { setError(r.error); return }
+    setError('')
+    setNotice('Competition created as a draft — activate it when it should go live.')
+    setName(''); setDescription(''); setStartsAt(''); setEndsAt(''); setPrize('')
+    load()
+  }
+  const flip = async (c: Competition, to: 'draft' | 'active' | 'ended') => {
+    const r = await setCompetitionStatus(c.id, to)
+    if (r.error) { setError(r.error); return }
+    setNotice(`“${c.name}” is now ${to}.`)
+    load()
+  }
+  return (
+    <Card title="Competitions">
+      <p className="mb-3 text-sm text-slate-500">Manual first: define the contest, then activate it. The leaderboard counts approved results from real conversions in the period — nothing else.</p>
+      {error && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {notice && <p className="mb-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">{notice}</p>}
+      <form onSubmit={create} className="space-y-2">
+        <input className={`${inputCls} w-full`} placeholder="Competition name" aria-label="Competition name" value={name} onChange={(e) => setName(e.target.value)} />
+        <input className={`${inputCls} w-full`} placeholder="Description (optional)" aria-label="Competition description" value={description} onChange={(e) => setDescription(e.target.value)} />
+        <div className="flex flex-wrap gap-2">
+          <label className="text-sm text-slate-500">Starts <input type="datetime-local" className={inputCls} aria-label="Competition start" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} /></label>
+          <label className="text-sm text-slate-500">Ends <input type="datetime-local" className={inputCls} aria-label="Competition end" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} /></label>
+        </div>
+        <input className={`${inputCls} w-full`} placeholder="Prize, in your own words — leave blank if not decided yet" aria-label="Prize description" value={prize} onChange={(e) => setPrize(e.target.value)} />
+        <button className={btnCls}>Create competition</button>
+      </form>
+      {rows.length === 0 ? (
+        <p className="mt-4 text-sm text-slate-500">No competitions defined yet — the affiliate tab says so until one is created.</p>
+      ) : rows.map((c) => (
+        <div key={c.id} className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm">
+          <p className="font-semibold">{c.name} <span className="ml-2 font-normal text-slate-500">{c.status} · {c.startsAt.slice(0, 10)} to {c.endsAt.slice(0, 10)}</span></p>
+          <p className="text-slate-600">Prize: {c.prizeDescription || 'Not written yet.'}</p>
+          <p className="mt-1 flex gap-2">
+            {c.status === 'draft' && <button type="button" className="font-semibold text-amber-700" onClick={() => flip(c, 'active')}>Activate</button>}
+            {c.status === 'active' && <button type="button" className="font-semibold text-amber-700" onClick={() => flip(c, 'ended')}>End</button>}
+            {c.status === 'ended' && <button type="button" className="font-semibold text-slate-600" onClick={() => flip(c, 'draft')}>Back to draft</button>}
+          </p>
+        </div>
+      ))}
+    </Card>
+  )
+}
+
+/** Phase 4.4 (admin) — every registered custom tracking domain, with
+ *  the status flip. A domain goes live only after the DNS check on
+ *  the Cloudflare side; the connection step there is still owed, so
+ *  nothing here can claim a domain is live before it is. */
+function AdminDomains() {
+  const [rows, setRows] = useState<TrackingDomain[]>([])
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const load = () => { getAllDomains().then(setRows) }
+  useEffect(() => { load() }, [])
+  const flip = async (d: TrackingDomain, status: TrackingDomain['status'], ssl: TrackingDomain['sslStatus']) => {
+    const r = await setDomainStatus(d.id, status, ssl)
+    if (r.error) { setError(r.error); return }
+    setNotice(`${d.hostname} is now ${status}.`)
+    load()
+  }
+  return (
+    <Card title="Custom tracking domains">
+      <p className="mb-3 text-sm text-slate-500">Domains affiliates registered. Switch one on only after its CNAME to go.affilayer.com is verified — the Cloudflare custom-hostname step that makes it actually resolve is still owed.</p>
+      {error && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {notice && <p className="mb-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">{notice}</p>}
+      {rows.length === 0 ? (
+        <p className="text-sm text-slate-500">No domains registered yet.</p>
+      ) : rows.map((d) => (
+        <div key={d.id} className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm">
+          <p className="font-mono font-semibold">{d.hostname} <span className="ml-2 font-sans font-normal text-slate-500">{d.status} · SSL {d.sslStatus}</span></p>
+          <p className="text-xs text-slate-500">Registered {d.createdAt.slice(0, 10)}{d.verifiedAt ? ` · Live since ${d.verifiedAt.slice(0, 10)}` : ''}</p>
+          <p className="mt-1 flex flex-wrap gap-2">
+            {d.status !== 'verifying' && <button type="button" className="font-semibold text-amber-700" onClick={() => flip(d, 'verifying', 'pending')}>Mark verifying</button>}
+            {d.status !== 'active' && <button type="button" className="font-semibold text-amber-700" onClick={() => flip(d, 'active', 'active')}>Mark live</button>}
+            {d.status !== 'failed' && <button type="button" className="font-semibold text-red-700" onClick={() => flip(d, 'failed', 'failed')}>Mark failed</button>}
+          </p>
+        </div>
+      ))}
+    </Card>
+  )
+}
+
+/** Phase 4.6 (admin) — who on the team may see financial information.
+ *  Minimal on purpose: the team is one super_admin today, and a
+ *  super_admin always sees financial information. The toggle below
+ *  only ever applies to a network_manager, when one exists. */
+function AdminStaffPermissions() {
+  const [staff, setStaff] = useState<Profile[]>([])
+  const [grants, setGrants] = useState<Map<string, boolean>>(new Map())
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const load = () => {
+    getProfiles().then((ps) => setStaff(ps.filter((p) => p.role === 'super_admin' || p.role === 'network_manager')))
+    getStaffPermissions().then(setGrants)
+  }
+  useEffect(() => { load() }, [])
+  const toggle = async (p: Profile, allowed: boolean) => {
+    const r = await setStaffFinancialPermission(p.id, allowed)
+    if (r.error) { setError(r.error); return }
+    setNotice(`${p.email} ${allowed ? 'can now' : 'can no longer'} see financial information.`)
+    load()
+  }
+  return (
+    <Card title="Financial-info permission">
+      <p className="mb-3 text-sm text-slate-500">Controls who on the team sees financial information (ledger, payouts). The team is one super_admin today — a super_admin always sees it, so this gates nobody yet.</p>
+      {error && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {notice && <p className="mb-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">{notice}</p>}
+      {staff.length === 0 ? (
+        <p className="text-sm text-slate-500">No team staff yet.</p>
+      ) : staff.map((p) => (
+        <div key={p.id} className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm">
+          <p className="font-semibold">{p.email} <span className="ml-2 font-normal text-slate-500">{p.role}</span></p>
+          {p.role === 'super_admin' ? (
+            <p className="text-slate-600">Always sees financial information.</p>
+          ) : (
+            <p className="mt-1">
+              {grants.get(p.id) ? 'Can see financial information. ' : 'Cannot see financial information. '}
+              <button type="button" className="font-semibold text-amber-700" onClick={() => toggle(p, !grants.get(p.id))}>{grants.get(p.id) ? 'Revoke' : 'Grant'}</button>
+            </p>
+          )}
+        </div>
+      ))}
     </Card>
   )
 }

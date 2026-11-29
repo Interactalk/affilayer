@@ -8,6 +8,7 @@ import { localeFromPath, basePath, alternatesFor } from './i18n'
 import type { Locale } from './i18n'
 import { countryByCode } from './geo-data'
 import { geoSeoByCode } from './geo-seo-data'
+import { verticalBySlug } from './vertical-data'
 
 const SITE_URL = 'https://affilayer.com'
 const OG_IMAGE = `${SITE_URL}/og-image.png`
@@ -313,6 +314,12 @@ const PAGES: Record<string, SeoMeta> = {
       'AffiLayer publishes its forensic audit trail, its append-only ledger rules and its reconciliation — including the open items. 0 Critical, 0 High at the latest audit.',
     jsonLd: webPage('/trust', 'Trust and audits', 'AffiLayer\u2019s published forensic audit trail, ledger rules and reconciliation.'),
   },
+  '/verticals': {
+    title: 'CPA Offers by Vertical | AffiLayer',
+    description:
+      'AffiLayer offers by vertical — Dating, VPN & Security, Crypto Payments and Web Security — with tips, allowed sources and answers for each.',
+    jsonLd: webPage('/verticals', 'AffiLayer offers by vertical', 'AffiLayer offers by vertical, with tips, allowed sources and answers.'),
+  },
 }
 
 function metaFor(pathname: string): SeoMeta {
@@ -327,6 +334,24 @@ function metaFor(pathname: string): SeoMeta {
   if (PAGES[path]) return PAGES[path]
   const geo = geoCountryMeta(path, locale)
   if (geo) return geo
+  // Phase 4.5: /verticals/:slug — one page per served vertical, from
+  // the same data file as the visible page, so markup and text cannot drift.
+  const vert = path.match(/^\/verticals\/([\w-]+)$/)
+  if (vert) {
+    const v = verticalBySlug(vert[1])
+    if (v) {
+      const title = `${v.name} CPA Offers | AffiLayer`
+      const description = `${v.name} offers on AffiLayer: ${v.tagline} ${v.liveOffers} live ${v.liveOffers === 1 ? 'offer' : 'offers'} today.`
+      return {
+        title,
+        description,
+        jsonLd: [
+          webPage(path, `${v.name} offers`, description, locale),
+          breadcrumb([{ name: 'Home', path: '/' }, { name: 'Verticals', path: '/verticals' }, { name: v.name, path }]),
+        ],
+      }
+    }
+  }
   const cat = path.match(/^\/blog\/category\/([\w-]+)$/)
   if (cat && BLOG_CATEGORY_NAMES[cat[1]]) {
     const name = BLOG_CATEGORY_NAMES[cat[1]]

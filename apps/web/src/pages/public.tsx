@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { PublicLayout, Reveal, Slogan } from '../components/layout'
 import { PageArt, PageHighlights } from '../components/illustrations'
 import { Icon } from '../components/icons'
@@ -11,6 +11,7 @@ import { useLocale, useT, localizePath } from '../lib/i18n'
 import type { Locale } from '../lib/i18n'
 import { createTicket } from '../lib/data'
 import { useAuth } from '../lib/auth'
+import { VERTICALS as VERTICAL_PAGES, verticalBySlug } from '../lib/vertical-data'
 import { COUNTRIES, FEATURED_CODES, REGION_LABELS, REGION_ORDER, countriesByRegion, countryFlag } from '../lib/geo-data'
 import type { Country } from '../lib/geo-data'
 
@@ -1592,7 +1593,108 @@ export function Offers() {
         <Link to="/advertisers" className="pill-btn-outline">Advertise with AffiLayer</Link>
         <Link to="/pricing" className="pill-btn-outline">How payouts work</Link>
       </div>
+      <p className="mt-6 max-w-3xl text-sm text-slate-300">
+        <Link to="/verticals" className="font-semibold text-amber-300 underline">Browse offers by vertical →</Link>{' '}
+        tips, allowed sources and FAQ for each vertical we serve.
+      </p>
       <MoneyLinks current="/offers" />
+    </PublicLayout>
+  )
+}
+
+/** Phase 4.5 — vertical landing pages. One page per vertical AffiLayer
+ *  actually serves: the four verticals with live offers in the database
+ *  (verified 29 Nov 2026). Copy comes only from real offer data and the
+ *  existing guides — tips, allowed sources, FAQ. No provider names, no
+ *  adult imagery, clean and brand-safe. */
+export function Verticals() {
+  return (
+    <PublicLayout>
+      <h1 className="text-3xl font-bold text-white md:text-4xl">
+        Browse by <span className="grad-text">vertical</span>
+      </h1>
+      <Slogan className="mt-4">One page per vertical we serve — tips, allowed sources, answers.</Slogan>
+      <p className="mt-4 max-w-3xl text-slate-300">
+        These are the verticals with live offers on AffiLayer today. Each page shows the live offers in that
+        vertical, how to run them, which traffic sources they allow, and the answers affiliates ask first.
+      </p>
+      <div className="mt-6 space-y-4">
+        {VERTICAL_PAGES.map((v) => (
+          <Reveal key={v.slug}>
+            <div className="lift rounded-xl bg-white p-5 text-slate-900">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="text-lg font-semibold">{v.name}</h2>
+                <span className="rounded-full bg-amber-100 px-3 py-1 text-sm font-bold text-amber-800">
+                  {v.liveOffers} live {v.liveOffers === 1 ? 'offer' : 'offers'}
+                </span>
+              </div>
+              <p className="mt-1 text-sm text-slate-600">{v.tagline}</p>
+              <p className="mt-2 text-sm text-slate-600">{v.intro}</p>
+              <Link to={`/verticals/${v.slug}`} className="pill-btn mt-4 inline-block">
+                {v.name} — tips, sources &amp; FAQ →
+              </Link>
+            </div>
+          </Reveal>
+        ))}
+      </div>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Link to="/offers" className="pill-btn">See all live offers</Link>
+        <Link to="/register" className="pill-btn-outline">Create an account</Link>
+      </div>
+    </PublicLayout>
+  )
+}
+
+export function VerticalPage() {
+  const { slug } = useParams()
+  const v = verticalBySlug(slug ?? '')
+  if (!v) return <NotFound />
+  return (
+    <PublicLayout>
+      <h1 className="text-3xl font-bold text-white md:text-4xl">
+        {v.name} <span className="grad-text">offers</span>
+      </h1>
+      <Slogan className="mt-4">{v.tagline}</Slogan>
+      <p className="mt-4 max-w-3xl text-slate-300">{v.intro}</p>
+      <p className="mt-2 max-w-3xl text-sm text-slate-400">
+        {v.liveOffers} live {v.liveOffers === 1 ? 'offer' : 'offers'} in this vertical today.
+      </p>
+      <h2 className="mt-10 text-2xl font-bold text-white">Tips for running {v.name}</h2>
+      <div className="mt-4 space-y-3">
+        {v.tips.map((tip) => (
+          <div key={tip} className="rounded-xl bg-white p-4 text-sm leading-relaxed text-slate-700">{tip}</div>
+        ))}
+      </div>
+      <h2 className="mt-10 text-2xl font-bold text-white">Allowed sources</h2>
+      {v.allowedSourcesNote ? (
+        <p className="mt-4 max-w-3xl text-slate-300">{v.allowedSourcesNote}</p>
+      ) : (
+        <ul className="mt-4 list-disc space-y-1 pl-5 text-slate-300">
+          {v.allowedSources.map((s) => <li key={s}>{s}</li>)}
+        </ul>
+      )}
+      <p className="mt-4 max-w-3xl text-sm text-slate-400">
+        Any source the offer allows and the network rules permit. Each offer also lists its own allowed
+        sources — check the offer details before you promote it.
+      </p>
+      <h2 className="mt-10 text-2xl font-bold text-white">What is not allowed</h2>
+      <ul className="mt-4 list-disc space-y-1 pl-5 text-slate-300">
+        {v.notAllowed.map((s) => <li key={s}>{s}</li>)}
+      </ul>
+      <h2 className="mt-10 text-2xl font-bold text-white">Frequently asked</h2>
+      <div className="mt-4 space-y-3">
+        {v.faqs.map((item) => (
+          <details key={item.q} className="rounded-xl bg-white p-4 text-slate-900">
+            <summary className="cursor-pointer font-semibold">{item.q}</summary>
+            <p className="mt-2 text-sm leading-relaxed text-slate-600">{item.a}</p>
+          </details>
+        ))}
+      </div>
+      <div className="mt-8 flex flex-wrap gap-3">
+        <Link to="/offers" className="pill-btn">See all live offers</Link>
+        <Link to="/verticals" className="pill-btn-outline">All verticals</Link>
+        <Link to="/register" className="pill-btn-outline">Create an account</Link>
+      </div>
     </PublicLayout>
   )
 }
