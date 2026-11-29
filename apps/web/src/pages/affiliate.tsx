@@ -411,12 +411,12 @@ export function AffiliateDashboard() {
           <div className="space-y-2">
             {offers.filter((o) => o.status === 'active').map((o) => (
               <div key={o.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-100 px-3 py-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#1e1b4b] to-[#294ffc] text-white">
-                  <Icon name={offerIcon(o)} className="h-5 w-5" />
+                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${offerCategory(o).gradient} text-white`}>
+                  <Icon name={offerCategory(o).icon} className="h-5 w-5" />
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-slate-900">{o.name}</p>
-                  <p className="text-xs text-slate-500">{o.vertical ?? 'Offer'} · {countriesText(o)}</p>
+                  <p className="text-xs text-slate-500">{offerCategory(o).label} · {countriesText(o)}</p>
                 </div>
                 <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">{offerPayoutBadge(o)}</span>
                 <div className="flex shrink-0 items-center gap-3">
@@ -697,20 +697,73 @@ function offerTargeting(o: Offer): string {
   return `${devices} · ${o.payoutModel} · Pays per ${action}`
 }
 
-/** Small mark per offer on the dashboard card — a shield for security
- *  offers, a banknote for money offers, a link for smartlinks, a tag
- *  for everything else. Unknown verticals fall back to the tag. */
-function offerIcon(o: Offer): IconName {
-  const byVertical: Record<string, IconName> = {
-    VPN: 'shield',
-    Security: 'shield',
-    Finance: 'banknote',
-    Payments: 'banknote',
-    Dating: 'link',
-    Adult: 'link',
-  }
-  return byVertical[o.vertical ?? ''] ?? 'tag'
+/** Offer categories — the dashboard splits live offers one category at
+ *  a time (Sojib, 29 Nov 2026). Raw DB verticals fold into a clean
+ *  display category with its own icon + gradient tile, Mobidea-card
+ *  style: no photos, gradient tile per category. The tab bar is built
+ *  ONLY from categories that hold at least one live offer — a
+ *  category with zero live offers (Finance, E-commerce, Gambling
+ *  today) gets no tab and no "coming soon" card; it appears on its
+ *  own the day an offer in it goes live. Adult / Dating / Gambling
+ *  stay in-app only, never public — this file is the signed-in
+ *  dashboard, so they render here like any other category. */
+type OfferCategory = { id: string; label: string; icon: IconName; gradient: string }
+const OFFER_CATEGORIES: OfferCategory[] = [
+  { id: 'vpn-security', label: 'VPN & Security', icon: 'shield', gradient: 'from-[#1e1b4b] to-[#294ffc]' },
+  { id: 'crypto', label: 'Crypto', icon: 'wallet', gradient: 'from-[#78350f] to-[#f59e0b]' },
+  { id: 'finance', label: 'Finance', icon: 'banknote', gradient: 'from-[#065f46] to-[#10b981]' },
+  { id: 'ecommerce', label: 'E-commerce', icon: 'tag', gradient: 'from-[#7c2d12] to-[#ea580c]' },
+  { id: 'dating', label: 'Dating', icon: 'link', gradient: 'from-[#9d174d] to-[#ec4899]' },
+  { id: 'adult', label: 'Adult', icon: 'lock', gradient: 'from-[#3f3f46] to-[#71717a]' },
+  { id: 'gambling', label: 'Gambling', icon: 'dollar', gradient: 'from-[#422006] to-[#ca8a04]' },
+  { id: 'entertainment', label: 'Entertainment', icon: 'sparkle', gradient: 'from-[#312e81] to-[#2e8cff]' },
+  { id: 'gaming-software', label: 'Gaming & Software', icon: 'grid', gradient: 'from-[#1e3a8a] to-[#3b82f6]' },
+  { id: 'mobile-games', label: 'Mobile Games', icon: 'layers', gradient: 'from-[#4c1d95] to-[#8b5cf6]' },
+  { id: 'downloads', label: 'Downloads', icon: 'file', gradient: 'from-[#0f766e] to-[#14b8a6]' },
+  { id: 'videos', label: 'Videos', icon: 'play', gradient: 'from-[#7f1d1d] to-[#ef4444]' },
+  { id: 'wellness', label: 'Wellness', icon: 'user', gradient: 'from-[#14532d] to-[#22c55e]' },
+  { id: 'glamour', label: 'Glamour', icon: 'eye', gradient: 'from-[#831843] to-[#db2777]' },
+  { id: 'sweeps', label: 'Sweeps', icon: 'ticket', gradient: 'from-[#713f12] to-[#eab308]' },
+  { id: 'education', label: 'Education', icon: 'compass', gradient: 'from-[#0c4a6e] to-[#0284c7]' },
+  { id: 'surveys', label: 'Surveys', icon: 'chart', gradient: 'from-[#1c1917] to-[#78716c]' },
+  { id: 'pets', label: 'Pets', icon: 'home', gradient: 'from-[#3f6212] to-[#65a30d]' },
+  { id: 'telecom', label: 'Telecom', icon: 'send', gradient: 'from-[#155e75] to-[#06b6d4]' },
+  { id: 'software', label: 'Software', icon: 'settings', gradient: 'from-[#334155] to-[#64748b]' },
+  { id: 'marketing', label: 'Marketing', icon: 'megaphone', gradient: 'from-[#500724] to-[#be185d]' },
+  { id: 'equipment', label: 'Equipment', icon: 'grid', gradient: 'from-[#292524] to-[#57534e]' },
+]
+const CATEGORY_BY_VERTICAL: Record<string, string> = {
+  'VPN & Security': 'vpn-security', 'VPN': 'vpn-security', 'Web Security': 'vpn-security',
+  'Crypto Payments': 'crypto', 'Crypto': 'crypto',
+  'Finance': 'finance',
+  'E-commerce': 'ecommerce',
+  'Dating': 'dating',
+  'Adult': 'adult', 'Adult - AI Companions': 'adult', 'Adult - Cams': 'adult', 'Adult - Dating': 'adult', 'Adult - Paysites': 'adult',
+  'Gambling': 'gambling', 'Gambling - Casino': 'gambling', 'Gambling - Poker': 'gambling', 'Gambling - Sports': 'gambling',
+  'Entertainment': 'entertainment',
+  'Gaming & Software': 'gaming-software',
+  'Mobile Content - Games': 'mobile-games',
+  'Mobile Content - Downloads': 'downloads',
+  'Mobile Content - Videos': 'videos',
+  'Mobile Content - Wellness': 'wellness',
+  'Mobile Content - Glamour': 'glamour',
+  'Mobile Content - Education': 'education',
+  'Sweeps': 'sweeps', 'Sweepstakes & Coupons - Electronics': 'sweeps', 'Sweepstakes & Coupons - Others': 'sweeps',
+  'Surveys': 'surveys',
+  'Pets': 'pets',
+  'Telecom': 'telecom',
+  'Software': 'software',
+  'Marketing': 'marketing', 'Marketing Software': 'marketing',
+  'Equipment': 'equipment',
 }
+const CATEGORY_BY_ID: Record<string, OfferCategory> = Object.fromEntries(OFFER_CATEGORIES.map((c) => [c.id, c]))
+const OTHER_CATEGORY: OfferCategory = { id: 'other', label: 'Other', icon: 'tag', gradient: 'from-[#334155] to-[#64748b]' }
+function offerCategory(o: Offer): OfferCategory {
+  return CATEGORY_BY_ID[CATEGORY_BY_VERTICAL[o.vertical ?? ''] ?? ''] ?? OTHER_CATEGORY
+}
+/** Sojib's named order first (only the ones with live offers show),
+ *  then every other live category by live count, biggest first. */
+const CATEGORY_PIN_ORDER = ['vpn-security', 'crypto', 'finance', 'ecommerce', 'dating', 'adult', 'gambling']
 
 
 
@@ -767,7 +820,7 @@ export function AffiliateOffers() {
   const { data: humanStats } = useLoad(getOfferHumanStats, new Map<string, OfferHumanStats>())
   const [searchParams, setSearchParams] = useSearchParams()
   const [q, setQ] = useState('')
-  const [vertical, setVertical] = useState('')
+  const [category, setCategory] = useState('')
   // Design-gap #3 — Cards / List toggle, remembered in this browser.
   const [view, setView] = useState<'cards' | 'list'>(() => {
     try { return localStorage.getItem('affilayer-offers-view') === 'list' ? 'list' : 'cards' } catch { return 'cards' }
@@ -797,8 +850,27 @@ export function AffiliateOffers() {
   const live = canRunLive(user)
   const collections = promoCollections(offers, clickCounts)
   const activeCollection = collections.find((c) => c.id === searchParams.get('collection'))
-  const filtered = offers.filter((o) => (!q || o.name.toLowerCase().includes(q.toLowerCase())) && (!vertical || o.vertical === vertical))
+  const filtered = offers.filter((o) => (!q || o.name.toLowerCase().includes(q.toLowerCase())) && (!category || offerCategory(o).id === category))
   const active = filtered.filter((o) => o.status === 'active' && (!activeCollection || activeCollection.offerIds.includes(o.id)))
+  /** Category tabs, from live offers only: each tab is a category with
+   *  at least one live offer, with its live count. Counts are computed
+   *  before the search/category filter, so switching tabs never moves
+   *  the numbers. No tab, no card, for a category with nothing live. */
+  const liveOffers = offers.filter((o) => o.status === 'active')
+  const categories = useMemo(() => {
+    const counts = new Map<string, number>()
+    liveOffers.forEach((o) => {
+      const id = offerCategory(o).id
+      counts.set(id, (counts.get(id) ?? 0) + 1)
+    })
+    const list = [...counts.entries()].map(([id, count]) => ({ ...(CATEGORY_BY_ID[id] ?? OTHER_CATEGORY), count }))
+    const pinned = CATEGORY_PIN_ORDER.flatMap((id) => {
+      const c = list.find((x) => x.id === id)
+      return c ? [c] : []
+    })
+    const rest = list.filter((c) => !CATEGORY_PIN_ORDER.includes(c.id)).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
+    return [...pinned, ...rest]
+  }, [offers])
   // Gambling Smartlink: renders only once a Gambling offer is active.
   // Team members share their head's code (same pattern as the promo kit).
   const gamblingActive = offers.filter((o) => o.status === 'active' && isGamblingOffer(o))
@@ -909,16 +981,27 @@ export function AffiliateOffers() {
         </Card>
       )}
       <Card title="Offers">
-        <div className="mb-4 flex flex-wrap items-center gap-2">
-          <input className={inputCls} placeholder="Search offers…" aria-label="Search offers" value={q} onChange={(e) => setQ(e.target.value)} />
-          <select className={inputCls} value={vertical} onChange={(e) => setVertical(e.target.value)}>
-            <option value="">All categories</option>
-            {[...new Set(offers.map((o) => o.vertical))].map((v) => <option key={v}>{v}</option>)}
-          </select>
-          <div className="ml-auto flex rounded-lg border border-slate-300 p-0.5" role="group" aria-label="Offers view">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <input className={`${inputCls} min-w-0 flex-1`} placeholder="Search offers…" aria-label="Search offers" value={q} onChange={(e) => setQ(e.target.value)} />
+          <div className="ml-auto flex shrink-0 rounded-lg border border-slate-300 p-0.5" role="group" aria-label="Offers view">
             <button type="button" onClick={() => setOffersView('cards')} aria-pressed={view === 'cards'} className={`rounded-md px-3 py-1.5 text-sm font-semibold ${view === 'cards' ? 'bg-slate-900 text-white' : 'text-slate-700'}`}>Cards</button>
             <button type="button" onClick={() => setOffersView('list')} aria-pressed={view === 'list'} className={`rounded-md px-3 py-1.5 text-sm font-semibold ${view === 'list' ? 'bg-slate-900 text-white' : 'text-slate-700'}`}>List</button>
           </div>
+        </div>
+        {/* Category tabs — one category at a time, live counts only.
+            The row scrolls sideways on phones (390px) instead of
+            wrapping or clipping; "All offers" is first. */}
+        <div className="mb-4 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Offer categories">
+          <button type="button" role="tab" aria-selected={category === ''} onClick={() => setCategory('')} className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-sm font-semibold ${category === '' ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 bg-white text-slate-700'}`}>
+            <span className="flex h-5 w-5 items-center justify-center rounded-md bg-gradient-to-br from-[#1e1b4b] to-[#294ffc] text-white"><Icon name="grid" className="h-3.5 w-3.5" /></span>
+            All offers · {liveOffers.length}
+          </button>
+          {categories.map((c) => (
+            <button key={c.id} type="button" role="tab" aria-selected={category === c.id} onClick={() => setCategory(c.id)} className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-sm font-semibold ${category === c.id ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 bg-white text-slate-700'}`}>
+              <span className={`flex h-5 w-5 items-center justify-center rounded-md bg-gradient-to-br ${c.gradient} text-white`}><Icon name={c.icon} className="h-3.5 w-3.5" /></span>
+              {c.label} · {c.count}
+            </button>
+          ))}
         </div>
         {activeCollection && (
           <p className="mb-3 text-sm text-slate-600">
@@ -936,7 +1019,7 @@ export function AffiliateOffers() {
               <tr key={o.id} className="border-t border-slate-100 align-top">
                 <td className="py-2 pr-2">
                   <Link to={`/app/affiliate/offers/${o.id}`} className="font-semibold text-slate-900 hover:text-amber-700">{o.name}</Link>
-                  <span className="block text-xs text-slate-500">{o.vertical ?? '—'} · {offerTargeting(o)}</span>
+                  <span className="block text-xs text-slate-500">{offerCategory(o).label} · {offerTargeting(o)}</span>
                 </td>
                 <td className="py-2 pr-2">
                   <span className="font-semibold text-slate-900">{offerHeadline(o)}</span>
@@ -955,12 +1038,12 @@ export function AffiliateOffers() {
               {active.map((o) => (
                 <div key={o.id} className="flex flex-col rounded-xl border border-slate-200 bg-white p-4">
                   <div className="flex items-start gap-3">
-                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#1e1b4b] to-[#294ffc] text-white">
-                      <Icon name={offerIcon(o)} className="h-6 w-6" />
+                    <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${offerCategory(o).gradient} text-white`}>
+                      <Icon name={offerCategory(o).icon} className="h-6 w-6" />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-base font-semibold text-slate-900">{o.name}</span>
-                      <span className="mt-0.5 block text-xs text-slate-500">{o.vertical ?? 'Offer'} · {countriesText(o)}</span>
+                      <span className="mt-0.5 block text-xs text-slate-500">{offerCategory(o).label} · {countriesText(o)}</span>
                     </span>
                     <OfferStatusBadge offer={o} application={appFor(o.id)} />
                   </div>
@@ -979,7 +1062,7 @@ export function AffiliateOffers() {
                     </div>
                     <div className="flex items-baseline justify-between gap-2 border-b border-slate-100 pb-1.5">
                       <dt className="shrink-0 text-slate-500">Type</dt>
-                      <dd className="text-right text-slate-700">{o.vertical ?? '—'}</dd>
+                      <dd className="text-right text-slate-700">{offerCategory(o).label}</dd>
                     </div>
                     <div className="flex items-baseline justify-between gap-2 border-b border-slate-100 pb-1.5">
                       <dt className="shrink-0 text-slate-500">Daily cap</dt>
@@ -1211,7 +1294,7 @@ export function AffiliateOfferDetail() {
           : 'Share your tracking link. When a visitor buys or registers through it, the sale counts as yours and shows in your reports. You get paid in USDT (TRC20) once your approved balance reaches $50, Net-30.'}
       </div>
       <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
-        <div><dt className="text-slate-500">Category</dt><dd>{offer.vertical ?? '—'}</dd></div>
+        <div><dt className="text-slate-500">Category</dt><dd>{offerCategory(offer).label}</dd></div>
         <div><dt className="text-slate-500">What earns you money</dt><dd>{resultNoun(offer.conversionType) === 'result' ? 'A completed action' : `A ${resultNoun(offer.conversionType)}`}</dd></div>
         <div><dt className="text-slate-500">How it pays</dt><dd>{offerCommissionLabel(offer)}</dd></div>
         <div><dt className="text-slate-500">Countries</dt><dd>{!offer.countries || offer.countries.length === 0 || offer.countries.includes('ALL') ? 'All countries' : offer.countries.join(', ')}</dd></div>
