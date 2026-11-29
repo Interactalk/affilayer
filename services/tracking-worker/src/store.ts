@@ -23,6 +23,10 @@ export interface PostbackConfig {
   /** HMAC key for signing this config's postbacks. When set, each
    *  delivery carries x-affilayer-signature: sha256=<HMAC of the URL>. */
   secret?: string;
+  /** Which results fire this config. 'conversion' = every result
+   *  (the default for configs created before per-status filtering).
+   *  'approved' / 'pending' = only results in that state. Phase 3.2. */
+  events?: string[];
 }
 
 export interface PostbackEvent {
@@ -54,6 +58,10 @@ export interface Store {
   addPostbackConfig(config: PostbackConfig): Promise<PostbackConfig>;
   recordPostbackEvent(event: PostbackEvent): Promise<PostbackEvent>;
   listPostbackEvents(): Promise<PostbackEvent[]>;
+  /** Public API keys (Phase 3.5): resolve a raw key to its owner's
+   *  profile id + affiliate code, or null. Only SupabaseStore
+   *  implements it; the in-memory store has no keys. */
+  verifyApiKey?(key: string): Promise<{ affiliateId: string; affiliateCode: string | null } | null>;
 }
 
 /** DEMO offers, seeded in-memory only.
@@ -193,5 +201,9 @@ export class InMemoryStore implements Store {
   }
   async listPostbackEvents(): Promise<PostbackEvent[]> {
     return [...this.postbackEvents];
+  }
+  async verifyApiKey(_key: string): Promise<{ affiliateId: string; affiliateCode: string | null } | null> {
+    // Demo mode has no API keys (Phase 3.5 keys live in the DB).
+    return null;
   }
 }

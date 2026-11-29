@@ -77,6 +77,12 @@ export function mapConversion(r: Row): Conversion {
     affiliateCode: str(r, 'affiliate_code'), affiliateId: str(r, 'affiliate_id'), payout: num(r, 'payout') ?? 0, currency: String(r.currency ?? 'USD'),
     status: (r.status as Conversion['status']) ?? 'pending', idempotencyKey: String(r.idempotency_key ?? ''),
     sub1: str(r, 'sub1'), createdAt: String(r.created_at ?? ''),
+    // Phase 3.1: fraud score + hold flag (migration 037). Held rows
+    // never reach the affiliate — RLS hides them — but the admin
+    // hold queue reads them here.
+    fraudScore: num(r, 'fraud_score'),
+    fraudReasons: Array.isArray(r.fraud_reasons) ? (r.fraud_reasons as Conversion['fraudReasons']) : undefined,
+    held: r.held === true,
   }
 }
 
@@ -1230,6 +1236,12 @@ export async function applyToOffer(offer: Offer): Promise<{ error?: string }> {
 export interface PostbackConfig {
   id: string
   url: string
+  /** Offer this alert is for; undefined = every offer (global). */
+  offerId?: string
+  /** Which results fire it: ['conversion'] = every result (default),
+   *  ['approved'] = approved only, ['pending'] = waiting only. */
+  events?: string[]
+  isActive?: boolean
   createdAt: string
 }
 
@@ -1241,16 +1253,160 @@ export async function getMyPostbackConfigs(): Promise<PostbackConfig[]> {
   if (error || !data) return []
   return (data as Row[]).map((r) => ({
     id: String(r.id), url: String(r.url ?? ''), createdAt: String(r.created_at ?? ''),
+    offerId: str(r, 'offer_id'), events: arr(r, 'events'), isActive: r.is_active !== false,
   }))
 }
 
-export async function savePostbackConfig(url: string): Promise<{ error?: string }> {
-  if (!isSupabaseConfigured || !supabase) return { error: 'Postbacks are not available right now.' }
+export async function savePostbackConfig(url: string, opts: { offerId?: string; events?: string[] } = {}): Promise<{ error?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { error: 'Alerts are not available right now.' }
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'You are not signed in.' }
   const { error } = await supabase.from('postback_configs').insert({
-    affiliate_id: user.id, url, events: ['conversion'], is_active: true,
+    affiliate_id: user.id, url, offer_id: opts.offerId ?? null,
+    events: opts.events ?? ['conversion'], is_active: true,
   })
+  return error ? { error: error.message } : {}
+}
+
+export async function deletePostbackConfig(id: string): Promise<{ error?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { error: 'Alerts are not available right now.' }
+  const { error } = await supabase.from('postback_configs').delete().eq('id', id)
+  return error ? { error: error.message } : {}
+}
+
+export async function setPostbackConfigActive(id: string, active: boolean): Promise<{ error?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { error: 'Alerts are not available right now.' }
+  const { error } = await supabase.from('postback_configs').update({ is_active: active }).eq('id', id)
+  return error ? { error: error.message } : {}
+}
+
+/** Call the Worker with the caller's JWT (same pattern as inviteTeamMember). */
+async function workerCall(path: string, body: Record<string, unknown>): Promise<{ error?: string; data?: Row }> {
+  if (!isSupabaseConfigured || !supabase) return { error: 'The alert service is not available right now.' }
+  const { data: { session } } = await supabase.auth.getSession()
+  if (!session?.access_token) return { error: 'You are not signed in.' }
+  let res: Response
+  try {
+    res = await fetch(`${TRACKING_URL.replace(/\/$/, '')}${path}`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${session.access_token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    })
+  } catch {
+    return { error: 'Could not reach the alert service. Try again.' }
+  }
+  let data: Row = {}
+  try { data = (await res.json()) as Row } catch { data = {} }
+  if (!res.ok) return { error: typeof data.error === 'string' ? data.error : `Alert service returned ${res.status}.` }
+  return { data }
+}
+
+/** Fire one saved alert with test values (Worker POST /api/postbacks/test). */
+export async function testPostbackConfig(id: string): Promise<{ error?: string; delivered?: boolean; statusCode?: number; attempts?: number }> {
+  const r = await workerCall('/api/postbacks/test', { config_id: id })
+  if (r.error || !r.data) return { error: r.error ?? 'Test did not run.' }
+  return {
+    delivered: r.data.status === 'delivered',
+    statusCode: typeof r.data.status_code === 'number' ? r.data.status_code : undefined,
+    attempts: typeof r.data.attempts === 'number' ? r.data.attempts : undefined,
+  }
+}
+
+/** Admin: fire the saved alerts for one approved conversion (Worker POST /api/postbacks/fire). */
+export async function firePostbacksForConversion(id: string): Promise<{ error?: string; fired?: number }> {
+  const r = await workerCall('/api/postbacks/fire', { conversion_id: id })
+  if (r.error || !r.data) return { error: r.error ?? 'Alerts did not send.' }
+  return { fired: Array.isArray(r.data.postbacks) ? (r.data.postbacks as unknown[]).length : 0 }
+}
+
+/** Admin: approve or decline one held conversion (migration 037). */
+export async function decideHeldConversion(id: string, to: 'approved' | 'rejected', actorId: string): Promise<{ error?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { error: 'Supabase is not configured.' }
+  const { error } = await supabase.rpc('decide_held_conversion', {
+    p_conversion_id: id, p_decision: to, p_actor: actorId,
+  })
+  return error ? { error: error.message } : {}
+}
+
+// ---------------------------------------------------------------------
+// Saved report filters (Phase 3.3, migration 037).
+// ---------------------------------------------------------------------
+export interface SavedReportFilter {
+  id: string
+  name: string
+  filters: ReportFilters
+  createdAt: string
+}
+
+export async function getSavedReportFilters(): Promise<SavedReportFilter[]> {
+  if (!isSupabaseConfigured || !supabase) return []
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return []
+  const { data, error } = await supabase.from('saved_report_filters').select('*').eq('affiliate_id', user.id).order('created_at', { ascending: false })
+  if (error || !data) return []
+  return (data as Row[]).map((r) => ({
+    id: String(r.id), name: String(r.name ?? ''), createdAt: String(r.created_at ?? ''),
+    filters: (r.filters as ReportFilters | null) ?? {},
+  }))
+}
+
+export async function saveReportFilter(name: string, filters: ReportFilters): Promise<{ error?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { error: 'Saved filters are not available right now.' }
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'You are not signed in.' }
+  const { error } = await supabase.from('saved_report_filters').insert({
+    affiliate_id: user.id, name: name.trim(), filters,
+  })
+  return error ? { error: error.message } : {}
+}
+
+export async function deleteSavedReportFilter(id: string): Promise<{ error?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { error: 'Saved filters are not available right now.' }
+  const { error } = await supabase.from('saved_report_filters').delete().eq('id', id)
+  return error ? { error: error.message } : {}
+}
+
+// ---------------------------------------------------------------------
+// Public API keys (Phase 3.5, migration 037). The raw key is returned
+// once by create_api_key and never again — the UI must show it
+// immediately and tell the affiliate to copy it now.
+// ---------------------------------------------------------------------
+export interface ApiKey {
+  id: string
+  name: string
+  keyPrefix: string
+  createdAt: string
+  lastUsedAt?: string
+  revokedAt?: string
+}
+
+export async function getApiKeys(): Promise<ApiKey[]> {
+  if (!isSupabaseConfigured || !supabase) return []
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return []
+  const { data, error } = await supabase.from('api_keys').select('*').eq('affiliate_id', user.id).order('created_at', { ascending: false })
+  if (error || !data) return []
+  return (data as Row[]).map((r) => ({
+    id: String(r.id), name: String(r.name ?? 'API key'), keyPrefix: String(r.key_prefix ?? ''),
+    createdAt: String(r.created_at ?? ''), lastUsedAt: str(r, 'last_used_at'), revokedAt: str(r, 'revoked_at'),
+  }))
+}
+
+export async function createApiKey(name: string): Promise<{ error?: string; key?: string; keyPrefix?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { error: 'API keys are not available right now.' }
+  const { data, error } = await supabase.rpc('create_api_key', { p_name: name.trim() || 'API key' })
+  if (error) return { error: error.message }
+  const row = data as Row | null
+  if (!row || typeof row.key !== 'string') return { error: 'The key was not created. Try again.' }
+  return { key: row.key, keyPrefix: typeof row.key_prefix === 'string' ? row.key_prefix : '' }
+}
+
+export async function revokeApiKey(id: string): Promise<{ error?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { error: 'API keys are not available right now.' }
+  const { error } = await supabase.rpc('revoke_api_key', { p_key_id: id })
   return error ? { error: error.message } : {}
 }
 

@@ -6,11 +6,23 @@
  *   GET  /c/:affiliateCode/:offerId   -> 302 to landing URL (records a click)
  *   GET  /s/:smartlinkCode           -> 302 to the deterministic SmartLink pick
  *   POST /conversion                  -> HMAC-signed, idempotent, deduped (201 / 200 duplicate)
+ *   GET  /px                           -> pixel fallback: 1x1 GIF, resolves the click from
+ *                                          the aff_click cookie when no click ID survives
+ *                                          the hop (Instagram/TikTok in-app browsers);
+ *                                          with payout + idempotency_key + sig it records
+ *                                          the conversion like POST /conversion (Phase 3.4)
  *   GET  /api/postbacks/cpalead       -> CPAlead S2S postback receiver (relay-IP or secret gated)
  *   GET  /api/postbacks/lospollos     -> LosPollos S2S postback receiver (secret gated)
  *   GET  /api/postbacks/mobidea       -> Mobidea S2S postback receiver (secret gated; DORMANT —
  *                                          no Mobidea offer is active, no postback URL is
  *                                          registered, no live-traffic E2E until activation)
+ *   POST /api/postbacks/test          -> signed-in affiliate: fire one saved alert config
+ *                                          with test values, report delivered/failed (Phase 3.2)
+ *   POST /api/postbacks/fire          -> admin: fire the saved alert configs for one
+ *                                          (already approved) conversion — used after a
+ *                                          held conversion is approved (Phase 3.1)
+ *   GET  /api/v1/offers               -> public API: active offers, key auth (Phase 3.5)
+ *   GET  /api/v1/stats                -> public API: own clicks/results/revenue, key auth (Phase 3.5)
  *   GET  /api/stats                   -> operator-only aggregation (Bearer POSTBACK_SECRET)
  *   GET  /api/clicks/:clickId         -> operator-only click + its conversion
  *   POST /api/payments/deposits       -> advertiser deposit (NOWPayments invoice, JWT)
@@ -68,9 +80,12 @@ import {
   isDemoSmartlinkCode,
   isOfferEligible,
   isUnknownAffiliateCodeError,
+  scoreConversionFraud,
   smartlinkRank,
   type Click,
+  type CommissionLedgerEntry,
   type Conversion,
+  type FraudScore,
   type Offer,
 } from '@affilayer/shared';
 // Re-exported for the smoke test (test/smoke.mjs imports the matchers
@@ -83,7 +98,7 @@ export {
 import { InMemoryStore } from './store.js';
 import { SupabaseStore, isRealOfferId } from './supabase-store.js';
 import type { Store } from './store.js';
-import { deliverPostbacks, verifySignature } from './postbacks.js';
+import { computeSignature, deliverPostbacks, verifySignature } from './postbacks.js';
 import {
   ALLOWED_PAYOUT_CURRENCIES,
   DEFAULT_PAYOUT_CURRENCY,
@@ -527,6 +542,158 @@ export async function ensureLedgerEntry(
   }
 }
 
+/**
+ * Phase 3.1 + 3.2 — one conversion-recording core shared by
+ * POST /conversion and GET /px (pixel fallback). Scores the
+ * conversion with the shared scorer, records it (the DB only
+ * honours held=true at score >= 50), writes the ledger row, and
+ * fires the affiliate's saved alert configs — EXCEPT when held:
+ * a held conversion fires nothing, so a suspected-fraud result
+ * cannot leak to the affiliate through their own alert URL while
+ * it is hidden from them. The admin fires the alerts after an
+ * approval via POST /api/postbacks/fire.
+ *
+ * Configs fire per their events list: 'conversion' (the default)
+ * fires for every result; 'approved' / 'pending' fire only for
+ * results in that state (Phase 3.2 per-status alerts).
+ */
+export interface RecordConversionResult {
+  recordedConversion: Conversion;
+  ledgerEntry: CommissionLedgerEntry;
+  commission: number;
+  fraud: FraudScore;
+  postbacks: Awaited<ReturnType<typeof deliverPostbacks>>;
+}
+
+export function configFiresForStatus(config: { events?: string[] }, status: string): boolean {
+  const events = config.events ?? ['conversion'];
+  return events.includes('conversion') || events.includes(status);
+}
+
+async function recordConversionCore(
+  store: Store,
+  args: {
+    click: Click;
+    offer: Offer;
+    payout: number;
+    currency: string;
+    idempotencyKey: string;
+    sub1?: string;
+    metadata?: Record<string, unknown>;
+  },
+): Promise<RecordConversionResult> {
+  const { click, offer, payout, currency, idempotencyKey, sub1 } = args;
+  const clickId = click.clickId;
+  const offerId = offer.id;
+  // Bare SmartLink clicks carry no affiliate — attribute their
+  // conversions to the house affiliate (never paid out).
+  const affiliateCode =
+    click.affiliateCode === SMARTLINK_AFFILIATE_CODE || !click.affiliateCode
+      ? HOUSE_AFFILIATE_CODE
+      : click.affiliateCode;
+
+  // Phase 3.1: score BEFORE recording. Velocity needs the recent
+  // history; the lists are best-effort — a list failure must never
+  // block the conversion, so it scores clean (0) instead.
+  let fraud: FraudScore = { score: 0, held: false, reasons: [] };
+  try {
+    const [recentClicks, allConversions] = await Promise.all([
+      store.listClicks(),
+      store.listConversions(),
+    ]);
+    fraud = scoreConversionFraud({
+      click: {
+        ip: click.ip,
+        userAgent: click.userAgent,
+        country: click.country,
+        device: click.device,
+        createdAt: click.createdAt,
+      },
+      offer: { countries: offer.countries, devices: offer.devices },
+      conversionAt: new Date(),
+      recentClicks: recentClicks.map((c) => ({
+        clickId: c.clickId,
+        id: c.id,
+        ip: c.ip,
+        userAgent: c.userAgent,
+        createdAt: c.createdAt,
+      })),
+      recentConversionsByAffiliate: allConversions
+        .filter((c) => c.affiliateCode === affiliateCode)
+        .map((c) => ({ createdAt: c.createdAt })),
+    });
+  } catch (err) {
+    console.error('fraud scoring failed, recording unscored:', err);
+  }
+
+  const conversion: Conversion = {
+    id: crypto.randomUUID(),
+    clickId,
+    offerId,
+    affiliateCode,
+    payout,
+    currency,
+    status: 'pending',
+    idempotencyKey,
+    sub1,
+    metadata: args.metadata,
+    fraudScore: fraud.score,
+    fraudReasons: fraud.reasons,
+    held: fraud.held,
+    createdAt: new Date().toISOString(),
+  };
+  const recordedConversion = await store.recordConversion(conversion);
+
+  const commission = computeCommission(payout, offer?.payoutModel ?? 'CPA', offer?.rateBps);
+  const ledgerEntry = await store.recordLedgerEntry({
+    id: crypto.randomUUID(),
+    conversionId: recordedConversion.id,
+    affiliateCode: conversion.affiliateCode ?? '',
+    offerId,
+    amount: commission,
+    currency,
+    status: 'pending',
+    createdAt: new Date().toISOString(),
+  });
+
+  // Held conversions fire no alerts (see the header comment).
+  let postbacks: Awaited<ReturnType<typeof deliverPostbacks>> = [];
+  if (!fraud.held) {
+    postbacks = await fireConversionPostbacks(store, recordedConversion, click, sub1);
+  }
+
+  return { recordedConversion, ledgerEntry, commission, fraud, postbacks };
+}
+
+/** Fire the saved alert configs for one conversion (status-filtered). */
+async function fireConversionPostbacks(
+  store: Store,
+  conversion: Conversion,
+  click?: Click,
+  sub1?: string,
+): Promise<Awaited<ReturnType<typeof deliverPostbacks>>> {
+  const configs = (await store.getPostbackConfigs(conversion.offerId, conversion.affiliateCode)).filter(
+    (c) => configFiresForStatus(c, conversion.status),
+  );
+  const vars: Record<string, string> = {
+    click_id: conversion.clickId,
+    // Audit v4 (W4-03 / v3 L-13): use the recorded conversion's DB id
+    // everywhere. The create path used to return the local public id
+    // in the 201 body while the replay path returned the DB PK in the
+    // same field; the response, the ledger entry and the postback
+    // macro now all carry recordedConversion.id, matching replay and
+    // the CPAlead handler.
+    conversion_id: conversion.id,
+    payout: String(conversion.payout),
+    currency: conversion.currency,
+    status: conversion.status,
+    sub1: sub1 ?? click?.sub1 ?? '',
+  };
+  // Dispatch configured postbacks (recorded as postback_events; failures
+  // never fail the conversion itself).
+  return deliverPostbacks(store, configs, vars);
+}
+
 async function handleConversion(request: Request, env: Env): Promise<Response> {
   const store = getStore(env);
   const postbackSecret = env.POSTBACK_SECRET ?? '';
@@ -586,7 +753,16 @@ async function handleConversion(request: Request, env: Env): Promise<Response> {
     } catch (err) {
       console.error('duplicate-path ledger backfill failed:', err, { conversionId: existing.id });
     }
-    return json({ ok: true, duplicate: true, conversion: existing }, 200);
+    return json(
+      {
+        ok: true,
+        duplicate: true,
+        conversion: existing,
+        held: existing.held === true,
+        fraud_score: existing.fraudScore ?? 0,
+      },
+      200,
+    );
   }
 
   // A conversion must belong to a real click on a real offer — never
@@ -605,26 +781,19 @@ async function handleConversion(request: Request, env: Env): Promise<Response> {
     return json({ error: 'CPS offer has no commission rate' }, 422);
   }
   // Bare SmartLink clicks carry no affiliate — attribute their
-  // conversions to the house affiliate (never paid out).
-  const affiliateCode =
-    click.affiliateCode === SMARTLINK_AFFILIATE_CODE || !click.affiliateCode
-      ? HOUSE_AFFILIATE_CODE
-      : click.affiliateCode;
-  const conversion: Conversion = {
-    id: crypto.randomUUID(),
-    clickId,
-    offerId,
-    affiliateCode,
-    payout,
-    currency,
-    status: 'pending',
-    idempotencyKey,
-    sub1,
-    createdAt: new Date().toISOString(),
-  };
-  let recordedConversion: Conversion;
+  // conversions to the house affiliate (never paid out). Scoring,
+  // recording, ledger and alerts all run in recordConversionCore
+  // (shared with the /px pixel fallback).
+  let result: RecordConversionResult;
   try {
-    recordedConversion = await store.recordConversion(conversion);
+    result = await recordConversionCore(store, {
+      click,
+      offer,
+      payout,
+      currency,
+      idempotencyKey,
+      sub1,
+    });
   } catch (err) {
     // H-03 (022): the DB raises before inserting, so no conversion row
     // exists — and the ledger write below is never reached, so no
@@ -634,37 +803,7 @@ async function handleConversion(request: Request, env: Env): Promise<Response> {
     }
     throw err;
   }
-
-  const commission = computeCommission(payout, offer?.payoutModel ?? 'CPA', offer?.rateBps);
-  const ledgerEntry = await store.recordLedgerEntry({
-    id: crypto.randomUUID(),
-    conversionId: recordedConversion.id,
-    affiliateCode: conversion.affiliateCode ?? '',
-    offerId,
-    amount: commission,
-    currency,
-    status: 'pending',
-    createdAt: new Date().toISOString(),
-  });
-
-  // Dispatch configured postbacks (recorded as postback_events; failures
-  // never fail the conversion itself).
-  const configs = await store.getPostbackConfigs(offerId, conversion.affiliateCode);
-  const vars: Record<string, string> = {
-    click_id: clickId,
-    // Audit v4 (W4-03 / v3 L-13): use the recorded conversion's DB id
-    // everywhere. The create path used to return the local public id
-    // in the 201 body while the replay path returned the DB PK in the
-    // same field; the response, the ledger entry and the postback
-    // macro now all carry recordedConversion.id, matching replay and
-    // the CPAlead handler.
-    conversion_id: recordedConversion.id,
-    payout: String(payout),
-    currency,
-    status: conversion.status,
-    sub1: sub1 ?? click?.sub1 ?? '',
-  };
-  const postbacks = await deliverPostbacks(store, configs, vars);
+  const { recordedConversion, ledgerEntry, commission, fraud, postbacks } = result;
 
   return json(
     {
@@ -673,10 +812,384 @@ async function handleConversion(request: Request, env: Env): Promise<Response> {
       conversion: recordedConversion,
       ledgerEntry,
       commission,
+      // Phase 3.1: the score and hold ride in the response so the
+      // caller (and the admin queue) can see why a result is held.
+      fraud_score: fraud.score,
+      fraud_reasons: fraud.reasons,
+      held: fraud.held,
       postbacks: postbacks.map((p) => ({ url: p.url, status: p.status, attempts: p.attempts })),
     },
     201,
   );
+}
+
+/**
+ * Phase 3.4 — pixel fallback (cookie tracking for Instagram/TikTok).
+ *
+ * Where a click ID cannot be passed along — in-app browsers strip
+ * query params between the tap and the thank-you page — the click
+ * still leaves a first-party cookie on go.affilayer.com (planted by
+ * the /c/ and /s/ redirects, refreshed here). The advertiser puts
+ * this 1x1 pixel on the thank-you page:
+ *
+ *   <img src="https://go.affilayer.com/px?offer_id=...&payout=...&currency=USD&idempotency_key=...&sig=...">
+ *
+ * The browser supplies the click identity from the cookie, so no
+ * click ID has to survive the hop. sig is HMAC-SHA256
+ * (POSTBACK_SECRET) over `offer_id|payout|idempotency_key` — the
+ * advertiser computes it server-side when rendering the page, so
+ * the pixel cannot be forged by a visitor. A ?click_id= param
+ * overrides the cookie when the ID did survive. The conversion
+ * goes through recordConversionCore, so scoring, the hold queue,
+ * the ledger and the alerts behave exactly like POST /conversion.
+ * Answers the 1x1 transparent GIF either way (200 on a recorded or
+ * duplicate conversion); parameter/identity problems answer JSON
+ * 4xx instead, so a broken pixel is visible in the page, not
+ * silently swallowed.
+ */
+const PIXEL_GIF = new Uint8Array([
+  0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0xff, 0xff, 0xff, 0x21, 0xf9, 0x04, 0x01, 0x00, 0x00, 0x00, 0x00, 0x2c, 0x00, 0x00,
+  0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x02, 0x02, 0x44, 0x01, 0x00, 0x3b,
+]);
+
+/** First-party click cookie: 30 days, sent with the pixel request. */
+function affClickCookie(clickId: string): string {
+  return `aff_click=${encodeURIComponent(clickId)}; Max-Age=2592000; Path=/; Secure; SameSite=None`;
+}
+
+function affClickFromCookie(request: Request): string | undefined {
+  const header = request.headers.get('cookie') ?? '';
+  for (const part of header.split(';')) {
+    const [name, ...rest] = part.trim().split('=');
+    if (name === 'aff_click') {
+      const value = rest.join('=').trim();
+      if (!value) return undefined;
+      try {
+        return decodeURIComponent(value);
+      } catch {
+        return value;
+      }
+    }
+  }
+  return undefined;
+}
+
+function pixelResponse(clickId: string, held: boolean): Response {
+  return new Response(PIXEL_GIF, {
+    status: 200,
+    headers: {
+      'Content-Type': 'image/gif',
+      'Cache-Control': 'no-store',
+      'Set-Cookie': affClickCookie(clickId),
+      'x-affilayer-click-id': clickId,
+      'x-affilayer-held': held ? 'true' : 'false',
+    },
+  });
+}
+
+async function handlePixel(request: Request, env: Env, url: URL): Promise<Response> {
+  const store = getStore(env);
+  const postbackSecret = env.POSTBACK_SECRET ?? '';
+  if (!postbackSecret) {
+    return json({ error: 'POSTBACK_SECRET not configured' }, 500);
+  }
+  if (moneyRateLimited(clientIp(request))) return json({ error: 'rate limited' }, 429);
+
+  // Identity: explicit param wins, cookie is the fallback.
+  const clickId = url.searchParams.get('click_id') ?? affClickFromCookie(request) ?? '';
+  const offerId = url.searchParams.get('offer_id') ?? '';
+  const payoutRaw = url.searchParams.get('payout') ?? '';
+  const payout = Number(payoutRaw);
+  const currency = url.searchParams.get('currency') ?? 'USD';
+  const idempotencyKey = url.searchParams.get('idempotency_key') ?? '';
+  const sig = url.searchParams.get('sig') ?? '';
+  const sub1 = url.searchParams.get('sub1') ?? undefined;
+
+  if (!clickId) return json({ error: 'no click identity: pass click_id or visit from a tracked click' }, 422);
+  if (!offerId || !Number.isFinite(payout) || payout < 0 || !idempotencyKey || !sig) {
+    return json({ error: 'missing or invalid fields: offer_id, payout, idempotency_key, sig are required' }, 400);
+  }
+  if (!ALLOWED_CURRENCIES.has(currency)) {
+    return json({ error: 'unsupported currency' }, 400);
+  }
+  if (payout > MAX_PAYOUT) {
+    return json({ error: 'payout exceeds the per-conversion maximum' }, 400);
+  }
+  // The signature covers everything the visitor could forge; the
+  // click identity comes from the cookie, never from the URL.
+  const expected = await computeSignature(postbackSecret, `${offerId}|${payout}|${idempotencyKey}`);
+  if (!timingSafeEqualStr(sig.toLowerCase(), expected)) {
+    return json({ error: 'bad signature' }, 400);
+  }
+
+  // Dedup: same idempotency_key OR same click_id+offer_id answers the
+  // pixel again without recording twice.
+  const existing =
+    (await store.findConversionByIdempotencyKey(idempotencyKey)) ??
+    (await store.findConversionByClickAndOffer(clickId, offerId));
+  if (existing) return pixelResponse(clickId, existing.held === true);
+
+  const click = await store.getClick(clickId);
+  if (!click) return json({ error: 'unknown click_id' }, 422);
+  if (click.offerId !== offerId) return json({ error: 'click_id does not belong to offer_id' }, 422);
+  const offer = await store.getOffer(offerId);
+  if (!offer) return json({ error: 'unknown offer_id' }, 422);
+  if (offer.payoutModel === 'CPS' && (offer.rateBps == null || offer.rateBps <= 0 || offer.rateBps > 10000)) {
+    return json({ error: 'CPS offer has no commission rate' }, 422);
+  }
+
+  let result: RecordConversionResult;
+  try {
+    result = await recordConversionCore(store, {
+      click,
+      offer,
+      payout,
+      currency,
+      idempotencyKey,
+      sub1,
+      metadata: { source: 'pixel' },
+    });
+  } catch (err) {
+    if (isAffiliateNotApprovedError(err)) {
+      return json({ error: 'affiliate not approved' }, 403);
+    }
+    throw err;
+  }
+  return pixelResponse(clickId, result.fraud.held);
+}
+
+/**
+ * Phase 3.2 — POST /api/postbacks/test. Signed-in affiliate fires
+ * ONE of their own saved alert configs with test values and gets the
+ * delivery result back (delivered/failed + status code + attempts),
+ * so they can prove the URL works before real results depend on it.
+ * The test values are plainly labelled test — payout 1.00, test IDs —
+ * so a test can never be mistaken for a real result downstream.
+ */
+async function handlePostbackTest(request: Request, env: Env): Promise<Response> {
+  const store = getStore(env);
+  const auth = await requireUser(request, env);
+  if (auth instanceof Response) return auth;
+  if (moneyRateLimited(clientIp(request))) return json({ error: 'rate limited' }, 429);
+
+  let body: { config_id?: unknown } = {};
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return json({ error: 'Invalid JSON' }, 400);
+  }
+  const configId = typeof body.config_id === 'string' ? body.config_id : '';
+  if (!configId) return json({ error: 'config_id is required' }, 400);
+
+  const sb = supabaseClient(env);
+  if (!sb) return json({ error: 'postback test is not available right now' }, 503);
+  let rows: { id: string; affiliate_id: string | null; url: string; secret: string | null; events: string[] | null; offer_id: string | null }[];
+  try {
+    rows = await supabaseSelect(sb, 'postback_configs', `select=id,affiliate_id,url,secret,events,offer_id&id=eq.${encodeURIComponent(configId)}&limit=1`, auth.jwt);
+  } catch (err) {
+    return json({ error: `could not load the alert: ${err instanceof Error ? err.message : 'unknown error'}` }, 502);
+  }
+  const row = rows[0];
+  if (!row) return json({ error: 'alert not found' }, 404);
+  // Ownership: the config must be the caller's (admins may test any).
+  if (row.affiliate_id !== auth.user.id) {
+    if (!(await isAdminUser(sb, auth.jwt))) return json({ error: 'not your alert' }, 403);
+  }
+
+  const events = await deliverPostbacks(
+    store,
+    [{ id: row.id, offerId: row.offer_id ?? undefined, url: row.url, secret: row.secret ?? undefined, events: row.events ?? undefined }],
+    {
+      click_id: 'test',
+      conversion_id: 'test',
+      payout: '1.00',
+      currency: 'USD',
+      status: 'approved',
+      sub1: 'test',
+    },
+  );
+  const event = events[0];
+  if (!event) return json({ error: 'test did not run' }, 500);
+  return json({
+    ok: event.status === 'delivered',
+    status: event.status,
+    status_code: event.statusCode ?? null,
+    attempts: event.attempts,
+    error: event.error ?? null,
+    url: event.url,
+  });
+}
+
+/**
+ * Phase 3.1 — POST /api/postbacks/fire. Admin only. Fires the saved
+ * alert configs for one conversion that was held and then approved
+ * (decide_held_conversion in the DB). Held conversions fire nothing
+ * at record time, so this is the only path their alerts ever take —
+ * and it refuses held or non-approved conversions outright.
+ */
+async function handlePostbackFire(request: Request, env: Env): Promise<Response> {
+  const store = getStore(env);
+  const auth = await requireAdmin(request, env);
+  if (auth instanceof Response) return auth;
+  if (moneyRateLimited(clientIp(request))) return json({ error: 'rate limited' }, 429);
+
+  let body: { conversion_id?: unknown } = {};
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return json({ error: 'Invalid JSON' }, 400);
+  }
+  const conversionId = typeof body.conversion_id === 'string' ? body.conversion_id : '';
+  if (!conversionId) return json({ error: 'conversion_id is required' }, 400);
+
+  const conversion = await store.getConversion(conversionId);
+  if (!conversion) return json({ error: 'conversion not found' }, 404);
+  if (conversion.held === true) {
+    return json({ error: 'conversion is still held — decide it first' }, 409);
+  }
+  if (conversion.status !== 'approved') {
+    return json({ error: 'alerts only fire for approved conversions' }, 409);
+  }
+  const postbacks = await fireConversionPostbacks(store, conversion);
+  return json({
+    ok: true,
+    conversion_id: conversion.id,
+    status: conversion.status,
+    postbacks: postbacks.map((p) => ({ url: p.url, status: p.status, attempts: p.attempts })),
+  });
+}
+
+/**
+ * Phase 3.5 — small public API, read-only, key-authenticated.
+ *
+ *   GET /api/v1/offers — active offers (id, name, vertical,
+ *     countries, devices, payout model + payout, conversion type,
+ *     approval flag). No landing URLs, no provider names.
+ *   GET /api/v1/stats?from&to&offer_id — the key owner's own
+ *     clicks, results (held results excluded — they are not the
+ *     affiliate's until an admin approves them), approved results,
+ *     and approved revenue (their own ledger rows only).
+ *
+ * Auth: Authorization: Bearer afk_... — the key is hashed and
+ * verified in the DB (tracking_verify_api_key), never compared in
+ * the Worker. No key, unknown key or revoked key = 401. 60
+ * requests per key per minute. The lists cap at the 1000 most
+ * recent rows the store returns; the response says so when the
+ * window is capped.
+ */
+const apiKeyRate = new Map<string, number[]>();
+function apiKeyRateLimited(key: string): boolean {
+  const now = Date.now();
+  const hits = (apiKeyRate.get(key) ?? []).filter((t) => t > now - 60_000);
+  if (hits.length >= 60) return true;
+  hits.push(now);
+  apiKeyRate.set(key, hits);
+  if (apiKeyRate.size > 5000) {
+    for (const [k, v] of apiKeyRate) {
+      if (v.length === 0 || v[v.length - 1] < now - 60_000) apiKeyRate.delete(k);
+    }
+  }
+  return false;
+}
+
+async function requireApiKey(
+  request: Request,
+  env: Env,
+): Promise<{ affiliateId: string; affiliateCode: string | null } | Response> {
+  const auth = request.headers.get('authorization') ?? '';
+  const key = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+  if (!key.startsWith('afk_')) return json({ error: 'unauthorized' }, 401);
+  if (apiKeyRateLimited(key)) return json({ error: 'rate limited' }, 429);
+  const store = getStore(env);
+  if (!store.verifyApiKey) return json({ error: 'public API is not available right now' }, 503);
+  const owner = await store.verifyApiKey(key);
+  if (!owner) return json({ error: 'unauthorized' }, 401);
+  return owner;
+}
+
+async function handlePublicApiOffers(request: Request, env: Env, url: URL): Promise<Response> {
+  const owner = await requireApiKey(request, env);
+  if (owner instanceof Response) return owner;
+  const store = getStore(env);
+  const vertical = url.searchParams.get('vertical') ?? undefined;
+  const offers = (await store.listOffers()).filter(
+    (o) => o.status === 'active' && (!vertical || o.vertical === vertical),
+  );
+  return json({
+    offers: offers.map((o) => ({
+      id: o.id,
+      name: o.name,
+      vertical: o.vertical ?? null,
+      countries: o.countries ?? [],
+      devices: o.devices ?? [],
+      payout_model: o.payoutModel,
+      payout: o.payout,
+      currency: o.currency,
+      conversion_type: o.conversionType ?? null,
+      approval_required: o.approvalRequired,
+    })),
+  });
+}
+
+async function handlePublicApiStats(request: Request, env: Env, url: URL): Promise<Response> {
+  const owner = await requireApiKey(request, env);
+  if (owner instanceof Response) return owner;
+  const store = getStore(env);
+  const q = url.searchParams;
+  const from = q.get('from') ? new Date(q.get('from') as string).getTime() : Number.NEGATIVE_INFINITY;
+  const to = q.get('to') ? new Date(q.get('to') as string).getTime() : Number.POSITIVE_INFINITY;
+  const offerId = q.get('offer_id') ?? undefined;
+  const inRange = (iso: string) => {
+    const t = new Date(iso).getTime();
+    return t >= from && t <= to;
+  };
+
+  const clicks = (await store.listClicks()).filter(
+    (c) =>
+      inRange(c.createdAt) &&
+      c.affiliateCode === owner.affiliateCode &&
+      (!offerId || c.offerId === offerId),
+  );
+  // Held results are excluded: they are not the affiliate's until
+  // an admin approves them (and RLS hides them in the dashboard too).
+  // Scoped by affiliate code — the list rows carry the code, not
+  // the profile id (same as clicks and ledger rows below).
+  const conversions = (await store.listConversions()).filter(
+    (c) =>
+      inRange(c.createdAt) &&
+      c.affiliateCode === owner.affiliateCode &&
+      c.held !== true &&
+      (!offerId || c.offerId === offerId),
+  );
+  const approved = conversions.filter((c) => c.status === 'approved');
+  const pending = conversions.filter((c) => c.status === 'pending');
+  // Approved revenue is the affiliate's own ledger rows in
+  // approved / payable / paid — the money actually owed or paid.
+  // Ledger rows carry the affiliate code, not the profile id.
+  // (The shared ledger type only names the conversion states, so
+  // the payable/paid states are matched as strings.)
+  const billableLedger = new Set(['approved', 'payable', 'paid']);
+  const ledger = (await store.listLedgerEntries()).filter(
+    (e) =>
+      e.affiliateCode === owner.affiliateCode &&
+      billableLedger.has(e.status as string) &&
+      inRange(e.createdAt) &&
+      (!offerId || e.offerId === offerId),
+  );
+  const approvedRevenue = Math.round(ledger.reduce((sum, e) => sum + e.amount, 0) * 100) / 100;
+  return json({
+    affiliate_code: owner.affiliateCode,
+    from: q.get('from') ?? null,
+    to: q.get('to') ?? null,
+    clicks: clicks.length,
+    conversions: conversions.length,
+    approved: approved.length,
+    pending: pending.length,
+    approved_revenue: approvedRevenue,
+    currency: 'USD',
+    window_capped_at: 1000,
+  });
 }
 
 /**
@@ -1998,7 +2511,9 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
       if (rejected) return rejected;
       return new Response(null, {
         status: 302,
-        headers: { Location: redirectLocation(offer, click.clickId, click.affiliateCode) },
+        // Phase 3.4: plant the click cookie so the pixel fallback can
+        // recover the click identity where the ID itself is stripped.
+        headers: { Location: redirectLocation(offer, click.clickId, click.affiliateCode), 'Set-Cookie': affClickCookie(click.clickId) },
       });
     }
 
@@ -2116,7 +2631,8 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
         if (!rejected) {
           return new Response(null, {
             status: 302,
-            headers: { Location: redirectLocation(picked, click.clickId, click.affiliateCode) },
+            // Phase 3.4: plant the click cookie (see /c/ above).
+            headers: { Location: redirectLocation(picked, click.clickId, click.affiliateCode), 'Set-Cookie': affClickCookie(click.clickId) },
           });
         }
         if (rejected.status === 409) {
@@ -2132,6 +2648,30 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     // POST /conversion (HMAC-signed JSON)
     if (request.method === 'POST' && path === '/conversion') {
       return handleConversion(request, env);
+    }
+
+    // GET /px — pixel fallback (Phase 3.4): 1x1 GIF, click identity
+    // from the aff_click cookie when no click_id survives the hop.
+    if (request.method === 'GET' && path === '/px') {
+      return handlePixel(request, env, url);
+    }
+
+    // POST /api/postbacks/test — fire one saved alert with test values (Phase 3.2)
+    if (request.method === 'POST' && path === '/api/postbacks/test') {
+      return handlePostbackTest(request, env);
+    }
+
+    // POST /api/postbacks/fire — admin: fire alerts for an approved conversion (Phase 3.1)
+    if (request.method === 'POST' && path === '/api/postbacks/fire') {
+      return handlePostbackFire(request, env);
+    }
+
+    // GET /api/v1/offers + /api/v1/stats — public API, key auth (Phase 3.5)
+    if (request.method === 'GET' && path === '/api/v1/offers') {
+      return handlePublicApiOffers(request, env, url);
+    }
+    if (request.method === 'GET' && path === '/api/v1/stats') {
+      return handlePublicApiStats(request, env, url);
     }
 
     // GET /api/postbacks/cpalead — CPAlead S2S postback receiver

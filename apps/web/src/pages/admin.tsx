@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Card, Empty, Stat } from '../components/layout'
 import { BarChart } from '../components/charts'
-import { buildDailyClickSeries, conversionCommission, createAnnouncement, creditDepositManually, decideConversion, decidePayout, decideProfile, getAllAnnouncements, getAllDeposits, getAuditLogs, getAutoApprovalChecks, getAutoApprovalSettings, getCampaigns, getClicks, getConversions, getLedgerEntries, getNpPayouts, getOffers, getPayouts, getProfiles, getReconciliations, getStats, getSupportAvailability, getSupportMessages, getTeamSummary, getTickets, offerPayoutLabel, recordProviderCredit, releasePayoutReservation, reverseConversion, runAutoApprovalCheck, sendSupportMessage, setAnnouncementPublished, setAutoApproveEnabled, setReconciliationStatus, setSupportAvailability, updateOfferStatus } from '../lib/data'
+import { buildDailyClickSeries, conversionCommission, createAnnouncement, creditDepositManually, decideConversion, decideHeldConversion, decidePayout, decideProfile, firePostbacksForConversion, getAllAnnouncements, getAllDeposits, getAuditLogs, getAutoApprovalChecks, getAutoApprovalSettings, getCampaigns, getClicks, getConversions, getLedgerEntries, getNpPayouts, getOffers, getPayouts, getProfiles, getReconciliations, getStats, getSupportAvailability, getSupportMessages, getTeamSummary, getTickets, offerPayoutLabel, recordProviderCredit, releasePayoutReservation, reverseConversion, runAutoApprovalCheck, sendSupportMessage, setAnnouncementPublished, setAutoApproveEnabled, setReconciliationStatus, setSupportAvailability, updateOfferStatus } from '../lib/data'
 import type { Announcement, AuditLogEntry, AutoApprovalCheck, AutoApprovalSettings, ProviderReconciliation, SupportMessage } from '../lib/data'
 import { executePayout, getCustodyBalance, refreshPayoutStatus, verifyPayout } from '../lib/payments'
 import { NETWORK_SETTINGS } from '../lib/network-settings'
@@ -210,13 +210,13 @@ export function AdminConversions() {
       {error && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {conversions.length === 0 ? <Empty text="No conversions yet." /> : (
         <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm">
-          <thead><tr className="text-left text-slate-500"><th className="py-2">Date</th><th>Click ID</th><th>Offer</th><th>Affiliate</th><th>Commission</th><th>Status</th><th /></tr></thead>
+          <thead><tr className="text-left text-slate-500"><th className="py-2">Date</th><th>Click ID</th><th>Offer</th><th>Affiliate</th><th>Commission</th><th>Score</th><th>Status</th><th /></tr></thead>
           <tbody>{conversions.map((c) => (
             <tr key={c.id} className="border-t border-slate-100">
               <td className="py-2">{c.createdAt.slice(0, 10)}</td><td className="font-mono">{c.clickId ?? '—'}</td>
               {/* M-05: commission owed (ledger / rate), not the conversion
                   payout — for CPS the payout is the sale value. */}
-              <td>{c.offerId}</td><td>{c.affiliateCode ?? '—'}</td><td>${conversionCommission(c, ledger, offers).toFixed(2)} {c.currency}</td><td>{c.status}</td>
+              <td>{c.offerId}</td><td>{c.affiliateCode ?? '—'}</td><td>${conversionCommission(c, ledger, offers).toFixed(2)} {c.currency}</td><td>{c.held ? `Held (${c.fraudScore ?? '—'})` : (c.fraudScore ?? 0)}</td><td>{c.held ? 'held' : c.status}</td>
               <td className="text-right">
                 {c.status === 'pending' && (
                   <span className="flex justify-end gap-2">
@@ -250,9 +250,74 @@ export function AdminFraud() {
   const signals = detectFraudSignals(clicks.map((c) => ({ id: c.id, clickId: c.clickId, ip: c.ip, userAgent: c.userAgent, createdAt: c.createdAt })))
   return (
     <Card title="Fraud signals">
-      <p className="mb-3 text-sm text-slate-500">Rule-based signals only: duplicate click IDs, more than 10 clicks from one IP in 60 seconds, empty user agent. Signals never auto-reject a conversion — a person reviews them.</p>
+      <p className="mb-3 text-sm text-slate-500">Rule-based signals only: duplicate click IDs, more than 10 clicks from one IP in 60 seconds, empty user agent. Signals never auto-reject a conversion — a person reviews them. Conversions that score 50 or more go to the Hold queue instead of the affiliate; decide them there.</p>
       {signals.length === 0 ? <Empty text="No fraud signals in the current data." /> : signals.slice(0, 50).map((s, i) => <p key={`${s.type}-${i}`} className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{s.message}</p>)}
       {signals.length > 50 && <p className="mt-2 text-xs text-slate-500">Showing 50 of {signals.length} signals.</p>}
+    </Card>
+  )
+}
+
+/** Phase 3.1 — the hold queue. Conversions that scored 50+ wait here,
+ *  hidden from the affiliate (RLS hides held rows from them, ledger
+ *  included), until an admin approves or declines them. Approving
+ *  releases the result to the affiliate and sends their saved alerts;
+ *  declining rejects it. Nothing here auto-decides. */
+export function AdminHoldQueue() {
+  const { user } = useAuth()
+  const [conversions, setConversions] = useState<Conversion[]>([])
+  const [ledger, setLedger] = useState<CommissionLedgerEntry[]>([])
+  const [offers, setOffers] = useState<Offer[]>([])
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const load = () => {
+    getConversions().then((cs) => setConversions(cs.filter((c) => c.held)))
+    getLedgerEntries().then(setLedger)
+    getOffers().then(setOffers)
+  }
+  useEffect(() => { load() }, [])
+  const decide = async (id: string, to: 'approved' | 'rejected') => {
+    if (!user) return
+    const r = await decideHeldConversion(id, to, user.id)
+    if (r.error) { setError(r.error); return }
+    setError('')
+    if (to === 'approved') {
+      // Held results fired no alerts while held — send them now that
+      // the result is approved and visible to the affiliate.
+      const f = await firePostbacksForConversion(id)
+      setNotice(f.error ? `Approved. The affiliate's alerts did not send: ${f.error}` : 'Approved — the result is visible to the affiliate and their alerts were sent.')
+    } else {
+      setNotice('Declined — the result stays rejected and pays nothing.')
+    }
+    load()
+  }
+  return (
+    <Card title="Hold queue">
+      <p className="mb-3 text-sm text-slate-500">Results held by fraud scoring (score 50 or more). The affiliate cannot see these — not in Reports, not in earnings — until you decide. Each row shows the score and the rules that fired.</p>
+      {error && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {notice && <p className="mb-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">{notice}</p>}
+      {conversions.length === 0 ? <Empty text="Nothing held. Clean results never reach this queue." /> : (
+        <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm">
+          <thead><tr className="text-left text-slate-500"><th className="py-2">Date</th><th>Click ID</th><th>Offer</th><th>Affiliate</th><th>Commission</th><th>Score</th><th>Why held</th><th /></tr></thead>
+          <tbody>{conversions.map((c) => (
+            <tr key={c.id} className="border-t border-slate-100">
+              <td className="py-2">{c.createdAt.slice(0, 10)}</td>
+              <td className="font-mono">{c.clickId ?? '—'}</td>
+              <td>{offers.find((o) => o.id === c.offerId)?.name ?? c.offerId}</td>
+              <td>{c.affiliateCode ?? '—'}</td>
+              <td>${conversionCommission(c, ledger, offers).toFixed(2)} {c.currency}</td>
+              <td className="font-semibold">{c.fraudScore ?? '—'}</td>
+              <td>{(c.fraudReasons ?? []).map((r) => r.detail).join(' ') || '—'}</td>
+              <td className="text-right">
+                <span className="flex justify-end gap-2">
+                  <button className={btnCls} onClick={() => decide(c.id, 'approved')}>Approve</button>
+                  <button className={dangerCls} onClick={() => decide(c.id, 'rejected')}>Decline</button>
+                </span>
+              </td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      )}
+      <p className="mt-3 text-xs text-slate-500">Approving follows the normal ledger path (pending → approved) and sends the affiliate's saved alerts. Declining rejects the result and its ledger row. Held rows are hidden from the affiliate by the database, not just by this page.</p>
     </Card>
   )
 }

@@ -206,7 +206,7 @@ export function AdvertiserConversions() {
     <Card title="Conversions">
       {convs.length === 0 ? <Empty text="No conversions yet." /> : (
         <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm">
-          <thead><tr className="text-left text-slate-500"><th className="py-2">Date</th><th>Click ID</th><th>Offer</th><th>Commission</th><th>Status</th></tr></thead>
+          <thead><tr className="text-left text-slate-500"><th className="py-2">Date</th><th>Click</th><th>Offer</th><th>Commission</th><th>Status</th></tr></thead>
           {/* M-05: the column is the commission owed (ledger / rate), not
               the conversion payout — for CPS the payout is the sale value. */}
           <tbody>{convs.map((c) => <tr key={c.id} className="border-t border-slate-100"><td className="py-2">{c.createdAt.slice(0, 10)}</td><td className="font-mono">{c.clickId ?? '—'}</td><td>{c.offerId}</td><td>${conversionCommission(c, ledger, offers).toFixed(2)} {c.currency}</td><td>{c.status}</td></tr>)}</tbody>

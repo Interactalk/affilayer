@@ -406,7 +406,7 @@ export function Pending() {
       <div className="mx-auto max-w-md rounded-xl bg-white p-6 text-slate-900">
         <h1 className="text-xl font-bold">Approval status</h1>
         {invites.map((inv) => (
-          <div key={inv.id} className="mt-3 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900">
+          <div key={inv.id} className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
             <p className="font-semibold">{inv.inviterEmail ?? 'Someone'} invited you to join their team</p>
             {user?.status === 'approved' && <p className="mt-1">Joining means your own tracking links stop earning — your team's links earn for the team instead.</p>}
             <div className="mt-2 flex gap-2">
@@ -426,7 +426,7 @@ export function Pending() {
           )}
         </p>
         {user?.status === 'pending' && user?.teamContext && (
-          <p className="mt-3 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900">You're on {user.teamContext.parentEmail}'s team — you can use the app now, no approval wait. <button className="font-semibold underline" onClick={() => navigate('/app')}>Go to dashboard</button></p>
+          <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">You're on {user.teamContext.parentEmail}'s team — you can use the app now, no approval wait. <button className="font-semibold underline" onClick={() => navigate('/app')}>Go to dashboard</button></p>
         )}
         {user?.status === 'pending' && user?.emailConfirmed && !user?.teamContext && (
           <p className="mt-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">Email confirmed ✓ — your application is under review. You will be able to use the app once it is approved.</p>

@@ -7,8 +7,8 @@ import { Icon } from '../components/icons'
 import type { IconName } from '../components/icons'
 import { BarChart, LineChart } from '../components/charts'
 import { useAuth } from '../lib/auth'
-import { acceptTeamInvite, applyToOffer, cancelTeamInvite, conversionCommission, createTicket, declineTeamInvite, getAnnouncements, getBankDetails, getClicks, getConversions, getLedgerEntries, getMyAffiliateProfile, getMyOfferApplications, getMyPendingInvites, getMyPostbackConfigs, getMyTeamInvites, getMyTeamMembers, getNpPayouts, getOfferClickCounts, getOffers, getPayouts, getStats, getTickets, inviteTeamMember, leaveTeam, offerCommissionLabel, offerHeadline, offerPayoutBadge, offerPayoutLabel, offerPayoutPlain, removeTeamMember, requestPayout, resultNoun, saveBankDetails, savePostbackConfig, savePayoutWallet, sumCommissions } from '../lib/data'
-import type { Announcement, OfferApplication, PostbackConfig, ReportFilters, TeamInvite, TeamMember } from '../lib/data'
+import { acceptTeamInvite, applyToOffer, cancelTeamInvite, conversionCommission, createApiKey, createTicket, declineTeamInvite, deletePostbackConfig, deleteSavedReportFilter, getAnnouncements, getApiKeys, getBankDetails, getClicks, getConversions, getLedgerEntries, getMyAffiliateProfile, getMyOfferApplications, getMyPendingInvites, getMyPostbackConfigs, getMyTeamInvites, getMyTeamMembers, getNpPayouts, getOfferClickCounts, getOffers, getPayouts, getSavedReportFilters, getStats, getTickets, inviteTeamMember, leaveTeam, offerCommissionLabel, offerHeadline, offerPayoutBadge, offerPayoutLabel, offerPayoutPlain, removeTeamMember, requestPayout, resultNoun, revokeApiKey, saveBankDetails, savePostbackConfig, savePayoutWallet, saveReportFilter, setPostbackConfigActive, sumCommissions, testPostbackConfig } from '../lib/data'
+import type { Announcement, ApiKey, OfferApplication, PostbackConfig, ReportFilters, SavedReportFilter, TeamInvite, TeamMember } from '../lib/data'
 import { looksLikeTrc20, validatePayoutAddress } from '../lib/payments'
 import { NETWORK_SETTINGS } from '../lib/network-settings'
 import { FAQ_GROUPS } from '../lib/faq-data'
@@ -18,6 +18,7 @@ import type { BankDetails, Click, CommissionLedgerEntry, Conversion, NpPayout, O
 
 const inputCls = 'rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900'
 const btnCls = 'rounded-lg bg-gradient-to-r from-amber-600 via-amber-500 to-amber-400 px-4 py-2.5 text-sm font-semibold text-[#0B1220]'
+const ghostCls = 'rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50'
 
 /** Real per-day counts for the last 7 days (replaces the old hardcoded
  *  "(demo sample)" series — demo mode was removed on 20 Nov 2026). */
@@ -117,12 +118,12 @@ export function AffiliateDashboard() {
         </div>
       )}
       {isMember && user?.teamContext && (
-        <div className="rounded-xl border border-sky-500/40 bg-sky-50 px-4 py-3">
+        <div className="rounded-xl border border-amber-500/40 bg-amber-50 px-4 py-3">
           <p className="text-sm text-slate-700">You're on {user.teamContext.parentEmail}'s team. These are your whole team's numbers, not just yours.</p>
         </div>
       )}
       {invites.map((inv) => (
-        <div key={inv.id} className="rounded-xl border border-sky-500/40 bg-sky-50 px-4 py-3">
+        <div key={inv.id} className="rounded-xl border border-amber-500/40 bg-amber-50 px-4 py-3">
           <p className="text-sm font-semibold text-slate-900">{inv.inviterEmail ?? 'Someone'} invited you to join their team</p>
           {user?.status === 'approved' && <p className="mt-1 text-sm text-slate-700">Joining means your own tracking links stop earning — your team's links earn for the team instead.</p>}
           <div className="mt-2 flex gap-2">
@@ -215,7 +216,7 @@ export function AffiliateGuide() {
   const steps: { title: string; text: string; to: string; link: string; member?: boolean; memberText?: string }[] = [
     {
       title: 'Confirm your email',
-      text: 'We emailed you a confirmation link when you signed up. Click it — you cannot log in until your email is confirmed. After that, a person reviews your application; most complete applications are decided the same day.',
+      text: 'We emailed you a confirmation link when you signed up. Click it — you cannot log in until your email is confirmed. After that, a person reviews your application. We will email you the decision.',
       to: '/pending',
       link: 'Check approval status',
     },
@@ -266,7 +267,7 @@ export function AffiliateGuide() {
       <Card title="Getting started">
         <p className="text-sm text-slate-600">{isMember ? 'Three steps from your team link to your first result. Each step links to the page that does it.' : 'Seven steps from a new account to your first payout. Each step links to the page that does it — nothing here is a demo, and every number is the real term.'}</p>
         {isMember && (
-          <p className="mt-3 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-800">You are on a team — your team head handles approval and payouts. Your steps are below: pick an offer, make a link with the team's code, and share it.</p>
+          <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">You are on a team — your team head handles approval and payouts. Your steps are below: pick an offer, make a link with the team's code, and share it.</p>
         )}
       </Card>
       <Card title="How we work">
@@ -333,7 +334,7 @@ export function OfferStatusBadge({ offer, application }: { offer: Offer; applica
     return <span className="shrink-0 rounded-full border border-emerald-600 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800">Approved — you can run it</span>
   }
   if (application?.status === 'pending') {
-    return <span className="shrink-0 rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800">Requested — waiting for review</span>
+    return <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Requested — waiting for review</span>
   }
   if (offer.approvalRequired) {
     return <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">On request</span>
@@ -380,7 +381,7 @@ export function AffiliateNewcomerPack() {
     { title: 'Share it where your audience already is', text: 'A post, a video description, a message, a website. Clicks and results show up in Reports, so you can see what is working.' },
   ]
   const managerDoes = [
-    { title: 'Reviews your application by hand', text: 'A person reads every application — nothing is approved automatically. Most complete applications are decided the same day.' },
+    { title: 'Reviews your application by hand', text: 'A person reads every application — nothing is approved automatically.' },
     { title: 'Answers your questions', text: 'Open a ticket any time and a person replies — describe what you tried and what you saw. The FAQ answers the money questions first.' },
     { title: 'Checks your first results', text: 'Every result is reviewed before it pays — approved results earn, the rest pay nothing. If a result is turned down, it shows in your Earnings with its status.' },
   ]
@@ -392,7 +393,7 @@ export function AffiliateNewcomerPack() {
           You share a tracking link, people click it, and when they buy or sign up you earn a commission. Payouts are $50 minimum,
           in USDT (TRC20) or by bank transfer, paid monthly (Net-30). This pack is your first week, in order.
         </p>
-        {isMember && <p className="mt-3 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-800">You are on a team — your team head handles approval and payouts. Your steps are the same, but your links use the team's code and earnings go to the team.</p>}
+        {isMember && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">You are on a team — your team head handles approval and payouts. Your steps are the same, but your links use the team's code and earnings go to the team.</p>}
       </Card>
       <Card title="Your steps">
         <ol className="space-y-3">
@@ -679,7 +680,7 @@ export function AffiliateOffers() {
   const offerActions = (o: Offer) => {
     const app = appFor(o.id)
     if (app?.status === 'pending') {
-      return <span className="text-sm font-semibold text-sky-800">Requested — waiting for review</span>
+      return <span className="text-sm font-semibold text-amber-800">Requested — waiting for review</span>
     }
     if (o.approvalRequired && !app) {
       return (
@@ -718,7 +719,7 @@ export function AffiliateOffers() {
     <div className="space-y-4">
       {gamblingActive.length > 0 && gamblingCode && (
         <Card title="Gambling Smartlink">
-          <p className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-800">{GAMBLING_SMARTLINK_LINE}</p>
+          <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{GAMBLING_SMARTLINK_LINE}</p>
           <p className="mt-2 text-sm text-slate-600">You earn 22.5%–45% of net revenue, depending on the brand. Paid in USDT (TRC20) once your approved balance reaches $50, Net-30.</p>
           {live ? (
             <>
@@ -812,7 +813,7 @@ export function AffiliateOffers() {
                 <p className="mt-2 text-2xl font-bold text-slate-900">{offerHeadline(o)}</p>
                 <p className="mt-0.5 text-sm text-slate-600">{offerPayoutPlain(o)}</p>
                 {isSmartlink(o) && (
-                  <p className="mt-2 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-800">{SMARTLINK_LINE}</p>
+                  <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{SMARTLINK_LINE}</p>
                 )}
                 <p className="mt-2 text-sm text-slate-500">{o.vertical ?? '—'} · {countriesText(o)}</p>
                 <p className="mt-1 text-sm text-slate-500" title="Who this offer accepts: devices, payout model, and the action that earns.">{offerTargeting(o)}</p>
@@ -921,7 +922,7 @@ function AffiliatePromoKit({ offer }: { offer: Offer }) {
   return (
     <Card title="Promote this offer">
       <p className="text-sm text-slate-600">Everything below is ready to use — your tracking link is already built into every template. Copy, paste, share.</p>
-      {user?.teamContext && <p className="mt-3 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-800">These templates use your team head's code — clicks and earnings go to the team.</p>}
+      {user?.teamContext && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">These templates use your team head's code — clicks and earnings go to the team.</p>}
       {!live && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Your account is not approved yet — the banners and bio lines below stay hidden until activation is complete, because every template carries your live tracking link. <Link to="/pending" className="font-semibold underline">Check approval status →</Link></p>}
       {live && !url && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Your affiliate code is not available on this account yet, so a working link cannot be generated. Please contact support@affilayer.com.</p>}
       {url && (
@@ -1037,8 +1038,8 @@ export function AffiliateOfferDetail() {
       <p className="text-sm text-slate-600">{offer.description}</p>
       <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm font-semibold text-slate-900">{offerPayoutPlain(offer)}</p>
       {isSmartlink(offer) && (
-        <div className="mt-3 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-800">
-          <span className="font-semibold text-sky-900">{SMARTLINK_LINE}</span>
+        <div className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          <span className="font-semibold text-amber-900">{SMARTLINK_LINE}</span>
         </div>
       )}
       <div className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">
@@ -1126,7 +1127,7 @@ export function AffiliateTrackingLinks() {
   return (
     <Card title="Tracking link generator">
       <p className="mb-4 text-sm text-slate-500">{isMember ? 'Your tracking link is the team\'s web address for one offer. Anyone who clicks it is counted for the team — if they buy or sign up, the team earns the commission.' : 'Your tracking link is your own web address for one offer. Anyone who clicks it is counted as yours — if they buy or sign up, you earn the commission.'}</p>
-      {isMember && <p className="mb-4 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-800">This link uses your team head's code — clicks and earnings go to the team.</p>}
+      {isMember && <p className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">This link uses your team head's code — clicks and earnings go to the team.</p>}
       {!live && <p className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Your account is not approved yet — pick an offer below to see how it works, but no live link is made until activation is complete. Confirm your email, then wait for review. <Link to="/pending" className="font-semibold underline">Check approval status →</Link></p>}
       <div className="space-y-3">
         <div><label className="mb-1 block text-sm font-medium" htmlFor="tlg-offer">Offer</label>
@@ -1224,6 +1225,11 @@ export function AffiliateReports() {
   const [convs, setConvs] = useState<Conversion[]>([])
   const [ledger, setLedger] = useState<CommissionLedgerEntry[]>([])
   const [offers, setOffers] = useState<Offer[]>([])
+  // Phase 3.3: saved filter sets + CSV export.
+  const [savedFilters, setSavedFilters] = useState<SavedReportFilter[]>([])
+  const [filterName, setFilterName] = useState('')
+  const [filterMsg, setFilterMsg] = useState('')
+  useEffect(() => { getSavedReportFilters().then(setSavedFilters) }, [])
   useEffect(() => {
     getClicks(filters).then(setClicks)
     getConversions(filters).then(setConvs)
@@ -1236,11 +1242,62 @@ export function AffiliateReports() {
     convs.forEach((c) => m.set(c.offerId, { clicks: m.get(c.offerId)?.clicks ?? 0, convs: (m.get(c.offerId)?.convs ?? 0) + 1 }))
     return [...m.entries()]
   }, [clicks, convs])
+  const saveCurrentFilter = async () => {
+    if (!filterName.trim()) { setFilterMsg('Give the saved set a name first.'); return }
+    const r = await saveReportFilter(filterName.trim(), filters)
+    if (r.error) { setFilterMsg(r.error); return }
+    setFilterName('')
+    setFilterMsg('Filter set saved.')
+    getSavedReportFilters().then(setSavedFilters)
+  }
+  const applySaved = (id: string) => {
+    const f = savedFilters.find((s) => s.id === id)
+    if (!f) return
+    setFilters({ ...f.filters, affiliateCode: user?.affiliateCode })
+  }
+  const removeSaved = async (id: string) => {
+    await deleteSavedReportFilter(id)
+    getSavedReportFilters().then(setSavedFilters)
+  }
+  const exportCsv = () => {
+    const head = ['Offer', 'Clicks', 'Results', 'Approved revenue (USD)']
+    const lines = byOffer.map(([id, v]) => [
+      offers.find((o) => o.id === id)?.name ?? id,
+      String(v.clicks),
+      String(v.convs),
+      sumCommissions(convs.filter((c) => c.offerId === id && c.status === 'approved'), ledger, offers).toFixed(2),
+    ])
+    const csv = [head, ...lines].map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n')
+    const blob = new Blob([csv], { type: 'text/csv' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = `affilayer-report-${new Date().toISOString().slice(0, 10)}.csv`
+    a.click()
+    URL.revokeObjectURL(a.href)
+    trackEvent('report_csv_export', { rows: lines.length })
+  }
   return (
     <div className="space-y-4">
       <Card title="Reports">
-        {isMember && <p className="mb-3 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-800">Team totals — these are your whole team's numbers, not just yours.</p>}
+        {isMember && <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Team totals — these are your whole team's numbers, not just yours.</p>}
         <ReportFiltersForm filters={filters} setFilters={setFilters} />
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <select className={inputCls} aria-label="Apply a saved filter set" value="" onChange={(e) => applySaved(e.target.value)}>
+            <option value="">Saved filter sets…</option>
+            {savedFilters.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+          <input className={inputCls} placeholder="Name this filter set" aria-label="Saved filter set name" value={filterName} onChange={(e) => setFilterName(e.target.value)} />
+          <button type="button" className={ghostCls} onClick={saveCurrentFilter}>Save filter set</button>
+          <button type="button" className={btnCls} onClick={exportCsv}>Download CSV</button>
+          {filterMsg && <span className="text-sm text-slate-600">{filterMsg}</span>}
+        </div>
+        {savedFilters.length > 0 && (
+          <p className="mb-4 text-sm text-slate-500">
+            {savedFilters.map((s) => (
+              <span key={s.id} className="mr-3 inline-block">{s.name} <button type="button" className="font-semibold text-red-700" onClick={() => removeSaved(s.id)}>Delete</button></span>
+            ))}
+          </p>
+        )}
         <div className="grid gap-4 sm:grid-cols-3">
           <Stat label="Clicks" value={String(clicks.length)} sub="People who clicked your links" icon="chart" />
           <Stat label="Results" value={String(convs.length)} sub="Clicks that turned into a sale, sign-up or install" icon="check" />
@@ -1264,42 +1321,103 @@ export function AffiliateReports() {
   )
 }
 
+/** Phase 3.2 — Conversion alerts. The affiliate-facing name for the
+ *  saved alert setup (the word "postback" stays in code identifiers
+ *  and admin views only — never in affiliate-facing copy). One
+ *  global alert, one per offer, or several: each row is one address,
+ *  with its own offer scope and result filter, and each can be
+ *  tested, paused, or deleted on its own. */
 export function AffiliatePostbacks() {
   const { user } = useAuth()
   const [configs, setConfigs] = useState<PostbackConfig[]>([])
+  const [offers, setOffers] = useState<Offer[]>([])
   const [url, setUrl] = useState('')
+  const [offerId, setOfferId] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState('')
-  useEffect(() => { getMyPostbackConfigs().then(setConfigs) }, [])
+  const [testResult, setTestResult] = useState<Record<string, string>>({})
+  const reload = () => getMyPostbackConfigs().then(setConfigs)
+  useEffect(() => { reload(); getOffers().then(setOffers) }, [])
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!url.trim()) return
     let parsed: URL
     try { parsed = new URL(url.trim()) } catch { setError('Enter a valid URL starting with http:// or https://.'); return }
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') { setError('Postback URL must start with http:// or https://.'); return }
-    const r = await savePostbackConfig(url.trim())
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') { setError('Alert address must start with http:// or https://.'); return }
+    const events = statusFilter === 'approved' ? ['approved'] : statusFilter === 'pending' ? ['pending'] : ['conversion']
+    const r = await savePostbackConfig(url.trim(), { offerId: offerId || undefined, events })
     if (r.error) { setError(r.error); return }
     setUrl('')
+    setOfferId('')
+    setStatusFilter('all')
     setError('')
     setSaved(true)
-    getMyPostbackConfigs().then(setConfigs)
+    reload()
   }
-  // Team members have no postbacks of their own — a member's
-  // conversions sit under the team head, so a postback of theirs could
+  const test = async (c: PostbackConfig) => {
+    setTestResult((t) => ({ ...t, [c.id]: 'Sending a test alert…' }))
+    const r = await testPostbackConfig(c.id)
+    setTestResult((t) => ({
+      ...t,
+      [c.id]: r.error
+        ? `Test failed: ${r.error}`
+        : r.delivered
+          ? `Test delivered — your address answered ${r.statusCode ?? ''} after ${r.attempts ?? 1} try.`
+          : 'Test did not deliver — check the address and try again.',
+    }))
+  }
+  const remove = async (c: PostbackConfig) => {
+    const r = await deletePostbackConfig(c.id)
+    if (r.error) { setError(r.error); return }
+    reload()
+  }
+  const toggle = async (c: PostbackConfig) => {
+    const r = await setPostbackConfigActive(c.id, !(c.isActive !== false))
+    if (r.error) { setError(r.error); return }
+    reload()
+  }
+  const statusLabel = (c: PostbackConfig) => {
+    if (c.events?.includes('approved')) return 'Approved only'
+    if (c.events?.includes('pending')) return 'Waiting only'
+    return 'All results'
+  }
+  // Team members have no alerts of their own — a member's
+  // conversions sit under the team head, so an alert of theirs could
   // never fire. The page is hidden from member navigation; a direct
   // URL opens the dashboard with a plain message instead.
-  if (user?.teamContext) return <Navigate to="/app/affiliate" replace state={{ notice: 'Postbacks are handled by your team head.' }} />
+  if (user?.teamContext) return <Navigate to="/app/affiliate" replace state={{ notice: 'Conversion alerts are handled by your team head.' }} />
   return (
-    <Card title="Postbacks">
-      <p className="mb-3 text-sm text-slate-500">A postback is an automatic message our system sends to your own website or tracker the moment you earn a commission. Most affiliates never need this — only set it up if you run your own tracking.</p>
-      <p className="mb-3 text-sm text-slate-500">Your postback address can include these placeholders, which we fill in for each result: {'{click_id}'} is the click that earned, {'{conversion_id}'} is the result itself, {'{payout}'} is the commission in dollars, {'{currency}'} is the currency, {'{status}'} is approved or pending, and {'{sub1}'} is your Tag 1 from the tracking link.</p>
-      <form onSubmit={submit} className="flex gap-2">
-        <input className={`${inputCls} flex-1`} type="url" required placeholder="https://example.com/postback?click_id={click_id}&payout={payout}" aria-label="Postback URL" value={url} onChange={(e) => setUrl(e.target.value)} />
-        <button className={btnCls}>Save</button>
+    <Card title="Conversion alerts">
+      <p className="mb-3 text-sm text-slate-500">An alert is an automatic message our system sends to your own website or tracker the moment a result is recorded for you. Most affiliates never need this — only set it up if you run your own tracking.</p>
+      <p className="mb-3 text-sm text-slate-500">Your alert address can include these placeholders, which we fill in for each result: {'{click_id}'} is the click that earned, {'{conversion_id}'} is the result itself, {'{payout}'} is the commission in dollars, {'{currency}'} is the currency, {'{status}'} is approved or pending, and {'{sub1}'} is your Tag 1 from the tracking link.</p>
+      <form onSubmit={submit} className="flex flex-wrap gap-2">
+        <input className={`${inputCls} min-w-64 flex-1`} type="url" required placeholder="https://example.com/alerts?click_id={click_id}&payout={payout}" aria-label="Alert address" value={url} onChange={(e) => setUrl(e.target.value)} />
+        <select className={inputCls} aria-label="Alert for offer" value={offerId} onChange={(e) => setOfferId(e.target.value)}>
+          <option value="">All offers</option>
+          {offers.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+        </select>
+        <select className={inputCls} aria-label="Alert for results" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <option value="all">All results</option>
+          <option value="approved">Approved only</option>
+          <option value="pending">Waiting only</option>
+        </select>
+        <button className={btnCls}>Save alert</button>
       </form>
       {error && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-      {saved && <p className="mt-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">Postback saved.</p>}
-      {configs.length === 0 ? <p className="mt-4 text-sm text-slate-500">No postbacks set up. That is fine — this is optional, and everything works without one.</p> : configs.map((u) => <p key={u.id} className="mt-2 break-all rounded-lg bg-slate-50 px-3 py-2 text-sm font-mono">{u.url}</p>)}
+      {saved && <p className="mt-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">Alert saved. Send a test below to prove your address answers.</p>}
+      {configs.length === 0 ? <p className="mt-4 text-sm text-slate-500">No alerts set up. That is fine — this is optional, and everything works without one.</p> : configs.map((c) => (
+        <div key={c.id} className="mt-3 rounded-lg bg-slate-50 px-3 py-2">
+          <p className="break-all text-sm font-mono">{c.url}</p>
+          <p className="mt-1 text-xs text-slate-500">{c.offerId ? (offers.find((o) => o.id === c.offerId)?.name ?? 'One offer') : 'All offers'} · {statusLabel(c)} · {c.isActive !== false ? 'On' : 'Paused'}</p>
+          {testResult[c.id] && <p className="mt-1 text-sm text-slate-700">{testResult[c.id]}</p>}
+          <p className="mt-2 flex flex-wrap gap-2">
+            <button type="button" className="text-sm font-semibold text-amber-700" onClick={() => test(c)}>Send test</button>
+            <button type="button" className="text-sm font-semibold text-amber-700" onClick={() => toggle(c)}>{c.isActive !== false ? 'Pause' : 'Resume'}</button>
+            <button type="button" className="text-sm font-semibold text-red-700" onClick={() => remove(c)}>Delete</button>
+          </p>
+        </div>
+      ))}
     </Card>
   )
 }
@@ -1314,7 +1432,7 @@ export function AffiliateEarnings() {
   const pending = convs.filter((c) => c.status === 'pending')
   return (
     <div className="space-y-4">
-      {isMember && <p className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-800">Team totals — these are your whole team's numbers, not just yours.</p>}
+      {isMember && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Team totals — these are your whole team's numbers, not just yours.</p>}
       <div className="grid gap-4 sm:grid-cols-3">
         {/* M-05: earnings are ledger commission, not conversion payout sums. */}
         <Stat label="Approved earnings" icon="wallet" value={`$${sumCommissions(approved, ledger, offers).toFixed(2)}`} sub={isMember ? 'Money from approved results — payouts go to your team head' : 'Money from approved results — this is what you can withdraw'} />
@@ -1527,6 +1645,7 @@ export function AffiliateProfile() {
     ? "On your team head's team — no approval wait"
     : user?.status === 'approved' ? 'Approved' : user?.status === 'pending' ? 'Waiting for review' : user?.status === 'rejected' ? 'Not approved' : user?.status ?? '—'
   return (
+    <div className="space-y-4">
     <Card title="Profile">
       <dl className="text-sm">
         <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 py-3 first:pt-0">
@@ -1552,6 +1671,60 @@ export function AffiliateProfile() {
       </dl>
       <p className="mt-3 text-xs text-slate-500">{isMember ? "This is your team head's code — it is inside every tracking link you make." : 'This code is inside every tracking link you make — it is how clicks and results are counted as yours.'}</p>
       <Link to="/onboarding" className={`${btnCls} mt-4 inline-block`}>Edit onboarding details →</Link>
+    </Card>
+    <AffiliateApiKeys />
+    </div>
+  )
+}
+
+/** Phase 3.5 — the affiliate's own read-only API keys. The raw key is
+ *  shown once, right after creation, and never again — only its
+ *  first characters are stored for display. A key reads only this
+ *  account's own clicks, results and approved revenue. */
+export function AffiliateApiKeys() {
+  const { user } = useAuth()
+  const [keys, setKeys] = useState<ApiKey[]>([])
+  const [name, setName] = useState('')
+  const [newKey, setNewKey] = useState('')
+  const [error, setError] = useState('')
+  const reload = () => getApiKeys().then(setKeys)
+  useEffect(() => { reload() }, [])
+  const create = async (e: FormEvent) => {
+    e.preventDefault()
+    const r = await createApiKey(name.trim() || 'API key')
+    if (r.error || !r.key) { setError(r.error ?? 'The key was not created.'); return }
+    setError('')
+    setNewKey(r.key)
+    setName('')
+    reload()
+  }
+  const revoke = async (k: ApiKey) => {
+    const r = await revokeApiKey(k.id)
+    if (r.error) { setError(r.error); return }
+    reload()
+  }
+  if (user?.teamContext) return null
+  return (
+    <Card title="API access">
+      <p className="mb-3 text-sm text-slate-500">A key lets your own tools read your numbers — your clicks, results and approved revenue. It can only read, never change anything, and only your own account. Keep it secret like a password.</p>
+      {newKey && (
+        <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          Your new key — copy it now, it will never be shown again: <span className="break-all font-mono font-semibold">{newKey}</span>
+        </p>
+      )}
+      {error && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      <form onSubmit={create} className="flex flex-wrap gap-2">
+        <input className={`${inputCls} min-w-48 flex-1`} placeholder="Key name, e.g. My dashboard" aria-label="API key name" value={name} onChange={(e) => setName(e.target.value)} />
+        <button className={btnCls}>Create key</button>
+      </form>
+      {keys.length === 0 ? <p className="mt-4 text-sm text-slate-500">No keys yet.</p> : keys.map((k) => (
+        <div key={k.id} className="mt-3 rounded-lg bg-slate-50 px-3 py-2">
+          <p className="text-sm font-semibold">{k.name} <span className="font-mono font-normal text-slate-500">{k.keyPrefix}…</span></p>
+          <p className="text-xs text-slate-500">Created {k.createdAt.slice(0, 10)}{k.lastUsedAt ? ` · Last used ${k.lastUsedAt.slice(0, 10)}` : ' · Never used'}{k.revokedAt ? ' · Revoked' : ''}</p>
+          {!k.revokedAt && <button type="button" className="mt-1 text-sm font-semibold text-red-700" onClick={() => revoke(k)}>Revoke</button>}
+        </div>
+      ))}
+      <p className="mt-3 text-xs text-slate-500">Send the key as an Authorization header: Bearer afk_… — see the API guide for the two addresses (offers and stats).</p>
     </Card>
   )
 }

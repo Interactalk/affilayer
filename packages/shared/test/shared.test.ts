@@ -4,9 +4,11 @@ import {
   detectFraudSignals,
   deviceFromUserAgent,
   expandPostbackMacros,
+  FRAUD_HOLD_THRESHOLD,
   generateClickId,
   isOfferEligible,
   ledgerTransition,
+  scoreConversionFraud,
   smartlinkPick,
   smartlinkRank,
   type Offer,
@@ -193,8 +195,7 @@ describe('detectFraudSignals', () => {
   });
 });
 
-describe('ledgerTransition', () => {
-  it('allows only pending->approved|rejected and approved->reversed', () => {
+describe('ledgerTransition', () => {  it('allows only pending->approved|rejected and approved->reversed', () => {
     expect(ledgerTransition('pending', 'approved')).toBe(true);
     expect(ledgerTransition('pending', 'rejected')).toBe(true);
     expect(ledgerTransition('pending', 'pending')).toBe(false);
@@ -204,5 +205,95 @@ describe('ledgerTransition', () => {
     expect(ledgerTransition('approved', 'rejected')).toBe(false);
     expect(ledgerTransition('rejected', 'approved')).toBe(false);
     expect(ledgerTransition('reversed', 'approved')).toBe(false);
+  });
+});
+
+describe('scoreConversionFraud', () => {
+  const clickAt = new Date('2026-11-29T00:00:00Z');
+  const base = (over: Record<string, unknown> = {}) => ({
+    click: {
+      ip: '1.2.3.4',
+      userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+      country: 'US',
+      device: 'desktop',
+      createdAt: clickAt.toISOString(),
+    },
+    offer: { countries: ['US', 'GB'], devices: ['desktop', 'mobile'] },
+    conversionAt: new Date(clickAt.getTime() + 5 * 60_000).toISOString(),
+    ...over,
+  });
+
+  it('clean traffic scores 0 and is not held', () => {
+    const r = scoreConversionFraud(base());
+    expect(r.score).toBe(0);
+    expect(r.held).toBe(false);
+    expect(r.reasons).toEqual([]);
+  });
+
+  it('a bot user agent alone (+40) does not hold', () => {
+    const r = scoreConversionFraud(base({ click: { ...base().click, userAgent: 'curl/8.5.0' } }));
+    expect(r.score).toBe(40);
+    expect(r.held).toBe(false);
+    expect(r.reasons.map((x) => x.code)).toEqual(['bot_user_agent']);
+  });
+
+  it('bot UA + instant conversion (+20) holds at the threshold', () => {
+    const r = scoreConversionFraud(
+      base({
+        click: { ...base().click, userAgent: 'HeadlessChrome/120.0' },
+        conversionAt: new Date(clickAt.getTime() + 5_000).toISOString(),
+      }),
+    );
+    expect(r.score).toBe(60);
+    expect(r.held).toBe(true);
+  });
+
+  it('IP burst (+30) + instant conversion (+20) holds', () => {
+    const burst = Array.from({ length: 11 }, (_, i) => ({
+      clickId: `clk_burst_${i}`,
+      ip: '1.2.3.4',
+      userAgent: 'Mozilla/5.0',
+      createdAt: new Date(clickAt.getTime() + i * 1000).toISOString(),
+    }));
+    const r = scoreConversionFraud(
+      base({
+        recentClicks: burst,
+        conversionAt: new Date(clickAt.getTime() + 9_000).toISOString(),
+      }),
+    );
+    expect(r.score).toBe(50);
+    expect(r.held).toBe(true);
+    expect(r.reasons.map((x) => x.code).sort()).toEqual(['instant_conversion', 'ip_click_burst_60s']);
+  });
+
+  it('geo mismatch (+30) + device mismatch (+20) holds', () => {
+    const r = scoreConversionFraud(
+      base({ click: { ...base().click, country: 'FR', device: 'tablet' } }),
+    );
+    expect(r.score).toBe(50);
+    expect(r.held).toBe(true);
+  });
+
+  it('unrestricted offers never mismatch on geo/device', () => {
+    const r = scoreConversionFraud(base({ offer: { countries: [], devices: [] } }));
+    expect(r.score).toBe(0);
+  });
+
+  it('conversion velocity reuses the 035 5+/10+ steps', () => {
+    const convs = (n: number) =>
+      Array.from({ length: n }, () => ({ createdAt: new Date(clickAt.getTime() + 60_000).toISOString() }));
+    expect(scoreConversionFraud(base({ recentConversionsByAffiliate: convs(4) })).score).toBe(0);
+    expect(scoreConversionFraud(base({ recentConversionsByAffiliate: convs(5) })).score).toBe(30);
+    expect(scoreConversionFraud(base({ recentConversionsByAffiliate: convs(10) })).score).toBe(40);
+  });
+
+  it('empty user agent scores 25 and never holds alone', () => {
+    const r = scoreConversionFraud(base({ click: { ...base().click, userAgent: '' } }));
+    expect(r.score).toBe(25);
+    expect(r.held).toBe(false);
+  });
+
+  it('the hold threshold is 50', () => {
+    expect(FRAUD_HOLD_THRESHOLD).toBe(50);
   });
 });

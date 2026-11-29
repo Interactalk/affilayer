@@ -329,6 +329,70 @@ const stats2Res = await call(new Request('https://go.affilayer.test/api/stats', 
 const stats2 = await stats2Res.json();
 check('stats after replays: still 1 conversion, commission 45 (no double ledger)', stats2.conversions === 1 && stats2.commission === 45 && stats2.revenue === 45, JSON.stringify(stats2));
 
+// --- Phase 3.1: bot UA + instant conversion scores 60 and is held --------
+const botClickRes = await call(
+  new Request('https://go.affilayer.test/c/AFF1/demo-offer-1', {
+    method: 'GET',
+    headers: { 'user-agent': 'curl/8.5.0' },
+  }),
+);
+check('bot-UA click -> 302', botClickRes.status === 302, `got ${botClickRes.status}`);
+const botClickId = new URL(botClickRes.headers.get('Location') ?? '').searchParams.get('click_id');
+const botConvRes = await postConversion({
+  click_id: botClickId,
+  offer_id: 'demo-offer-1',
+  payout: 45,
+  currency: 'USD',
+  idempotency_key: 'idem-smoke-bot-1',
+});
+const botConv = await botConvRes.json();
+check(
+  'bot-UA instant conversion -> 201 held with score 60',
+  botConvRes.status === 201 && botConv.held === true && botConv.fraud_score === 60,
+  `got ${botConvRes.status} ${JSON.stringify(botConv)}`,
+);
+check(
+  'held conversion carries bot + instant reasons',
+  Array.isArray(botConv.fraud_reasons) &&
+    botConv.fraud_reasons.map((r) => r.code).sort().join(',') === 'bot_user_agent,instant_conversion',
+  JSON.stringify(botConv.fraud_reasons),
+);
+
+// --- Phase 3.4: pixel fallback -------------------------------------------
+const pixelSig = createHmac('sha256', SECRET).update('demo-offer-1|45|idem-smoke-pixel-1', 'utf8').digest('hex');
+const pixelRes = await call(
+  new Request(
+    `https://go.affilayer.test/px?offer_id=demo-offer-1&payout=45&currency=USD&idempotency_key=idem-smoke-pixel-1&sig=${pixelSig}`,
+    { method: 'GET', headers: { cookie: `aff_click=${clickId}` } },
+  ),
+);
+check(
+  'pixel with cookie identity -> 200 GIF',
+  pixelRes.status === 200 && (pixelRes.headers.get('content-type') ?? '').includes('image/gif'),
+  `got ${pixelRes.status} ${pixelRes.headers.get('content-type')}`,
+);
+check('pixel answers the click id header', pixelRes.headers.get('x-affilayer-click-id') === clickId);
+const pixelNoId = await call(new Request('https://go.affilayer.test/px?offer_id=demo-offer-1&payout=45&idempotency_key=idem-smoke-pixel-2&sig=x', { method: 'GET' }));
+check('pixel with no identity -> 422', pixelNoId.status === 422, `got ${pixelNoId.status}`);
+const pixelBadSig = await call(
+  new Request(
+    `https://go.affilayer.test/px?offer_id=demo-offer-1&payout=45&idempotency_key=idem-smoke-pixel-3&sig=deadbeef&click_id=${clickId}`,
+    { method: 'GET' },
+  ),
+);
+check('pixel with bad signature -> 400', pixelBadSig.status === 400, `got ${pixelBadSig.status}`);
+
+// --- Phase 3.5: public API without a key -> 401 ---------------------------
+const v1NoKey = await call(new Request('https://go.affilayer.test/api/v1/offers', { method: 'GET' }));
+check('public API without a key -> 401', v1NoKey.status === 401, `got ${v1NoKey.status}`);
+const v1BadKey = await call(
+  new Request('https://go.affilayer.test/api/v1/stats', {
+    method: 'GET',
+    headers: { authorization: 'Bearer afk_000000000000000000000000000000000000000000000000' },
+  }),
+);
+check('public API with an unknown key -> 401', v1BadKey.status === 401, `got ${v1BadKey.status}`);
+
 if (failures > 0) {
   console.log(`${failures} failure(s)`);
   process.exit(1);

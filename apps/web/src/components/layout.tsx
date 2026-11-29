@@ -411,7 +411,7 @@ export function ActivationBanner() {
       <p className="mx-auto max-w-7xl text-sm text-slate-800">
         <span className="font-semibold">Complete activation to run live traffic.</span>{' '}
         {user.emailConfirmed
-          ? 'Your email is confirmed — your application is under review by a person. We will email you the decision; most complete applications are decided the same day.'
+          ? 'Your email is confirmed — your application is under review by a person. We will email you the decision.'
           : 'First click the confirmation link we emailed you — then a person reviews your application. Until then you can browse offers and stats, but you cannot make a live tracking link.'}{' '}
         <Link to="/pending" className="font-semibold text-amber-700 underline">Check approval status →</Link>
       </p>

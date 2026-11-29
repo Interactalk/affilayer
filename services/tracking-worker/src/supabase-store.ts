@@ -133,6 +133,14 @@ function mapConversion(row: Row): Conversion {
     idempotencyKey: str(row.idempotency_key) ?? '',
     sub1: str(row.sub1),
     metadata: (row.metadata as Record<string, unknown> | undefined) ?? undefined,
+    // Phase 3.1: fraud score + hold flag, stored by the Worker at
+    // record time (migration 037). Held rows never reach the
+    // affiliate — RLS hides them — but the admin queue reads them.
+    fraudScore: num(row.fraud_score),
+    fraudReasons: Array.isArray(row.fraud_reasons)
+      ? (row.fraud_reasons as Conversion['fraudReasons'])
+      : undefined,
+    held: row.held === true,
     createdAt: str(row.created_at) ?? new Date().toISOString(),
     updatedAt: str(row.updated_at),
   };
@@ -170,7 +178,8 @@ export class SupabaseStore implements Store {
       | 'tracking_record_ledger_entry'
       | 'tracking_resolve_affiliate'
       | 'tracking_get_postback_configs'
-      | 'tracking_record_postback_event',
+      | 'tracking_record_postback_event'
+      | 'tracking_verify_api_key',
   ): Promise<string> {
     if (!this.opts.workerProofSecret) {
       throw new Error(`supabase ${fnName}: NP_WORKER_PROOF is not configured`);
@@ -279,7 +288,7 @@ export class SupabaseStore implements Store {
     if (!isRealOfferId(conversion.offerId)) {
       throw new Error('supabase recordConversion: demo offers are not served when Supabase is configured');
     }
-    const res = await this.rpc<{ id: string; conversion_id: string; duplicate: boolean }>(
+    const res = await this.rpc<{ id: string; conversion_id: string; duplicate: boolean; fraud_score?: number; held?: boolean }>(
       'tracking_record_conversion',
       {
         p_conversion_id: conversion.id,
@@ -292,12 +301,22 @@ export class SupabaseStore implements Store {
         p_idempotency_key: conversion.idempotencyKey,
         p_sub1: conversion.sub1 ?? null,
         p_metadata: conversion.metadata ?? null,
+        // Phase 3.1: the Worker's fraud score rides along — the RPC
+        // only honours held=true when the score reaches 50.
+        p_fraud_score: conversion.fraudScore ?? 0,
+        p_fraud_reasons: conversion.fraudReasons ?? [],
+        p_held: conversion.held ?? false,
         p_proof: await this.workerProofFor('tracking_record_conversion'),
       },
     );
     // The DB uuid is the conversion's canonical id from here on — the
     // ledger entry references it, so the handler must use this id.
-    return { ...conversion, id: res.id ?? conversion.id };
+    return {
+      ...conversion,
+      id: res.id ?? conversion.id,
+      fraudScore: res.fraud_score ?? conversion.fraudScore,
+      held: res.held ?? conversion.held,
+    };
   }
 
   async getConversion(id: string): Promise<Conversion | undefined> {
@@ -443,6 +462,10 @@ export class SupabaseStore implements Store {
         affiliateCode,
         url: str(row.url) ?? '',
         secret: str(row.secret) ?? undefined,
+        // Phase 3.2: per-status filtering. 'conversion' (the default
+        // for older rows) fires for every result; 'approved' /
+        // 'pending' fire only for results in that state.
+        events: strArr(row.events),
       }));
       // Same offer filter the in-memory store applies.
       return configs.filter((c) => !c.offerId || !offerId || c.offerId === offerId);
@@ -483,5 +506,20 @@ export class SupabaseStore implements Store {
 
   async listPostbackEvents(): Promise<PostbackEvent[]> {
     return this.memory.listPostbackEvents();
+  }
+
+  /** Phase 3.5: resolve a public API key to its owner. The raw key
+   *  is hashed inside the RPC — it never leaves the Worker as a
+   *  stored value, and only the hash is compared in the DB. */
+  async verifyApiKey(key: string): Promise<{ affiliateId: string; affiliateCode: string | null } | null> {
+    const row = await this.rpc<{ affiliate_id: string; affiliate_code: string | null } | null>(
+      'tracking_verify_api_key',
+      {
+        p_key: key,
+        p_proof: await this.workerProofFor('tracking_verify_api_key'),
+      },
+    );
+    if (!row?.affiliate_id) return null;
+    return { affiliateId: row.affiliate_id, affiliateCode: row.affiliate_code };
   }
 }

@@ -73,6 +73,7 @@ const AdminOffers = lazy(() => import('./pages/admin').then((m) => ({ default: m
 const AdminCampaigns = lazy(() => import('./pages/admin').then((m) => ({ default: m.AdminCampaigns })))
 const AdminConversions = lazy(() => import('./pages/admin').then((m) => ({ default: m.AdminConversions })))
 const AdminFraud = lazy(() => import('./pages/admin').then((m) => ({ default: m.AdminFraud })))
+const AdminHoldQueue = lazy(() => import('./pages/admin').then((m) => ({ default: m.AdminHoldQueue })))
 const AdminLedger = lazy(() => import('./pages/admin').then((m) => ({ default: m.AdminLedger })))
 const AdminReconciliation = lazy(() => import('./pages/admin').then((m) => ({ default: m.AdminReconciliation })))
 const AdminPayouts = lazy(() => import('./pages/admin').then((m) => ({ default: m.AdminPayouts })))
@@ -107,8 +108,8 @@ function AppHome() {
  *  started second — that 2nd position is the onboarding advantage,
  *  so it stays ungrouped at the top and is NOT buried inside Help.
  *  Money: Earnings, Payouts. Grow: Offers, Smartlink, My campaigns,
- *  Tracking links. Track: Reports and the notification setup page.
- *  Account: Team, Profile. Help: Tickets, FAQ. */
+ *  Tracking links. Track: Reports and the notification setup page
+ *  (Conversion alerts). Account: Team, Profile. Help: Tickets, FAQ. */
 const affiliateNav: DashboardNavItem[] = [
   { to: '/app/affiliate', label: 'Dashboard', icon: 'grid' },
   { to: '/app/affiliate/guide', label: 'Getting started', icon: 'compass' },
@@ -116,7 +117,7 @@ const affiliateNav: DashboardNavItem[] = [
   // Pillar item: the Dating Smartlink — one link with 1,000+ dating
   // offers inside (offer 4862c284-05cf-4fe2-ab6f-ae290473ca91, verified
   // from the DB 27 Nov 2026). Members see it too: AffiliateLayout only
-  // hides Payouts and Postbacks for members, and members generate links
+  // hides Payouts and Conversion alerts for members, and members generate links
   // with the team head's code.
   { to: '/app/affiliate/offers/4862c284-05cf-4fe2-ab6f-ae290473ca91', label: 'Smartlink', icon: 'link', group: 'Grow' },
   { to: '/app/affiliate/my-campaigns', label: 'My campaigns', icon: 'megaphone', group: 'Grow' },
@@ -124,7 +125,7 @@ const affiliateNav: DashboardNavItem[] = [
   { to: '/app/affiliate/earnings', label: 'Earnings', icon: 'wallet', group: 'Money' },
   { to: '/app/affiliate/payouts', label: 'Payouts', icon: 'banknote', group: 'Money' },
   { to: '/app/affiliate/reports', label: 'Reports', icon: 'chart', group: 'Track' },
-  { to: '/app/affiliate/postbacks', label: 'Postbacks', icon: 'send', group: 'Track' },
+  { to: '/app/affiliate/alerts', label: 'Conversion alerts', icon: 'send', group: 'Track' },
   { to: '/app/affiliate/team', label: 'Team', icon: 'users', group: 'Account' },
   { to: '/app/affiliate/profile', label: 'Profile', icon: 'user', group: 'Account' },
   { to: '/app/affiliate/tickets', label: 'Tickets', icon: 'ticket', group: 'Help' },
@@ -150,6 +151,7 @@ const adminNav: DashboardNavItem[] = [
   { to: '/app/admin/campaigns', label: 'Campaigns', icon: 'megaphone' },
   { to: '/app/admin/conversions', label: 'Conversions', icon: 'check' },
   { to: '/app/admin/fraud', label: 'Fraud', icon: 'shield' },
+  { to: '/app/admin/hold-queue', label: 'Hold queue', icon: 'clock' },
   { to: '/app/admin/ledger', label: 'Ledger', icon: 'file' },
   { to: '/app/admin/reconciliation', label: 'Reconciliation', icon: 'chart' },
   { to: '/app/admin/payouts', label: 'Payouts', icon: 'banknote' },
@@ -243,13 +245,13 @@ function RecoveryRedirect() {
   return null
 }
 
-/** Affiliate shell: team members never see Payouts or Postbacks in
+/** Affiliate shell: team members never see Payouts or Conversion alerts in
  *  navigation (design §3/§6) — the pages themselves also redirect a
  *  member who opens the URL directly. */
 function AffiliateLayout() {
   const { user } = useAuth()
   const nav = user?.teamContext
-    ? affiliateNav.filter((n) => n.to !== '/app/affiliate/payouts' && n.to !== '/app/affiliate/postbacks')
+    ? affiliateNav.filter((n) => n.to !== '/app/affiliate/payouts' && n.to !== '/app/affiliate/alerts')
     : affiliateNav
   // New-System Phase 1 (1.2): the in-app support chat rides on every
   // affiliate page — instant FAQ answers, tickets when a person is
@@ -334,7 +336,8 @@ export default function App() {
             <Route path="team" element={<AffiliateTeam />} />
             <Route path="tracking-links" element={<AffiliateTrackingLinks />} />
             <Route path="reports" element={<AffiliateReports />} />
-            <Route path="postbacks" element={<AffiliatePostbacks />} />
+            <Route path="alerts" element={<AffiliatePostbacks />} />
+            <Route path="postbacks" element={<Navigate to="/app/affiliate/alerts" replace />} />
             <Route path="earnings" element={<AffiliateEarnings />} />
             <Route path="payouts" element={<AffiliatePayouts />} />
             <Route path="profile" element={<AffiliateProfile />} />
@@ -361,6 +364,7 @@ export default function App() {
             <Route path="campaigns" element={<AdminCampaigns />} />
             <Route path="conversions" element={<AdminConversions />} />
             <Route path="fraud" element={<AdminFraud />} />
+            <Route path="hold-queue" element={<AdminHoldQueue />} />
             <Route path="ledger" element={<AdminLedger />} />
             <Route path="reconciliation" element={<AdminReconciliation />} />
             <Route path="payouts" element={<AdminPayouts />} />

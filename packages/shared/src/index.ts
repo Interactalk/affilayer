@@ -104,6 +104,13 @@ export interface Conversion {
   status: ConversionStatus;
   idempotencyKey: string;
   sub1?: string;
+  /** Phase 3.1 anti-fraud score (0–100) recorded at conversion time. */
+  fraudScore?: number;
+  /** Rule codes that fired, e.g. [{code: 'bot_user_agent', points: 40}]. */
+  fraudReasons?: FraudReason[];
+  /** True while the conversion sits in the admin hold queue: hidden
+   *  from the affiliate until an admin approves or declines it. */
+  held?: boolean;
   /** Provider-reported originals (e.g. Mobidea EUR amount + FX rate at
    *  record time). Written to conversions.metadata; the ledger stays USD. */
   metadata?: Record<string, unknown>;
@@ -549,6 +556,143 @@ export function detectFraudSignals(clicks: FraudClickInput[]): FraudSignal[] {
   }
 
   return signals;
+}
+
+/**
+ * Phase 3.1 — per-conversion anti-fraud scoring. ONE scorer, used by
+ * the Worker at record time (the score + hold flag are stored on the
+ * conversion row) and mirrored in the admin hold queue. It REUSES the
+ * thresholds the codebase already trusts instead of inventing new
+ * ones: the >10-clicks-per-IP-per-60s burst from detectFraudSignals,
+ * and the 5+/10+ in 60 minutes velocity steps from the auto-approval
+ * check (migration 035). A score >= FRAUD_HOLD_THRESHOLD holds the
+ * conversion: it stays pending, is hidden from the affiliate, and
+ * waits in the admin hold queue until a person approves or declines
+ * it. Scoring never auto-rejects — the same rule as the fraud-signals
+ * card — and no single weak signal can hold a conversion on its own.
+ *
+ * Rules (points):
+ * - bot_user_agent        +40  UA matches a known bot / headless /
+ *                              automation pattern (curl, wget, spiders,
+ *                              headless browsers, script libraries).
+ * - empty_user_agent      +25  no User-Agent at all.
+ * - ip_click_burst_60s    +30  >10 clicks from the click's IP in 60s
+ *                              (detectFraudSignals' burst, same window).
+ * - conversion_velocity   +30  5+ conversions from this affiliate in
+ *                              the last 60 minutes; +40 at 10+.
+ * - geo_mismatch          +30  click country not in the offer's
+ *                              allowed countries (when the offer lists
+ *                              any — an empty list is unrestricted).
+ * - device_mismatch       +20  click device not in the offer's
+ *                              allowed devices (same empty = open rule).
+ * - instant_conversion    +20  conversion <10s after the click —
+ *                              faster than a person can reach the
+ *                              offer and complete the action.
+ */
+export interface FraudReason {
+  code: string;
+  detail: string;
+  points: number;
+}
+
+export interface FraudScoreInput {
+  click: {
+    ip?: string;
+    userAgent?: string;
+    country?: string;
+    device?: string;
+    createdAt: string | Date;
+  };
+  offer: {
+    countries?: string[];
+    devices?: string[];
+  };
+  /** When the conversion was recorded (defaults to now). */
+  conversionAt?: string | Date;
+  /** Recent clicks (any offer/affiliate) for the IP-burst rule. */
+  recentClicks?: FraudClickInput[];
+  /** Recent conversions by THIS affiliate for the velocity rule. */
+  recentConversionsByAffiliate?: { createdAt: string | Date }[];
+}
+
+export interface FraudScore {
+  score: number;
+  held: boolean;
+  reasons: FraudReason[];
+}
+
+/** Score at or above this holds the conversion for admin review. */
+export const FRAUD_HOLD_THRESHOLD = 50;
+
+const BOT_UA_PATTERN =
+  /bot|crawler|spider|scraper|headless|phantomjs|puppeteer|playwright|selenium|curl|wget|python-requests|python-urllib|httpclient|java\/|go-http-client|libwww|ahrefs|semrush|mj12bot|yandexbot|bingbot|googlebot|facebookexternalhit|twitterbot|linkedinbot/i;
+
+export function scoreConversionFraud(input: FraudScoreInput): FraudScore {
+  const reasons: FraudReason[] = [];
+  const { click, offer } = input;
+  const conversionAt = new Date(input.conversionAt ?? Date.now()).getTime();
+
+  const ua = click.userAgent ?? '';
+  if (ua.trim() === '') {
+    reasons.push({ code: 'empty_user_agent', detail: 'Click carried no user agent.', points: 25 });
+  } else if (BOT_UA_PATTERN.test(ua)) {
+    reasons.push({ code: 'bot_user_agent', detail: 'User agent matches a bot or automation pattern.', points: 40 });
+  }
+
+  // IP burst: >10 clicks from this IP in any 60s window — the same
+  // rule detectFraudSignals applies to the click list. Reuse it so
+  // the two views can never disagree about what a burst is.
+  if (click.ip && input.recentClicks?.length) {
+    const signals = detectFraudSignals(
+      input.recentClicks.filter((c) => c.ip === click.ip),
+    );
+    const burst = signals.find((s) => s.type === 'high_click_rate_ip');
+    if (burst) {
+      reasons.push({
+        code: 'ip_click_burst_60s',
+        detail: `${burst.count ?? 0} clicks from this IP within 60 seconds.`,
+        points: 30,
+      });
+    }
+  }
+
+  // Conversion velocity: same 5+/10+ steps as migration 035's signup
+  // burst, applied to this affiliate's conversions in the last hour.
+  if (input.recentConversionsByAffiliate?.length) {
+    const hourAgo = conversionAt - 60 * 60 * 1000;
+    const recent = input.recentConversionsByAffiliate.filter(
+      (c) => new Date(c.createdAt).getTime() >= hourAgo,
+    ).length;
+    if (recent >= 10) {
+      reasons.push({ code: 'conversion_velocity', detail: `${recent} results from this account in the last 60 minutes.`, points: 40 });
+    } else if (recent >= 5) {
+      reasons.push({ code: 'conversion_velocity', detail: `${recent} results from this account in the last 60 minutes.`, points: 30 });
+    }
+  }
+
+  // GEO / device mismatch: only when the offer restricts the list.
+  if (click.country && offer.countries?.length && !offer.countries.includes(click.country)) {
+    reasons.push({ code: 'geo_mismatch', detail: `Click came from ${click.country}, which this offer does not accept.`, points: 30 });
+  }
+  if (click.device && offer.devices?.length && !offer.devices.includes(click.device)) {
+    reasons.push({ code: 'device_mismatch', detail: `Click came from a ${click.device} device, which this offer does not accept.`, points: 20 });
+  }
+
+  // Instant conversion: under 10 seconds from click to result.
+  const clickAt = new Date(click.createdAt).getTime();
+  if (!Number.isNaN(clickAt) && conversionAt - clickAt >= 0 && conversionAt - clickAt < 10_000) {
+    reasons.push({
+      code: 'instant_conversion',
+      detail: 'Result arrived under 10 seconds after the click.',
+      points: 20,
+    });
+  }
+
+  const score = Math.min(
+    100,
+    reasons.reduce((sum, r) => sum + r.points, 0),
+  );
+  return { score, held: score >= FRAUD_HOLD_THRESHOLD, reasons };
 }
 
 /**

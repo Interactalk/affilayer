@@ -207,7 +207,7 @@ export function SupportChat() {
               <div className="space-y-2 border-b border-slate-100 pb-3">
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Your conversation with the team</p>
                 {thread.map((m) => (
-                  <p key={m.id} className={`rounded-lg px-3 py-2 text-sm ${m.sender === 'admin' ? 'bg-sky-50 text-slate-800' : 'bg-slate-100 text-slate-800'}`}>
+                  <p key={m.id} className={`rounded-lg px-3 py-2 text-sm ${m.sender === 'admin' ? 'bg-amber-50 text-slate-800' : 'bg-slate-100 text-slate-800'}`}>
                     <span className="font-semibold">{m.sender === 'admin' ? 'Team: ' : 'You: '}</span>{m.body}
                   </p>
                 ))}
