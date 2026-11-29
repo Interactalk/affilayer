@@ -142,7 +142,7 @@ const HOWTO = {
   '@type': 'HowTo',
   name: 'How AffiLayer works',
   description:
-    'Create an account, get approved, publish or promote offers, track clicks, review conversions, and get paid — manual, admin-approved, Net30 by default.',
+    'Create an account, get approved, publish or promote offers, track clicks, review conversions, and get paid — manual, admin-approved, paid weekly (some offers take up to a month), Net30 by default.',
   inLanguage: 'en',
   step: [
     { '@type': 'HowToStep', name: '1. Create an account', text: 'Register as an advertiser or an affiliate and complete onboarding: profile, traffic source, vertical, GEO, volume and payment profile.' },
@@ -150,7 +150,7 @@ const HOWTO = {
     { '@type': 'HowToStep', name: '3. Offers and links', text: 'Advertisers publish offers. Affiliates apply where required, then generate a tracking link — or use a SmartLink for mixed traffic.' },
     { '@type': 'HowToStep', name: '4. Clicks are tracked', text: 'A visitor clicking a tracking link is sent to the offer page. The click is counted as yours.' },
     { '@type': 'HowToStep', name: '5. Conversions are attributed', text: 'When a visitor buys or registers, the sale is linked to your link and recorded as pending.' },
-    { '@type': 'HowToStep', name: '6. Review and payout', text: 'Conversions are approved, rejected or reversed by review. Approved commissions enter the ledger and become payable; payouts are manual and admin-approved, Net30 by default.' },
+    { '@type': 'HowToStep', name: '6. Review and payout', text: 'Conversions are approved, rejected or reversed by review. Approved commissions enter the ledger and become payable; payouts are manual and admin-approved, paid weekly, Net30 by default. VPN and software offers can take up to a month after they become payable.' },
   ],
 }
 
@@ -227,13 +227,13 @@ const PAGES: Record<string, SeoMeta> = {
   '/how-it-works': {
     title: 'How AffiLayer Works | From Signup to Payout',
     description:
-      'Create an account, get approved, publish or promote offers, track clicks, review conversions, and get paid — manual, admin-approved, Net30 by default.',
+      'Create an account, get approved, publish or promote offers, track clicks, review conversions, and get paid — manual, admin-approved, paid weekly (some offers take up to a month), Net30 by default.',
     jsonLd: [webPage('/how-it-works', 'How AffiLayer works', 'How AffiLayer works, from signup to payout.'), HOWTO, faqLd(PAGE_FAQS.how)],
   },
   '/faq': {
     title: 'FAQ | AffiLayer CPA Affiliate Network',
     description:
-      'Straight answers about joining AffiLayer, running traffic, SmartLink, and getting paid. Manual admin-approved payouts, Net30 by default.',
+      'Straight answers about joining AffiLayer, running traffic, SmartLink, and getting paid. Manual admin-approved payouts, $50 minimum, paid weekly (some offers take up to a month), Net30 by default.',
     jsonLd: [webPage('/faq', 'Frequently asked questions', 'Frequently asked questions about AffiLayer.'), FAQ_JSONLD],
   },
   '/geo': {
@@ -317,7 +317,7 @@ const PAGES: Record<string, SeoMeta> = {
   '/offers': {
     title: 'Live CPA Offers | AffiLayer — Real Rates, No Login Needed',
     description:
-      'AffiLayer’s live offer catalogue: NordVPN, Surfshark, NordPass, Sucuri and NOWPayments, with the real affiliate rate on each. USDT or bank transfer payouts, $50 minimum, Net-30.',
+      'AffiLayer’s live offer catalogue: NordVPN, Surfshark, NordPass, Sucuri and NOWPayments, with the real affiliate rate on each. USDT or bank transfer payouts, $50 minimum, paid weekly (some offers take up to a month), Net-30.',
     jsonLd: webPage('/offers', 'AffiLayer live offers', 'AffiLayer’s live offer catalogue with the real affiliate rate on every offer.'),
   },
   '/trust': {
@@ -475,13 +475,13 @@ const LOCALIZED_SEO: Record<string, Partial<Record<'es' | 'pt', SeoMeta>>> = {
     es: {
       title: 'Cómo funciona AffiLayer | Del registro al pago',
       description:
-        'Crea una cuenta, obtén la aprobación, publica o promociona ofertas, sigue los clics, revisa las conversiones y cobra: manual, aprobado por un administrador, Net30 por defecto.',
+        'Crea una cuenta, obtén la aprobación, publica o promociona ofertas, sigue los clics, revisa las conversiones y cobra: manual, aprobado por un administrador, pago semanal (algunas ofertas tardan hasta un mes), Net30 por defecto.',
       jsonLd: [webPage('/es/how-it-works', 'Cómo funciona AffiLayer', 'Cómo funciona AffiLayer, del registro al pago.', 'es'), faqLd(PAGE_FAQS_LOCALIZED.es.how)],
     },
     pt: {
       title: 'Como funciona a AffiLayer | Do cadastro ao pagamento',
       description:
-        'Crie uma conta, obtenha aprovação, publique ou promova ofertas, acompanhe os cliques, revise as conversões e receba: manual, aprovado por um administrador, Net30 por padrão.',
+        'Crie uma conta, obtenha aprovação, publique ou promova ofertas, acompanhe os cliques, revise as conversões e receba: manual, aprovado por um administrador, pagamento semanal (algumas ofertas levam até um mês), Net30 por padrão.',
       jsonLd: [webPage('/pt/how-it-works', 'Como funciona a AffiLayer', 'Como funciona a AffiLayer, do cadastro ao pagamento.', 'pt'), faqLd(PAGE_FAQS_LOCALIZED.pt.how)],
     },
   },
@@ -561,9 +561,9 @@ function geoCountryMeta(path: string, locale: Locale): SeoMeta | null {
     pt: `Rede de afiliados CPA em ${name} | AffiLayer`,
   }
   const descs: Record<Locale, string> = {
-    en: `Run CPA offers in ${name} with AffiLayer: full-funnel tracking, an auditable commission ledger and manual Net30 payouts.`,
-    es: `Promociona ofertas CPA en ${name} con AffiLayer: seguimiento completo, libro contable auditable y pagos manuales Net30.`,
-    pt: `Promova ofertas de CPA em ${name} com a AffiLayer: rastreamento completo, livro-razão auditável e pagamentos manuais Net30.`,
+    en: `Run CPA offers in ${name} with AffiLayer: full-funnel tracking, an auditable commission ledger and manual weekly payouts, Net-30 (some offers take up to a month).`,
+    es: `Promociona ofertas CPA en ${name} con AffiLayer: seguimiento completo, libro contable auditable y pagos manuales semanales, Net30 (algunas ofertas tardan hasta un mes).`,
+    pt: `Promova ofertas de CPA em ${name} com a AffiLayer: rastreamento completo, livro-razão auditável e pagamentos manuais semanais, Net30 (algumas ofertas levam até um mês).`,
   }
   const d = DICT[locale]
   /** Spanish Finance pages (es/mx/ar) take their title, description and

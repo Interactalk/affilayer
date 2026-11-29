@@ -8,6 +8,7 @@ import type { IconName } from '../components/icons'
 import { BarChart, LineChart } from '../components/charts'
 import { useAuth } from '../lib/auth'
 import { acceptTeamInvite, addDomain, addIntegration, applyToOffer, cancelTeamInvite, conversionCommission, createApiKey, createTelegramLinkCode, createTicket, declineTeamInvite, deleteDomain, deleteIntegration, deletePostbackConfig, deleteSavedReportFilter, getAllDocumentRequests, getAnnouncements, getApiKeys, getBankDetails, getClicks, getCompetitionLeaderboard, getCompetitions, getConversions, getLedgerEntries, getMyAffiliateProfile, getMyDocumentRequests, getMyDomains, getMyIntegrations, getMyOfferApplications, getMyPendingInvites, getMyPostbackConfigs, getMyReferrals, getMyTeamInvites, getMyTeamMembers, getNpPayouts, getOfferClickCounts, getOfferHumanStats, getOffers, getOpsSwitch, getPayouts, getReferralRateStatus, getSavedReportFilters, getStats, getTelegramLinkStatus, getTickets, isHumanClick, isRealResult, inviteTeamMember, leaveTeam, offerCommissionLabel, offerHeadline, offerPayoutBadge, offerPayoutLabel, offerPayoutPlain, removeTeamMember, requestPayout, resultNoun, revokeApiKey, saveBankDetails, savePostbackConfig, savePayoutWallet, saveReportFilter, setPostbackConfigActive, sumCommissions, testPostbackConfig } from '../lib/data'
+import { offerPayoutSpeed } from '../lib/payout-speed'
 import { getMyLinkDelivery } from '../lib/data'
 import type { Announcement, ApiKey, Competition, KycDocumentRequest, LeaderboardRow, OfferApplication, OfferHumanStats, PostbackConfig, ReferralRow, ReportFilters, SavedReportFilter, TeamInvite, TeamMember, TrackingDomain, TrafficIntegration } from '../lib/data'
 import type { LinkDelivery } from '../lib/data'
@@ -394,8 +395,8 @@ export function AffiliateDashboard() {
         </div>
         <p className="mt-2 text-sm text-slate-600">
           {balance === 0
-            ? 'This counts the commission from your approved results only. It is $0 because no result has been approved yet. Make a tracking link, share it, and your approved results will add up here — once it reaches $50 you can request a payout, paid monthly (Net-30).'
-            : 'This counts the commission from your approved results only. You can request a payout once it reaches $50; payouts go out monthly (Net-30), by USDT or bank transfer.'}
+            ? 'This counts the commission from your approved results only. It is $0 because no result has been approved yet. Make a tracking link, share it, and your approved results will add up here — once it reaches $50 you can request a payout, paid weekly (Net-30). VPN and software offers can take up to a month after they become payable.'
+            : 'This counts the commission from your approved results only. You can request a payout once it reaches $50; payouts go out weekly (Net-30), by USDT or bank transfer. VPN and software offers can take up to a month after they become payable.'}
         </p>
         {balance === 0 && (
           <Link to="/app/affiliate/tracking-links" className="mt-2 inline-block text-sm font-semibold text-amber-700">Make a tracking link →</Link>
@@ -484,7 +485,7 @@ export function AffiliateGuide() {
     },
     {
       title: 'Get paid',
-      text: 'When your approved balance reaches $50, request a payout on the Payouts page — in USDT (TRC20) or by bank transfer. Approved money becomes payable 30 days after the end of the month it was approved in — that is what Net-30 means. Until 25 February 2027, you keep 100% of the payout.',
+      text: 'When your approved balance reaches $50, request a payout on the Payouts page — in USDT (TRC20) or by bank transfer. Payouts go out weekly. VPN and software offers can take up to a month after they become payable. Approved money becomes payable 30 days after the end of the month it was approved in — that is what Net-30 means. Until 25 February 2027, you keep 100% of the payout.',
       to: '/app/affiliate/payouts',
       link: 'Request a payout',
     },
@@ -618,7 +619,7 @@ export function AffiliateNewcomerPack() {
         <p className="text-sm leading-relaxed text-slate-600">
           AffiLayer is a network that connects you with offers to promote — VPNs, security tools, payment services and more.
           You share a tracking link, people click it, and when they buy or sign up you earn a commission. Payouts are $50 minimum,
-          in USDT (TRC20) or by bank transfer, paid monthly (Net-30). This pack is your first week, in order.
+          in USDT (TRC20) or by bank transfer, paid weekly (Net-30). VPN and software offers can take up to a month after they become payable. This pack is your first week, in order.
         </p>
         {isMember && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">You are on a team — your team head handles approval and payouts. Your steps are the same, but your links use the team's code and earnings go to the team.</p>}
       </Card>
@@ -651,7 +652,7 @@ export function AffiliateNewcomerPack() {
       </Card>
       <Card title="When do I get paid?">
         <p className="text-sm leading-relaxed text-slate-600">
-          When your approved balance reaches $50, request a payout on the Payouts page. Approved money becomes payable 30 days
+          When your approved balance reaches $50, request a payout on the Payouts page. Payouts go out weekly. VPN and software offers can take up to a month after they become payable. Approved money becomes payable 30 days
           after the end of the month it was approved in — that is Net-30. Until 25 February 2027 you earn the full rate on every offer.
         </p>
         <div className="mt-3 flex flex-wrap gap-3">
@@ -950,7 +951,7 @@ export function AffiliateOffers() {
       {gamblingActive.length > 0 && gamblingCode && (
         <Card title="Gambling Smartlink">
           <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{GAMBLING_SMARTLINK_LINE}</p>
-          <p className="mt-2 text-sm text-slate-600">You earn 22.5%–45% of net revenue, depending on the brand. Paid in USDT (TRC20) once your approved balance reaches $50, Net-30.</p>
+          <p className="mt-2 text-sm text-slate-600">You earn 22.5%–45% of net revenue, depending on the brand. Paid in USDT (TRC20) once your approved balance reaches $50, Net-30. Gambling payouts can take up to a month after they become payable.</p>
           {live ? (
             <>
               <p className="mt-3 break-all rounded-lg bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900">{smartLink(gamblingCode, GAMBLING_SMARTLINK_CODE)}</p>
@@ -1324,7 +1325,7 @@ export function AffiliateOfferDetail() {
         <span className="font-semibold text-slate-900">How you earn: </span>
         {isMember
           ? 'Share your tracking link. When a visitor buys or registers through it, the sale counts for your team and shows in your reports. Payouts go to your team head.'
-          : 'Share your tracking link. When a visitor buys or registers through it, the sale counts as yours and shows in your reports. You get paid in USDT (TRC20) once your approved balance reaches $50, Net-30.'}
+          : `Share your tracking link. When a visitor buys or registers through it, the sale counts as yours and shows in your reports. You get paid ${offerPayoutSpeed(offer.landingUrl) === 'weekly' ? 'weekly ' : ''}in USDT (TRC20) once your approved balance reaches $50, Net-30.${offerPayoutSpeed(offer.landingUrl) === 'weekly' ? '' : ' This offer can take up to a month after it becomes payable, because the advertiser pays us late.'}`}
       </div>
       <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
         <div><dt className="text-slate-500">Category</dt><dd>{offerCategory(offer).label}</dd></div>
@@ -2085,9 +2086,16 @@ export function AffiliatePayouts() {
   // M-05: the payoutable balance is ledger commission — summing
   // conversion payout would let a CPS affiliate request up to 10x
   // their real balance (sale value instead of commission).
-  const approvedBalance = sumCommissions(
-    conversions.filter((c) => c.affiliateId === user?.id && c.status === 'approved'),
-    ledger, offers)
+  // Per-provider settlement (29 Nov 2026): the approved balance splits
+  // by how fast the money reaches us — weekly for the fast providers,
+  // up to a month for CJ-sourced and unverified offers
+  // (offerPayoutSpeed, lib/payout-speed.ts). The total is the sum of
+  // the two rounded buckets, so the breakdown always adds up.
+  const approvedMine = conversions.filter((c) => c.affiliateId === user?.id && c.status === 'approved')
+  const offerById = new Map(offers.map((o) => [o.id, o]))
+  const weeklyBalance = sumCommissions(approvedMine.filter((c) => offerPayoutSpeed(offerById.get(c.offerId)?.landingUrl) === 'weekly'), ledger, offers)
+  const slowBalance = sumCommissions(approvedMine.filter((c) => offerPayoutSpeed(offerById.get(c.offerId)?.landingUrl) !== 'weekly'), ledger, offers)
+  const approvedBalance = Math.round((weeklyBalance + slowBalance) * 100) / 100
   const bankValid = (d: BankDetails): string | null => {
     if (!d.accountHolder?.trim()) return 'Enter the account holder name.'
     if (!d.bankName?.trim()) return 'Enter the bank name.'
@@ -2159,11 +2167,14 @@ export function AffiliatePayouts() {
   if (user?.teamContext) return <Navigate to="/app/affiliate" replace state={{ notice: 'Payouts are handled by your team head.' }} />
   return (
     <div className="space-y-4">
-      <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">How you get paid: in USDT on TRON (TRC20), to the wallet below — or by bank transfer, which we pay by hand after checking your details. Minimum payout ${settings.minPayout.toFixed(2)}. Approved money becomes payable 30 days after the end of the month it was approved.</p>
+      <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">How you get paid: in USDT on TRON (TRC20), to the wallet below — or by bank transfer, which we pay by hand after checking your details. Minimum payout ${settings.minPayout.toFixed(2)}. Payouts go out weekly after review. VPN and software offers can take up to a month after they become payable, because the advertiser pays us late. Approved money becomes payable 30 days after the end of the month it was approved (Net-30).</p>
       <div className="grid gap-4 sm:grid-cols-2">
         <Stat label="Approved balance" icon="banknote" value={`$${approvedBalance.toFixed(2)}`} sub="Money from approved results — this is what you can withdraw" />
         <Stat label="Minimum payout" icon="banknote" value={`$${settings.minPayout.toFixed(2)} ${settings.defaultCurrency}`} sub="You can withdraw once your approved balance reaches this" />
       </div>
+      {approvedBalance > 0 && (
+        <p className="text-sm text-slate-600">Of your ${approvedBalance.toFixed(2)} approved balance, ${weeklyBalance.toFixed(2)} is paid weekly and ${slowBalance.toFixed(2)} can take up to a month after it becomes payable (VPN and software offers — the advertiser pays us late).</p>
+      )}
       {(
         <Card title="Payout wallet (crypto)">
           <form onSubmit={saveWallet} className="flex gap-2">
@@ -2210,7 +2221,7 @@ export function AffiliatePayouts() {
         </form>
         {error && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         {requested && <p className="mt-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">Payout request submitted for review.</p>}
-        <p className="mt-3 text-xs text-slate-400">Payouts are calculated from approved commissions in the ledger and paid in USDT (TRC20) or by bank transfer. Approved commissions become payable Net-30 — 30 days after the end of the month in which they were approved. Requests are reviewed by the network admin.</p>
+        <p className="mt-3 text-xs text-slate-400">Payouts are calculated from approved commissions in the ledger and paid in USDT (TRC20) or by bank transfer. Approved commissions become payable Net-30 — 30 days after the end of the month in which they were approved. Requests are reviewed by the network admin and paid weekly — VPN and software offers can take up to a month after they become payable.</p>
       </Card>
       <Card title="Payout history">
         {mine.length === 0 ? <><Empty text="No payouts yet." /><p className="text-center text-sm text-slate-500">Once your approved balance reaches ${settings.minPayout.toFixed(2)} and your wallet above is saved, you can request your first payout.</p></> : (
@@ -2383,7 +2394,7 @@ export function AffiliateFaq() {
         <p className="text-sm leading-relaxed text-slate-600">
           Payouts are manual and admin-approved. Approved commissions become payable 30 days after the end of the
           month they were approved in — that is Net-30. Once your payable balance passes $50, request a payout
-          from the Payouts page, in USDT (TRC20) or by bank transfer. AffiLayer charges no fee on either method.
+          from the Payouts page, in USDT (TRC20) or by bank transfer. Payouts go out weekly. VPN and software offers can take up to a month after they become payable. AffiLayer charges no fee on either method.
         </p>
         <div className="mt-3 flex flex-wrap gap-3">
           <Link to="/app/affiliate/payouts" className={`${btnCls} inline-block`}>Go to Payouts →</Link>

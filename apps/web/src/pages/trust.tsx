@@ -189,8 +189,9 @@ export function Trust() {
             never be paid twice.
           </p>
           <p>
-            Affiliates are paid on the published terms — Net-30, in USDT or by bank transfer — and advertisers pay
-            only for conversions they have reviewed.
+            Affiliates are paid on the published terms — $50 minimum, paid weekly, Net-30, in USDT or by bank transfer — and advertisers pay
+            only for conversions they have reviewed. VPN and software offers can take up to a month after they become payable, because the
+            advertiser pays us late.
           </p>
         </div>
       </section>

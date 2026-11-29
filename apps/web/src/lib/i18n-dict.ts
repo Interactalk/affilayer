@@ -38,7 +38,7 @@ const en = {
 
   'trust.operated': 'Operated by MarketSync Global LLC, New Mexico, USA',
   'trust.review': 'Applications reviewed by our team',
-  'trust.payouts': 'Payouts manual and admin-approved, Net30 by default',
+  'trust.payouts': 'Payouts manual and admin-approved — $50 minimum, paid weekly (some offers take up to a month), Net30 by default',
   'trust.ledger': 'Every commission written to an append-only ledger',
 
   'home.eyebrow': 'A global CPA network — open for business',
@@ -76,7 +76,7 @@ const en = {
   'benefit.3.t': 'Full-funnel tracking',
   'benefit.3.d': 'Every click is counted as yours, with country, device, referrer and your sub-parameters, and stays linked to its sale.',
   'benefit.4.t': 'Reviewed payouts',
-  'benefit.4.d': 'Conversions move through pending, approved, rejected or reversed with a record of each change. Payouts are manual and admin-approved — never automatic, never guessed.',
+  'benefit.4.d': 'Conversions move through pending, approved, rejected or reversed with a record of each change. Payouts are manual and admin-approved — never automatic, never guessed. They go out weekly once your balance passes $50. VPN and software offers can take up to a month after they become payable.',
   'benefit.5.t': 'Wide GEO range',
   'benefit.5.d': 'Offers by vertical, country, device and payout model across 195 country pages, with per-offer GEO targeting so you only promote where the advertiser actually wants traffic.',
   'benefit.6.t': 'Dedicated support',
@@ -116,7 +116,7 @@ const en = {
   'aff.card.4.t': 'Follow your numbers',
   'aff.card.4.d': 'Reports break clicks and conversions down by date, offer, country, device and source.',
   'aff.card.5.t': 'Get paid from the ledger',
-  'aff.card.5.d': 'Earnings are calculated from approved conversions in the commission ledger. Request a payout when your balance is payable. Payouts are manual and admin-approved, Net30 by default.',
+  'aff.card.5.d': 'Earnings are calculated from approved conversions in the commission ledger. Request a payout when your balance is payable. Payouts are manual and admin-approved, paid weekly, Net30 by default. VPN and software offers can take up to a month after they become payable.',
   'aff.funnel.heading': 'Your path to your first payout',
   'aff.funnel.1.t': 'Create account',
   'aff.funnel.1.d': 'Register as an affiliate and complete onboarding.',
@@ -143,7 +143,7 @@ const en = {
   'aff.balance.3.t': 'Save your USDT wallet',
   'aff.balance.3.d': 'Add a USDT (TRC20) address on the Payouts page. We check it before it is saved.',
   'aff.balance.4.t': 'Request a withdrawal',
-  'aff.balance.4.d': 'Request a payout of your approved balance. Requests are reviewed by the network and paid in USDT or by bank transfer — Net30 under the Terms.',
+  'aff.balance.4.d': 'Request a payout of your approved balance. Requests are reviewed by the network and paid weekly in USDT or by bank transfer — Net30 under the Terms. VPN and software offers can take up to a month after they become payable.',
   'aff.balance.cta': 'Open payouts',
 
   'adv.h1a': 'For',
@@ -196,7 +196,7 @@ const en = {
   'how.step.5.t': '5. Conversions are attributed',
   'how.step.5.d': 'When a visitor buys or registers, the sale is linked to your link and recorded as pending.',
   'how.step.6.t': '6. Review and payout',
-  'how.step.6.d': 'Conversions are approved, rejected or reversed by review. Approved commissions enter the ledger and become payable; payouts are manual and admin-approved, Net30 by default.',
+  'how.step.6.d': 'Conversions are approved, rejected or reversed by review. Approved commissions enter the ledger and become payable; payouts are manual and admin-approved, paid weekly, Net30 by default. VPN and software offers can take up to a month after they become payable.',
   'how.register': 'Create an account',
 
   'geo.index.title': 'CPA affiliate network, country by country',
@@ -225,7 +225,7 @@ const en = {
   'geo.qa.2.q': 'Which offers can I run in {country}?',
   'geo.qa.2.a': 'Each offer states the countries it accepts up front, so you only promote where the advertiser wants traffic. Use the offer filters by country, vertical, device and payout model to find what fits.',
   'geo.qa.3.q': 'How do payouts work in {country}?',
-  'geo.qa.3.a': 'Payouts are manual and admin-approved, Net30 by default — the same schedule in every country. Approved commissions enter the ledger and become payable; payout methods and minimum thresholds are shown in your dashboard.',
+  'geo.qa.3.a': 'Payouts are manual and admin-approved, paid weekly, Net30 by default — the same schedule in every country. VPN and software offers can take up to a month after they become payable. Approved commissions enter the ledger and become payable; the minimum payout is $50, paid in USDT (TRC20) or by bank transfer.',
   'geo.faq.1.q': 'Which countries can join AffiLayer?',
   'geo.faq.1.a': 'Affiliates and advertisers worldwide can apply — there is no restricted country list. Every application is reviewed by our team.',
   'geo.faq.2.q': 'Do payouts work the same in every country?',
@@ -293,7 +293,7 @@ const en = {
   'adv.hl.3': 'Review every attributed conversion before it becomes payable.',
   'how.hl.1': 'Six steps, nothing hidden: account, approval, offers, clicks, attribution, payout.',
   'how.hl.2': 'Every click is counted as yours and stays linked to its sale.',
-  'how.hl.3': 'Payouts are manual and admin-approved, Net30 by default.',
+  'how.hl.3': 'Payouts are manual and admin-approved — $50 minimum, paid weekly (some offers take up to a month), Net30 by default.',
 } as const
 
 export type DictKey = keyof typeof en
@@ -332,7 +332,7 @@ const es: Record<DictKey, string> = {
 
   'trust.operated': 'Operada por MarketSync Global LLC, Nuevo México, EE. UU.',
   'trust.review': 'Nuestro equipo revisa las solicitudes',
-  'trust.payouts': 'Pagos manuales y aprobados por un administrador, Net30 por defecto',
+  'trust.payouts': 'Pagos manuales y aprobados por un administrador — mínimo $50, pago semanal (algunas ofertas tardan hasta un mes), Net30 por defecto',
   'trust.ledger': 'Cada comisión queda escrita en un libro contable de solo anexión',
 
   'home.eyebrow': 'Una red CPA global — abierta',
@@ -370,7 +370,7 @@ const es: Record<DictKey, string> = {
   'benefit.3.t': 'Seguimiento completo',
   'benefit.3.d': 'Cada clic cuenta como tuyo, con país, dispositivo, origen y tus subparámetros, y se mantiene vinculado a su venta.',
   'benefit.4.t': 'Pagos revisados',
-  'benefit.4.d': 'Las conversiones pasan por pendiente, aprobada, rechazada o revertida, con registro de cada cambio. Los pagos son manuales y aprobados por un administrador: nunca automáticos, nunca estimados.',
+  'benefit.4.d': 'Las conversiones pasan por pendiente, aprobada, rechazada o revertida, con registro de cada cambio. Los pagos son manuales y aprobados por un administrador: nunca automáticos, nunca estimados. Se pagan semanalmente cuando tu saldo supera los $50. Las ofertas de VPN y software pueden tardar hasta un mes después de volverse pagaderas.',
   'benefit.5.t': 'Amplia cobertura geográfica',
   'benefit.5.d': 'Ofertas por vertical, país, dispositivo y modelo de pago en 195 páginas de países, con segmentación por país en cada oferta, para que solo promociones donde el anunciante realmente quiere tráfico.',
   'benefit.6.t': 'Soporte dedicado',
@@ -410,7 +410,7 @@ const es: Record<DictKey, string> = {
   'aff.card.4.t': 'Sigue tus números',
   'aff.card.4.d': 'Los informes desglosan clics y conversiones por fecha, oferta, país, dispositivo y fuente.',
   'aff.card.5.t': 'Cobra desde el libro contable',
-  'aff.card.5.d': 'Las ganancias se calculan a partir de las conversiones aprobadas en el libro contable de comisiones. Solicita un pago cuando tu saldo sea pagadero. Los pagos son manuales y aprobados por un administrador, Net30 por defecto.',
+  'aff.card.5.d': 'Las ganancias se calculan a partir de las conversiones aprobadas en el libro contable de comisiones. Solicita un pago cuando tu saldo sea pagadero. Los pagos son manuales y aprobados por un administrador, pagados semanalmente, Net30 por defecto. Las ofertas de VPN y software pueden tardar hasta un mes después de volverse pagaderas.',
   'aff.funnel.heading': 'Tu camino hacia tu primer pago',
   'aff.funnel.1.t': 'Crear cuenta',
   'aff.funnel.1.d': 'Regístrate como afiliado y completa la incorporación.',
@@ -437,7 +437,7 @@ const es: Record<DictKey, string> = {
   'aff.balance.3.t': 'Guarda tu billetera USDT',
   'aff.balance.3.d': 'Añade una dirección USDT (TRC20) en la página de Pagos. La comprobamos antes de guardarse.',
   'aff.balance.4.t': 'Solicita un retiro',
-  'aff.balance.4.d': 'Solicita el pago de tu saldo aprobado. Las solicitudes las revisa la red y se pagan en USDT o por transferencia bancaria: Net30 según los Términos.',
+  'aff.balance.4.d': 'Solicita el pago de tu saldo aprobado. Las solicitudes las revisa la red y se pagan semanalmente en USDT o por transferencia bancaria: Net30 según los Términos. Las ofertas de VPN y software pueden tardar hasta un mes después de volverse pagaderas.',
   'aff.balance.cta': 'Abrir pagos',
 
   'adv.h1a': 'Para',
@@ -490,7 +490,7 @@ const es: Record<DictKey, string> = {
   'how.step.5.t': '5. Las conversiones se atribuyen',
   'how.step.5.d': 'Cuando un visitante compra o se registra, la venta se vincula a tu enlace y se registra como pendiente.',
   'how.step.6.t': '6. Revisión y pago',
-  'how.step.6.d': 'Las conversiones se aprueban, rechazan o revierten tras la revisión. Las comisiones aprobadas entran en el libro contable y se vuelven pagaderas; los pagos son manuales y aprobados por un administrador, Net30 por defecto.',
+  'how.step.6.d': 'Las conversiones se aprueban, rechazan o revierten tras la revisión. Las comisiones aprobadas entran en el libro contable y se vuelven pagaderas; los pagos son manuales y aprobados por un administrador, pagados semanalmente, Net30 por defecto. Las ofertas de VPN y software pueden tardar hasta un mes después de volverse pagaderas.',
   'how.register': 'Crear una cuenta',
 
   'geo.index.title': 'Red de afiliados CPA, país por país',
@@ -519,7 +519,7 @@ const es: Record<DictKey, string> = {
   'geo.qa.2.q': '¿Qué ofertas puedo promocionar en {country}?',
   'geo.qa.2.a': 'Cada oferta indica desde el principio los países que acepta, así que solo promocionas donde el anunciante quiere tráfico. Usa los filtros por país, vertical, dispositivo y modelo de pago para encontrar lo que te conviene.',
   'geo.qa.3.q': '¿Cómo funcionan los pagos en {country}?',
-  'geo.qa.3.a': 'Los pagos son manuales y aprobados por un administrador, Net30 por defecto: el mismo calendario en todos los países. Las comisiones aprobadas entran en el libro contable y se vuelven pagaderas; los métodos y mínimos de pago se muestran en tu panel.',
+  'geo.qa.3.a': 'Los pagos son manuales y aprobados por un administrador, pagados semanalmente, Net30 por defecto: el mismo calendario en todos los países. Las ofertas de VPN y software pueden tardar hasta un mes después de volverse pagaderas. Las comisiones aprobadas entran en el libro contable y se vuelven pagaderas; el pago mínimo es de $50, en USDT (TRC20) o por transferencia bancaria.',
   'geo.faq.1.q': '¿Qué países pueden unirse a AffiLayer?',
   'geo.faq.1.a': 'Afiliados y anunciantes de todo el mundo pueden solicitarlo: no hay una lista de países restringidos. Nuestro equipo revisa cada solicitud.',
   'geo.faq.2.q': '¿Los pagos funcionan igual en todos los países?',
@@ -586,7 +586,7 @@ const es: Record<DictKey, string> = {
   'adv.hl.3': 'Revisa cada conversión atribuida antes de que se vuelva pagadera.',
   'how.hl.1': 'Seis pasos, nada oculto: cuenta, aprobación, ofertas, clics, atribución y pago.',
   'how.hl.2': 'Cada clic cuenta como tuyo y se mantiene vinculado a su venta.',
-  'how.hl.3': 'Los pagos son manuales y aprobados por un administrador, Net30 por defecto.',
+  'how.hl.3': 'Los pagos son manuales y aprobados por un administrador — mínimo $50, pago semanal (algunas ofertas tardan hasta un mes), Net30 por defecto.',
 }
 
 const pt: Record<DictKey, string> = {
@@ -623,7 +623,7 @@ const pt: Record<DictKey, string> = {
 
   'trust.operated': 'Operada por MarketSync Global LLC, Novo México, EUA',
   'trust.review': 'Nossa equipe analisa as inscrições',
-  'trust.payouts': 'Pagamentos manuais e aprovados por um administrador, Net30 por padrão',
+  'trust.payouts': 'Pagamentos manuais e aprovados por um administrador — mínimo $50, pagamento semanal (algumas ofertas levam até um mês), Net30 por padrão',
   'trust.ledger': 'Cada comissão registrada em um livro-razão append-only',
 
   'home.eyebrow': 'Uma rede CPA global — aberta',
@@ -661,7 +661,7 @@ const pt: Record<DictKey, string> = {
   'benefit.3.t': 'Rastreamento completo',
   'benefit.3.d': 'Cada clique conta como seu, com país, dispositivo, origem e seus subparâmetros, e permanece vinculado à sua venda.',
   'benefit.4.t': 'Pagamentos revisados',
-  'benefit.4.d': 'As conversões passam por pendente, aprovada, rejeitada ou revertida, com registro de cada mudança. Os pagamentos são manuais e aprovados por um administrador — nunca automáticos, nunca estimados.',
+  'benefit.4.d': 'As conversões passam por pendente, aprovada, rejeitada ou revertida, com registro de cada mudança. Os pagamentos são manuais e aprovados por um administrador — nunca automáticos, nunca estimados. São pagos semanalmente quando seu saldo passa de $50. Ofertas de VPN e software podem levar até um mês depois de se tornarem pagáveis.',
   'benefit.5.t': 'Ampla cobertura geográfica',
   'benefit.5.d': 'Ofertas por vertical, país, dispositivo e modelo de pagamento em 195 páginas de países, com segmentação por país em cada oferta, para que você só promova onde o anunciante realmente deseja tráfego.',
   'benefit.6.t': 'Suporte dedicado',
@@ -701,7 +701,7 @@ const pt: Record<DictKey, string> = {
   'aff.card.4.t': 'Acompanhe seus números',
   'aff.card.4.d': 'Os relatórios detalham cliques e conversões por data, oferta, país, dispositivo e fonte.',
   'aff.card.5.t': 'Receba pelo livro-razão',
-  'aff.card.5.d': 'Os ganhos são calculados a partir das conversões aprovadas no livro-razão de comissões. Solicite um pagamento quando seu saldo estiver pagável. Os pagamentos são manuais e aprovados por um administrador, Net30 por padrão.',
+  'aff.card.5.d': 'Os ganhos são calculados a partir das conversões aprovadas no livro-razão de comissões. Solicite um pagamento quando seu saldo estiver pagável. Os pagamentos são manuais e aprovados por um administrador, pagos semanalmente, Net30 por padrão. Ofertas de VPN e software podem levar até um mês depois de se tornarem pagáveis.',
   'aff.funnel.heading': 'Seu caminho até o primeiro pagamento',
   'aff.funnel.1.t': 'Criar conta',
   'aff.funnel.1.d': 'Cadastre-se como afiliado e conclua a integração.',
@@ -728,7 +728,7 @@ const pt: Record<DictKey, string> = {
   'aff.balance.3.t': 'Guarde a sua carteira USDT',
   'aff.balance.3.d': 'Adicione um endereço USDT (TRC20) na página de Pagamentos. Verificamos o endereço antes de o guardar.',
   'aff.balance.4.t': 'Peça um levantamento',
-  'aff.balance.4.d': 'Peça o pagamento do seu saldo aprovado. Os pedidos são revistos pela rede e pagos em USDT ou por transferência bancária — Net30 nos Termos.',
+  'aff.balance.4.d': 'Peça o pagamento do seu saldo aprovado. Os pedidos são revistos pela rede e pagos semanalmente em USDT ou por transferência bancária — Net30 nos Termos. Ofertas de VPN e software podem levar até um mês depois de se tornarem pagáveis.',
   'aff.balance.cta': 'Abrir pagamentos',
 
   'adv.h1a': 'Para',
@@ -781,7 +781,7 @@ const pt: Record<DictKey, string> = {
   'how.step.5.t': '5. As conversões são atribuídas',
   'how.step.5.d': 'Quando um visitante compra ou se registra, a venda se vincula ao seu link e é registrada como pendente.',
   'how.step.6.t': '6. Revisão e pagamento',
-  'how.step.6.d': 'As conversões são aprovadas, rejeitadas ou revertidas após revisão. As comissões aprovadas entram no livro-razão e se tornam pagáveis; os pagamentos são manuais e aprovados por um administrador, Net30 por padrão.',
+  'how.step.6.d': 'As conversões são aprovadas, rejeitadas ou revertidas após revisão. As comissões aprovadas entram no livro-razão e se tornam pagáveis; os pagamentos são manuais e aprovados por um administrador, pagos semanalmente, Net30 por padrão. Ofertas de VPN e software podem levar até um mês depois de se tornarem pagáveis.',
   'how.register': 'Criar uma conta',
 
   'geo.index.title': 'Rede de afiliados CPA, país por país',
@@ -810,7 +810,7 @@ const pt: Record<DictKey, string> = {
   'geo.qa.2.q': 'Quais ofertas posso promover em {country}?',
   'geo.qa.2.a': 'Cada oferta indica desde o início os países que aceita, para que você só promova onde o anunciante deseja tráfego. Use os filtros por país, vertical, dispositivo e modelo de pagamento para encontrar o que combina com você.',
   'geo.qa.3.q': 'Como funcionam os pagamentos em {country}?',
-  'geo.qa.3.a': 'Os pagamentos são manuais e aprovados por um administrador, Net30 por padrão — o mesmo cronograma em todos os países. As comissões aprovadas entram no livro-razão e se tornam pagáveis; os métodos e mínimos de pagamento são exibidos no seu painel.',
+  'geo.qa.3.a': 'Os pagamentos são manuais e aprovados por um administrador, pagos semanalmente, Net30 por padrão — o mesmo cronograma em todos os países. Ofertas de VPN e software podem levar até um mês depois de se tornarem pagáveis. As comissões aprovadas entram no livro-razão e se tornam pagáveis; o pagamento mínimo é de $50, em USDT (TRC20) ou por transferência bancária.',
   'geo.faq.1.q': 'Quais países podem entrar na AffiLayer?',
   'geo.faq.1.a': 'Afiliados e anunciantes do mundo todo podem se inscrever — não há lista de países restritos. Nossa equipe analisa cada inscrição.',
   'geo.faq.2.q': 'Os pagamentos funcionam da mesma forma em todos os países?',
@@ -877,7 +877,7 @@ const pt: Record<DictKey, string> = {
   'adv.hl.3': 'Revise cada conversão atribuída antes que ela se torne pagável.',
   'how.hl.1': 'Seis passos, nada escondido: conta, aprovação, ofertas, cliques, atribuição e pagamento.',
   'how.hl.2': 'Cada clique conta como seu e permanece vinculado à sua venda.',
-  'how.hl.3': 'Os pagamentos são manuais e aprovados por um administrador, Net30 por padrão.',
+  'how.hl.3': 'Os pagamentos são manuais e aprovados por um administrador — mínimo $50, pagamento semanal (algumas ofertas levam até um mês), Net30 por padrão.',
 }
 
 /** TypeScript enforces that every language carries exactly the EN keys. */

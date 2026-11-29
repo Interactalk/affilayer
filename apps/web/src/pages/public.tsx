@@ -1060,7 +1060,7 @@ export function Faq() {
         items={[
           { icon: 'user', text: 'Joining — free to join; applications reviewed by our team.' },
           { icon: 'link', text: 'Running traffic — pick an offer or use one SmartLink; every click counts as yours.' },
-          { icon: 'banknote', text: 'Getting paid — manual, admin-approved payouts, Net30 by default.' },
+          { icon: 'banknote', text: 'Getting paid — manual, admin-approved payouts, $50 minimum, paid weekly (some offers take up to a month), Net30 by default.' },
         ]}
       />
       {FAQ_GROUPS.map((g) => (
@@ -1135,7 +1135,7 @@ export function Terms() {
       <PageHighlights
         items={[
           { icon: 'file', text: 'No guaranteed earnings — the network tracks and administers payouts; it does not promise results.' },
-          { icon: 'banknote', text: 'Commissions on approved conversions only — recorded in the ledger; payouts manual, Net30 by default.' },
+          { icon: 'banknote', text: 'Commissions on approved conversions only — recorded in the ledger; payouts manual, $50 minimum, paid weekly (some offers take up to a month), Net30 by default.' },
           { icon: 'alert', text: 'Prohibited traffic — incentivised, misleading or bot traffic is not accepted.' },
         ]}
       />
@@ -1143,7 +1143,7 @@ export function Terms() {
         <p><strong>1. The service.</strong> AffiLayer provides tracking, reporting and payout administration for affiliate marketing offers. It does not guarantee traffic, conversions or earnings.</p>
         <p><strong>2. Accounts.</strong> You are responsible for keeping your credentials secure and for activity under your account. Accounts may be suspended for fraud, misleading traffic or breach of these terms.</p>
         <p><strong>3. Offers and approval.</strong> Advertisers define offer terms. Affiliates must follow the stated traffic rules, countries and devices. Offers requiring approval may not be promoted until approved.</p>
-        <p><strong>4. Commissions.</strong> Commission is earned only on conversions that are approved and not reversed, as recorded in the commission ledger. Payouts are manual and admin-approved, on a Net30 schedule by default: approved commissions become payable 30 days after the end of the month in which they were approved. Payout methods and minimum thresholds are shown in your dashboard.</p>
+        <p><strong>4. Commissions.</strong> Commission is earned only on conversions that are approved and not reversed, as recorded in the commission ledger. Payouts are manual and admin-approved, paid weekly, on a Net30 schedule by default: approved commissions become payable 30 days after the end of the month in which they were approved. VPN and software offers can take up to a month after they become payable, because the advertiser pays us late. The minimum payout is $50, paid in USDT (TRC20) or by bank transfer.</p>
         <p><strong>5. Prohibited traffic.</strong> Incentivised, misleading, bot, chat or otherwise fraudulent traffic is prohibited. Fraud signals may lead to review, rejection of conversions, or account suspension.</p>
         <p><strong>6. Advertiser funding and refunds.</strong> Advertisers fund their account before their offers can pay out. Funds are used only to pay approved commissions. If an advertiser stops using the network, unused funds can be requested back — write to support@affilayer.com and we will review the request, including any commissions still pending review. Funds held with us do not earn interest.</p>
         <p><strong>7. Chargebacks and disputes.</strong> If an advertiser disputes a conversion, we review the click, the traffic source, and the disputed conversion stays pending until the review is decided. If a payment made to us is charged back, or a payout fails, the commissions it covered may be reversed and the account reviewed. Either side may raise a dispute by emailing support@affilayer.com with your tracking link or conversion reference.</p>
@@ -1284,7 +1284,7 @@ export function WhiteLabel() {
           { t: 'Tracking links and SmartLink', d: 'Every click is counted as yours; mixed traffic routes through one SmartLink.' },
           { t: 'Offer and affiliate approval', d: 'Advertisers publish offers with caps and traffic rules; affiliates apply and are approved before they can run them.' },
           { t: 'Conversion review', d: 'Conversions move through pending, approved, rejected or reversed, with a record of each change.' },
-          { t: 'Manual, admin-approved payouts', d: 'Approved commissions enter the ledger and become payable on a Net30 schedule by default.' },
+          { t: 'Manual, admin-approved payouts', d: 'Approved commissions enter the ledger and become payable on a Net30 schedule by default. Payouts go out weekly once your balance passes $50, in USDT (TRC20) or by bank transfer. VPN and software offers can take up to a month after they become payable.' },
           { t: 'Reporting both sides see', d: 'Clicks, conversions, EPC and CR broken down by date, offer, country, device and source.' },
         ].map((s) => (
           <Reveal key={s.t}>
