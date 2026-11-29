@@ -576,7 +576,7 @@ export function AdminHoldQueue() {
           <tbody>{conversions.map((c) => (
             <tr key={c.id} className="border-t border-slate-100">
               <td className="py-2">{c.createdAt.slice(0, 10)}</td>
-              <td className="font-mono">{c.clickId ?? '—'}</td>
+              <td className="font-mono">{c.clickId || '—'}</td>
               <td>{offers.find((o) => o.id === c.offerId)?.name ?? c.offerId}</td>
               <td>{c.affiliateCode ?? '—'}</td>
               <td>${conversionCommission(c, ledger, offers).toFixed(2)} {c.currency}</td>

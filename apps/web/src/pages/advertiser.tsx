@@ -209,7 +209,7 @@ export function AdvertiserConversions() {
           <thead><tr className="text-left text-slate-500"><th className="py-2">Date</th><th>Click</th><th>Offer</th><th>Commission</th><th>Status</th></tr></thead>
           {/* M-05: the column is the commission owed (ledger / rate), not
               the conversion payout — for CPS the payout is the sale value. */}
-          <tbody>{convs.map((c) => <tr key={c.id} className="border-t border-slate-100"><td className="py-2">{c.createdAt.slice(0, 10)}</td><td className="font-mono">{c.clickId ?? '—'}</td><td>{c.offerId}</td><td>${conversionCommission(c, ledger, offers).toFixed(2)} {c.currency}</td><td>{c.status}</td></tr>)}</tbody>
+          <tbody>{convs.map((c) => <tr key={c.id} className="border-t border-slate-100"><td className="py-2">{c.createdAt.slice(0, 10)}</td><td className="font-mono">{c.clickId || '—'}</td><td>{offers.find((o) => o.id === c.offerId)?.name ?? c.offerId}</td><td>${conversionCommission(c, ledger, offers).toFixed(2)} {c.currency}</td><td>{c.status}</td></tr>)}</tbody>
         </table></div>
       )}
       <p className="mt-3 text-xs text-slate-400">Status changes go through approve/reject functions with ledger state-transition checks; this UI is read-only in the MVP.</p>
