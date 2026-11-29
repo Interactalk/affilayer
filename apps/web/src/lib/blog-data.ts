@@ -956,7 +956,7 @@ export const POSTS: Post[] = [
     tags: ['setup', 'beginners', 'guide'],
     type: 'article',
     excerpt:
-      'Joining is free and takes a few minutes. Once your email is confirmed, our team reviews your application.',
+      'Joining is free and takes a few minutes. Once your email is confirmed, the checks run — clean applications are approved automatically, and anything flagged goes to a person for review.',
     body: [
       { kind: 'p', text: 'Setting up an AffiLayer account takes a few minutes of your time and one short wait: the review. Joining is free, you do not need a website, and every application is read by a person, not scored by a machine. This is the whole setup, step by step.' },
       { kind: 'h2', text: '1. Create your account' },
@@ -966,7 +966,7 @@ export const POSTS: Post[] = [
       { kind: 'h2', text: '3. Complete onboarding' },
       { kind: 'p', text: 'Onboarding asks for three things: your profile, where your traffic comes from, and your payment details. "Where your traffic comes from" means the places you share links — a website, a social account, a channel, a group. Name the real ones; a traffic source we can verify is the single thing that most often gets an application approved. You do not need a website — many affiliates promote from social accounts alone.' },
       { kind: 'h2', text: '4. Wait for the review' },
-      { kind: 'p', text: 'Once your email is confirmed, a person on our team reviews your application. Incomplete ones wait, because there is nothing to verify. If your application is not approved, message the team from the Tickets page and we will tell you why — a rejection is a reason, not a closed door.' },
+      { kind: 'p', text: 'Once your email is confirmed, the checks run: clean applications are approved automatically, and anything flagged is reviewed by a person. Incomplete ones wait, because there is nothing to verify. If your application is not approved, message the team from the Tickets page and we will tell you why — a rejection is a reason, not a closed door.' },
       { kind: 'h2', text: '5. Add your USDT wallet' },
       { kind: 'p', text: 'Payouts go to your USDT wallet on the TRON network (TRC20). Paste your wallet address on the Payouts page, in your dashboard. Make sure it is a TRC20 address — an address from another network will not work, and a payout sent to the wrong network cannot be pulled back. You can change the address later, but check it twice the first time.' },
       { kind: 'callout', title: 'What you need before you start', text: 'An email address you can open, a traffic source you can name, and a TRC20 USDT wallet address. That is the whole list — no documents, no website, no fee.' },

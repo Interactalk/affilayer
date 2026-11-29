@@ -2574,7 +2574,7 @@ export function Offers() {
         offers in the public catalogue, plus dating, adult and gambling offers inside your dashboard
         after you sign in. The cards below are the featured offers, with the real rate on each one —
         no login needed to see them. Payouts are in USDT or by bank transfer, $50 minimum, Net-30 on approved
-        balance. Joining is free, and every application is reviewed by our team once your email is confirmed.
+        balance. Joining is free, and every application is checked once your email is confirmed — anything flagged is reviewed by a person on our team.
       </p>
       <p className="mt-4 max-w-3xl font-semibold text-amber-300">
         Launch offer: you earn the full rate on every offer until
