@@ -50,6 +50,14 @@ const SECTIONS: { name: string; blurb: string; slugs: string[] }[] = [
     blurb: 'One playbook per country, starting with how country changes every offer.',
     slugs: ['geo-targeting-cpa-offers'],
   },
+  {
+    name: 'For advertisers',
+    blurb: 'You sell a product and want affiliates to sell it for you — start here. You pay only for approved results.',
+    slugs: [
+      'how-to-get-affiliates-for-your-product',
+      'what-a-good-affiliate-offer-looks-like',
+    ],
+  },
 ]
 
 const PATHS: { name: string; blurb: string; slugs: string[] }[] = [
