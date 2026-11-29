@@ -49,16 +49,21 @@ export function findFaqAnswer(text: string): { q: string; a: string } | null {
   return bestScore >= 2 ? best : null
 }
 
-/** Live availability, refreshed every 60s and on window focus. */
+/** Live availability, refreshed every 60s and on window focus. A failed
+ *  or hung read settles to offline (false) — never stuck on "Checking…":
+ *  a read error resolves false at once, and a read still unanswered
+ *  after 10s resolves false too. Offline is the honest fallback: the
+ *  page then shows "leave a message", never a fake green dot. */
 export function useSupportAvailability(): boolean | null {
   const [available, setAvailable] = useState<boolean | null>(null)
   useEffect(() => {
     let alive = true
-    const load = () => { getSupportAvailability().then((v) => { if (alive) setAvailable(v) }).catch(() => undefined) }
+    const load = () => { getSupportAvailability().then((v) => { if (alive) setAvailable(v) }).catch(() => { if (alive) setAvailable(false) }) }
     load()
+    const settleTimer = setTimeout(() => { if (alive) setAvailable((prev) => (prev === null ? false : prev)) }, 10000)
     const t = setInterval(load, 60000)
     window.addEventListener('focus', load)
-    return () => { alive = false; clearInterval(t); window.removeEventListener('focus', load) }
+    return () => { alive = false; clearTimeout(settleTimer); clearInterval(t); window.removeEventListener('focus', load) }
   }, [])
   return available
 }

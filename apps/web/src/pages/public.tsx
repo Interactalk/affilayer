@@ -1413,7 +1413,7 @@ const PUBLIC_OFFERS: {
     rate: '40% of sale',
     conversion: 'per new subscription sale',
     note: 'VPN subscriptions. You earn 40% of each new subscription sale.',
-    earn: 'Share your link → a visitor buys a subscription → you earn 40% of the sale → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor buys a subscription → you earn 40% of the sale → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Surfshark',
@@ -1422,7 +1422,7 @@ const PUBLIC_OFFERS: {
     rate: '40% of sale',
     conversion: 'per website purchase',
     note: 'VPN subscriptions. You earn 40% of each website purchase.',
-    earn: 'Share your link → a visitor buys → you earn 40% of the purchase → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor buys → you earn 40% of the purchase → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'NordPass',
@@ -1431,7 +1431,7 @@ const PUBLIC_OFFERS: {
     rate: '30% of sale',
     conversion: 'per new subscription sale',
     note: 'Password manager subscriptions. You earn 30% of each new subscription sale.',
-    earn: 'Share your link → a visitor buys a subscription → you earn 30% of the sale → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor buys a subscription → you earn 30% of the sale → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Sucuri',
@@ -1440,7 +1440,7 @@ const PUBLIC_OFFERS: {
     rate: '$57.25 per sale',
     conversion: 'per sale',
     note: 'Website security plans. $57.25 per sale on the Basic plan; higher plans pay more.',
-    earn: 'Share your link → a visitor buys a plan → you earn $57.25 per sale → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor buys a plan → you earn $57.25 per sale → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'NOWPayments',
@@ -1449,7 +1449,7 @@ const PUBLIC_OFFERS: {
     rate: '25% of fees collected',
     conversion: 'per referred merchant',
     note: 'Crypto payment processing for businesses. You earn 25% of the fees from merchants you refer.',
-    earn: 'Share your link → a business signs up and takes payments → you earn 25% of the fees → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a business signs up and takes payments → you earn 25% of the fees → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: '123 Quiz',
@@ -1458,7 +1458,7 @@ const PUBLIC_OFFERS: {
     rate: '€9.08 per sign-up',
     conversion: 'per sign-up',
     note: '123 Quiz — mobile-only offer. You earn €9.08 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €9.08 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €9.08 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'NO Download Now PIN',
@@ -1468,7 +1468,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Norway',
     note: 'NO Download Now PIN — mobile-only offer for Norway. You earn €5.47 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €5.47 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €5.47 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Content Access',
@@ -1478,7 +1478,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Slovenia',
     note: 'Content Access — mobile-only offer for Slovenia. You earn €4.48 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €4.48 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €4.48 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: '123 Quiz',
@@ -1488,7 +1488,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Ghana',
     note: '123 Quiz — mobile-only offer for Ghana. You earn €4.16 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €4.16 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €4.16 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: '123 Quiz',
@@ -1498,7 +1498,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Bulgaria',
     note: '123 Quiz — mobile-only offer for Bulgaria. You earn €3.84 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €3.84 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €3.84 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: '123 Quiz',
@@ -1508,7 +1508,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Ghana',
     note: '123 Quiz — mobile-only offer for Ghana. You earn €3.84 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €3.84 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €3.84 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'FR Metaplay PIN',
@@ -1518,7 +1518,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'France',
     note: 'FR Metaplay PIN — mobile-only offer for France. You earn €3.19 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €3.19 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €3.19 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: '123 Quiz',
@@ -1528,7 +1528,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Chile',
     note: '123 Quiz — mobile-only offer for Chile. You earn €2.88 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €2.88 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €2.88 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Unlimited Content',
@@ -1538,7 +1538,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Turkey',
     note: 'Unlimited Content — mobile-only offer for Turkey. You earn €2.88 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €2.88 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €2.88 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'D3d3',
@@ -1548,7 +1548,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'United Arab Emirates',
     note: 'D3d3 — mobile-only offer for United Arab Emirates. You earn €2.56 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €2.56 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €2.56 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'FIFA WorldCup',
@@ -1558,7 +1558,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Poland',
     note: 'FIFA WorldCup — mobile-only offer for Poland. You earn €2.56 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €2.56 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €2.56 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Trivia Game',
@@ -1568,7 +1568,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Costa Rica',
     note: 'Trivia Game — mobile-only offer for Costa Rica. You earn €2.56 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €2.56 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €2.56 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Movie Reviews',
@@ -1578,7 +1578,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'United Arab Emirates',
     note: 'Movie Reviews — mobile-only offer for United Arab Emirates. You earn €2.42 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €2.42 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €2.42 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: '123 Quiz',
@@ -1588,7 +1588,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Poland',
     note: '123 Quiz — mobile-only offer for Poland. You earn €2.30 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €2.30 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €2.30 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: '123 Quiz',
@@ -1598,7 +1598,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Poland',
     note: '123 Quiz — mobile-only offer for Poland. You earn €2.30 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €2.30 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €2.30 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'D3d3',
@@ -1608,7 +1608,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'United Arab Emirates',
     note: 'D3d3 — mobile-only offer for United Arab Emirates. You earn €2.11 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €2.11 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €2.11 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'D3d3',
@@ -1618,7 +1618,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'United Arab Emirates',
     note: 'D3d3 — mobile-only offer for United Arab Emirates. You earn €2.11 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €2.11 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €2.11 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'D3d3',
@@ -1628,7 +1628,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Switzerland',
     note: 'D3d3 — mobile-only offer for Switzerland. You earn €2.05 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €2.05 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €2.05 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: '123 Quiz',
@@ -1638,7 +1638,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Poland',
     note: '123 Quiz — mobile-only offer for Poland. You earn €1.92 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €1.92 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €1.92 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: '123 Quiz',
@@ -1648,7 +1648,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Poland',
     note: '123 Quiz — mobile-only offer for Poland. You earn €1.92 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €1.92 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €1.92 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'D3d3',
@@ -1658,7 +1658,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'United Arab Emirates',
     note: 'D3d3 — mobile-only offer for United Arab Emirates. You earn €1.92 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €1.92 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €1.92 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'D3d3',
@@ -1668,7 +1668,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Czech Republic',
     note: 'D3d3 — mobile-only offer for Czech Republic. You earn €1.92 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €1.92 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €1.92 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'D3d3',
@@ -1678,7 +1678,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Saudi Arabia',
     note: 'D3d3 — mobile-only offer for Saudi Arabia. You earn €1.73 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €1.73 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €1.73 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Battle UP',
@@ -1688,7 +1688,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Saudi Arabia',
     note: 'Battle UP — mobile-only offer for Saudi Arabia. You earn €1.60 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €1.60 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €1.60 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'D3d3',
@@ -1698,7 +1698,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Saudi Arabia',
     note: 'D3d3 — mobile-only offer for Saudi Arabia. You earn €1.60 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €1.60 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €1.60 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'D3d3',
@@ -1708,7 +1708,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Saudi Arabia',
     note: 'D3d3 — mobile-only offer for Saudi Arabia. You earn €1.60 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €1.60 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €1.60 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Game X',
@@ -1718,7 +1718,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Bahrain',
     note: 'Game X — mobile-only offer for Bahrain. You earn €1.60 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €1.60 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €1.60 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Game X',
@@ -1728,7 +1728,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Bahrain',
     note: 'Game X — mobile-only offer for Bahrain. You earn €1.60 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €1.60 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €1.60 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'D3d3',
@@ -1738,7 +1738,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Kuwait',
     note: 'D3d3 — mobile-only offer for Kuwait. You earn €1.46 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €1.46 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €1.46 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: '123 Quiz',
@@ -1748,7 +1748,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Malaysia',
     note: '123 Quiz — mobile-only offer for Malaysia. You earn €1.28 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €1.28 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €1.28 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: '123 Quiz',
@@ -1758,7 +1758,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Malaysia',
     note: '123 Quiz — mobile-only offer for Malaysia. You earn €1.28 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €1.28 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €1.28 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: '123 Quiz',
@@ -1768,7 +1768,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Saudi Arabia',
     note: '123 Quiz — mobile-only offer for Saudi Arabia. You earn €1.28 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €1.28 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €1.28 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Movie Reviews',
@@ -1778,7 +1778,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Costa Rica',
     note: 'Movie Reviews — mobile-only offer for Costa Rica. You earn €1.28 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €1.28 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €1.28 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Game X',
@@ -1788,7 +1788,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Malaysia',
     note: 'Game X — mobile-only offer for Malaysia. You earn €0.96 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.96 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.96 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Game X',
@@ -1798,7 +1798,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Malaysia',
     note: 'Game X — mobile-only offer for Malaysia. You earn €0.96 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.96 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.96 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Game X',
@@ -1808,7 +1808,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Malaysia',
     note: 'Game X — mobile-only offer for Malaysia. You earn €0.96 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.96 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.96 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Lucky Draw',
@@ -1818,7 +1818,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Thailand',
     note: 'Lucky Draw — mobile-only offer for Thailand. You earn €0.96 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.96 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.96 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'VODAVIBE',
@@ -1828,7 +1828,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'France',
     note: 'VODAVIBE — mobile-only offer for France. You earn €0.96 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.96 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.96 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'CZ Access to Content SMS',
@@ -1838,7 +1838,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Czech Republic',
     note: 'CZ Access to Content SMS — mobile-only offer for Czech Republic. You earn €0.91 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.91 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.91 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Movie Reviews',
@@ -1848,7 +1848,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'India',
     note: 'Movie Reviews — mobile-only offer for India. You earn €0.90 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.90 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.90 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Movie Reviews',
@@ -1858,7 +1858,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'India',
     note: 'Movie Reviews — mobile-only offer for India. You earn €0.77 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.77 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.77 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Quiz Challenge',
@@ -1868,7 +1868,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Indonesia',
     note: 'Quiz Challenge — mobile-only offer for Indonesia. You earn €0.77 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.77 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.77 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Quiz Challenge',
@@ -1878,7 +1878,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Indonesia',
     note: 'Quiz Challenge — mobile-only offer for Indonesia. You earn €0.77 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.77 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.77 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Game X',
@@ -1888,7 +1888,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'South Africa',
     note: 'Game X — mobile-only offer for South Africa. You earn €0.70 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.70 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.70 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'YT Fitness All Click2SMS',
@@ -1898,7 +1898,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Mayotte',
     note: 'YT Fitness All Click2SMS — mobile-only offer for Mayotte. You earn €0.70 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.70 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.70 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: '123 Quiz',
@@ -1908,7 +1908,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Thailand',
     note: '123 Quiz — mobile-only offer for Thailand. You earn €0.64 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.64 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.64 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: '123 Quiz',
@@ -1918,7 +1918,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Thailand',
     note: '123 Quiz — mobile-only offer for Thailand. You earn €0.64 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.64 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.64 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: '123 Quiz',
@@ -1928,7 +1928,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Thailand',
     note: '123 Quiz — mobile-only offer for Thailand. You earn €0.64 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.64 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.64 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Battle UP',
@@ -1938,7 +1938,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'South Africa',
     note: 'Battle UP — mobile-only offer for South Africa. You earn €0.64 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.64 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.64 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Call',
@@ -1948,7 +1948,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'France',
     note: 'Call — mobile-only offer for France. You earn €0.64 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.64 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.64 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Celeb Videos',
@@ -1958,7 +1958,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Thailand',
     note: 'Celeb Videos — mobile-only offer for Thailand. You earn €0.64 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.64 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.64 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'D3d3',
@@ -1968,7 +1968,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Ghana',
     note: 'D3d3 — mobile-only offer for Ghana. You earn €0.64 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.64 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.64 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'EE AI Art Download SMS',
@@ -1978,7 +1978,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Estonia',
     note: 'EE AI Art Download SMS — mobile-only offer for Estonia. You earn €0.64 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.64 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.64 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'IN Starly PayU',
@@ -1988,7 +1988,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'India',
     note: 'IN Starly PayU — mobile-only offer for India. You earn €0.64 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.64 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.64 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'IN Starly PayU 7',
@@ -1998,7 +1998,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'India',
     note: 'IN Starly PayU 7 — mobile-only offer for India. You earn €0.64 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.64 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.64 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Kathalok',
@@ -2008,7 +2008,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'India',
     note: 'Kathalok — mobile-only offer for India. You earn €0.64 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.64 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.64 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: '123 Quiz',
@@ -2018,7 +2018,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Bulgaria',
     note: '123 Quiz — mobile-only offer for Bulgaria. You earn €0.51 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.51 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.51 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Love Zone',
@@ -2028,7 +2028,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Thailand',
     note: 'Love Zone — mobile-only offer for Thailand. You earn €0.51 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.51 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.51 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Magic',
@@ -2038,7 +2038,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Myanmar',
     note: 'Magic — mobile-only offer for Myanmar. You earn €0.51 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.51 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.51 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Movie Reviews',
@@ -2048,7 +2048,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'South Africa',
     note: 'Movie Reviews — mobile-only offer for South Africa. You earn €0.51 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.51 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.51 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'PK Metaplay BILL Jazz PIN',
@@ -2058,7 +2058,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Pakistan',
     note: 'PK Metaplay BILL Jazz PIN — mobile-only offer for Pakistan. You earn €0.51 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.51 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.51 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'PK Sypee Jazz PIN',
@@ -2068,7 +2068,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Pakistan',
     note: 'PK Sypee Jazz PIN — mobile-only offer for Pakistan. You earn €0.51 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.51 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.51 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Watch Videos',
@@ -2078,7 +2078,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Thailand',
     note: 'Watch Videos — mobile-only offer for Thailand. You earn €0.51 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.51 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.51 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Watch Videos',
@@ -2088,7 +2088,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Thailand',
     note: 'Watch Videos — mobile-only offer for Thailand. You earn €0.51 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.51 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.51 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Gamesbeat',
@@ -2098,7 +2098,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Portugal',
     note: 'Gamesbeat — mobile-only offer for Portugal. You earn €0.48 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.48 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.48 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'PT Download File SMS',
@@ -2108,7 +2108,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Portugal',
     note: 'PT Download File SMS — mobile-only offer for Portugal. You earn €0.47 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.47 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.47 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: '123 Quiz',
@@ -2118,7 +2118,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Thailand',
     note: '123 Quiz — mobile-only offer for Thailand. You earn €0.46 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.46 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.46 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: '123 Quiz',
@@ -2128,7 +2128,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Thailand',
     note: '123 Quiz — mobile-only offer for Thailand. You earn €0.46 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.46 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.46 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: '123 Quiz',
@@ -2138,7 +2138,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Thailand',
     note: '123 Quiz — mobile-only offer for Thailand. You earn €0.46 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.46 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.46 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: '123 Quiz',
@@ -2148,7 +2148,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Thailand',
     note: '123 Quiz — mobile-only offer for Thailand. You earn €0.46 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.46 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.46 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: '123 Quiz',
@@ -2158,7 +2158,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Thailand',
     note: '123 Quiz — mobile-only offer for Thailand. You earn €0.46 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.46 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.46 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Celeb Videos',
@@ -2168,7 +2168,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Thailand',
     note: 'Celeb Videos — mobile-only offer for Thailand. You earn €0.46 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.46 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.46 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Gangstar',
@@ -2178,7 +2178,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Thailand',
     note: 'Gangstar — mobile-only offer for Thailand. You earn €0.46 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.46 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.46 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Love Zone',
@@ -2188,7 +2188,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Thailand',
     note: 'Love Zone — mobile-only offer for Thailand. You earn €0.46 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.46 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.46 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'MiracleHoro',
@@ -2198,7 +2198,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Thailand',
     note: 'MiracleHoro — mobile-only offer for Thailand. You earn €0.46 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.46 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.46 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Pista de Hielo',
@@ -2208,7 +2208,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Mexico',
     note: 'Pista de Hielo — mobile-only offer for Mexico. You earn €0.46 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.46 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.46 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Zen',
@@ -2218,7 +2218,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Thailand',
     note: 'Zen — mobile-only offer for Thailand. You earn €0.46 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.46 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.46 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Love Zone',
@@ -2228,7 +2228,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Thailand',
     note: 'Love Zone — mobile-only offer for Thailand. You earn €0.45 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.45 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.45 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Love Zone',
@@ -2238,7 +2238,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Thailand',
     note: 'Love Zone — mobile-only offer for Thailand. You earn €0.45 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.45 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.45 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Movie Reviews',
@@ -2248,7 +2248,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Russia',
     note: 'Movie Reviews — mobile-only offer for Russia. You earn €0.44 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.44 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.44 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Prizes',
@@ -2258,7 +2258,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Mexico',
     note: 'Prizes — mobile-only offer for Mexico. You earn €0.38 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.38 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.38 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Prizes',
@@ -2268,7 +2268,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Mexico',
     note: 'Prizes — mobile-only offer for Mexico. You earn €0.38 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.38 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.38 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Rush Games',
@@ -2278,7 +2278,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Kenya',
     note: 'Rush Games — mobile-only offer for Kenya. You earn €0.38 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.38 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.38 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Gamez Globe',
@@ -2288,7 +2288,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Sri Lanka',
     note: 'Gamez Globe — mobile-only offer for Sri Lanka. You earn €0.32 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.32 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.32 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'GH Story Portal MTN 2 Click',
@@ -2298,7 +2298,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Ghana',
     note: 'GH Story Portal MTN 2 Click — mobile-only offer for Ghana. You earn €0.32 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.32 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.32 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'Jogos de Sempre',
@@ -2308,7 +2308,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Brazil',
     note: 'Jogos de Sempre — mobile-only offer for Brazil. You earn €0.32 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.32 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.32 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'NG Game Win Evina MTN 2 Click',
@@ -2318,7 +2318,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Nigeria',
     note: 'NG Game Win Evina MTN 2 Click — mobile-only offer for Nigeria. You earn €0.29 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.29 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.29 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'ZW Hardy Games Econet PIN',
@@ -2328,7 +2328,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Zimbabwe',
     note: 'ZW Hardy Games Econet PIN — mobile-only offer for Zimbabwe. You earn €0.29 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.29 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.29 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'GH HomiTV Videos MTN 2 click',
@@ -2338,7 +2338,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Ghana',
     note: 'GH HomiTV Videos MTN 2 click — mobile-only offer for Ghana. You earn €0.26 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.26 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.26 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'JO MAGZMOBI All PIN',
@@ -2348,7 +2348,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Jordan',
     note: 'JO MAGZMOBI All PIN — mobile-only offer for Jordan. You earn €0.26 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.26 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.26 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'JO Metaplay All PIN',
@@ -2358,7 +2358,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Jordan',
     note: 'JO Metaplay All PIN — mobile-only offer for Jordan. You earn €0.26 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.26 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.26 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'LK Metaplay Hutch PIN',
@@ -2368,7 +2368,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Sri Lanka',
     note: 'LK Metaplay Hutch PIN — mobile-only offer for Sri Lanka. You earn €0.26 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.26 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.26 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'ReadGrid',
@@ -2378,7 +2378,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Kenya',
     note: 'ReadGrid — mobile-only offer for Kenya. You earn €0.26 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.26 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.26 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'ZGame',
@@ -2388,7 +2388,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Nigeria',
     note: 'ZGame — mobile-only offer for Nigeria. You earn €0.26 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.26 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.26 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'City Defender',
@@ -2398,7 +2398,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Nigeria',
     note: 'City Defender — mobile-only offer for Nigeria. You earn €0.22 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.22 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.22 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'GH 233 Comics MTN 2 Click',
@@ -2408,7 +2408,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Ghana',
     note: 'GH 233 Comics MTN 2 Click — mobile-only offer for Ghana. You earn €0.22 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.22 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.22 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'MM Get Access ATOM PIN',
@@ -2418,7 +2418,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Myanmar',
     note: 'MM Get Access ATOM PIN — mobile-only offer for Myanmar. You earn €0.22 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.22 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.22 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'NG Century Games MTN Evina 2Click',
@@ -2428,7 +2428,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Nigeria',
     note: 'NG Century Games MTN Evina 2Click — mobile-only offer for Nigeria. You earn €0.19 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.19 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.19 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'TZ Hardy Games Vodacom PIN',
@@ -2438,7 +2438,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Tanzania',
     note: 'TZ Hardy Games Vodacom PIN — mobile-only offer for Tanzania. You earn €0.19 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.19 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.19 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'ID Classic Histeria Telkomsel Evina PIN',
@@ -2448,7 +2448,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Indonesia',
     note: 'ID Classic Histeria Telkomsel Evina PIN — mobile-only offer for Indonesia. You earn €0.16 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.16 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.16 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'ID FITRI Hot Telkomsel Evina PIN',
@@ -2458,7 +2458,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Indonesia',
     note: 'ID FITRI Hot Telkomsel Evina PIN — mobile-only offer for Indonesia. You earn €0.16 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.16 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.16 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'ID Fun Fun Telkomsel Evina PIN',
@@ -2468,7 +2468,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Indonesia',
     note: 'ID Fun Fun Telkomsel Evina PIN — mobile-only offer for Indonesia. You earn €0.16 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.16 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.16 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'ID GAME 2.0 Telkomsel PIN',
@@ -2478,7 +2478,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Indonesia',
     note: 'ID GAME 2.0 Telkomsel PIN — mobile-only offer for Indonesia. You earn €0.16 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.16 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.16 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'ID IZZ Hotquiz',
@@ -2488,7 +2488,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Indonesia',
     note: 'ID IZZ Hotquiz — mobile-only offer for Indonesia. You earn €0.16 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.16 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.16 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'BR Win Mistery Box PIN Revshare',
@@ -2498,7 +2498,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Brazil',
     note: 'BR Win Mistery Box PIN Revshare — mobile-only offer for Brazil. You earn €0.15 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.15 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.15 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'CD Metaplay Africell PIN',
@@ -2508,7 +2508,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Congo (DRC)',
     note: 'CD Metaplay Africell PIN — mobile-only offer for Congo (DRC). You earn €0.13 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.13 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.13 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'PH Darna Play Games',
@@ -2518,7 +2518,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Philippines',
     note: 'PH Darna Play Games — mobile-only offer for Philippines. You earn €0.13 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.13 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.13 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'PK Metagame Jazz PIN',
@@ -2528,7 +2528,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Pakistan',
     note: 'PK Metagame Jazz PIN — mobile-only offer for Pakistan. You earn €0.13 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.13 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.13 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'PK Slypee Jazz PIN',
@@ -2538,7 +2538,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Pakistan',
     note: 'PK Slypee Jazz PIN — mobile-only offer for Pakistan. You earn €0.13 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.13 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.13 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'TZ TeeAI Vodacom PIN',
@@ -2548,7 +2548,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'Tanzania',
     note: 'TZ TeeAI Vodacom PIN — mobile-only offer for Tanzania. You earn €0.10 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.10 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.10 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
     name: 'IN Mystery Box PIN',
@@ -2558,7 +2558,7 @@ const PUBLIC_OFFERS: {
     conversion: 'per sign-up',
     geo: 'India',
     note: 'IN Mystery Box PIN — mobile-only offer for India. You earn €0.02 per sign-up.',
-    earn: 'Share your link → a visitor signs up → you earn €0.02 per sign-up → paid in USDT or by bank transfer, $50 minimum, Net-30.',
+    earn: 'Share your link → a visitor signs up → you earn €0.02 per sign-up → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
 ]
 

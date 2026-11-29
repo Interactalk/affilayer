@@ -381,7 +381,18 @@ export async function getConversions(filters: ReportFilters = {}): Promise<Conve
   if (filters.offerId) q = q.eq('offer_id', filters.offerId)
   const { data, error } = await q
   if (error || !data) return []
-  return (data as Row[]).map(mapConversion).filter((c) => inRange(c.createdAt, filters))
+  const rows = (data as Row[]).map(mapConversion).filter((c) => inRange(c.createdAt, filters))
+  // conversions carries only affiliate_id — resolve a display code for
+  // the admin table from affiliate_profiles (code) or profiles (email),
+  // same as getPayouts.
+  const { data: codes } = await supabase.from('affiliate_profiles').select('profile_id, affiliate_code')
+  const { data: profs } = await supabase.from('profiles').select('id, email')
+  const codeById = new Map(((codes as Row[] | null) ?? []).map((c) => [String(c.profile_id), String(c.affiliate_code ?? '')]))
+  const emailById = new Map(((profs as Row[] | null) ?? []).map((p) => [String(p.id), String(p.email ?? '')]))
+  for (const c of rows) {
+    if (!c.affiliateCode && c.affiliateId) c.affiliateCode = codeById.get(c.affiliateId) ?? emailById.get(c.affiliateId) ?? ''
+  }
+  return rows
 }
 
 export function mapLedgerEntry(r: Row): CommissionLedgerEntry {

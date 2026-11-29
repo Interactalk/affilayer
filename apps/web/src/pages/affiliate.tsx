@@ -228,6 +228,8 @@ export function AffiliateDashboard() {
   const [stats, setStats] = useState({ clicks: 0, conversions: 0, approved: 0, pending: 0, revenue: 0, epc: 0, cr: 0 })
   const [offers, setOffers] = useState<Offer[]>([])
   const [offersLoading, setOffersLoading] = useState(true)
+  const [offersError, setOffersError] = useState('')
+  const [offersAttempt, setOffersAttempt] = useState(0)
   const [balance, setBalance] = useState(0)
   const [chartClicks, setChartClicks] = useState<Click[]>([])
   const [chartConvs, setChartConvs] = useState<Conversion[]>([])
@@ -287,14 +289,28 @@ export function AffiliateDashboard() {
     getStats({ affiliateCode: user?.affiliateCode }).then((s) => setStats(s))
     // The Active-offers card must not flash "No open offers" while the
     // list is still loading — the empty message is only true once the
-    // load has finished and returned zero active offers.
+    // load has finished and returned zero active offers. A hung request
+    // used to leave "Loading offers…" on screen forever (no timeout on
+    // this loader, unlike useLoad): the load now races a 15s timer, and
+    // a timeout or a failed read shows a retry line instead of a hang.
     setOffersLoading(true)
-    getOffers().then((os) => { setOffers(os); setOffersLoading(false) }).catch(() => setOffersLoading(false))
+    setOffersError('')
+    let offersSettled = false
+    const offersTimer = setTimeout(() => {
+      if (!offersSettled) { offersSettled = true; setOffersError('Offers took too long to load. Check your connection and try again.'); setOffersLoading(false) }
+    }, 15000)
+    getOffers().then((os) => {
+      if (offersSettled) return
+      offersSettled = true; clearTimeout(offersTimer); setOffers(os); setOffersLoading(false)
+    }).catch(() => {
+      if (offersSettled) return
+      offersSettled = true; clearTimeout(offersTimer); setOffersError('Could not load offers. Check your connection and try again.'); setOffersLoading(false)
+    })
     // Human visits only (Phase 5): the tile and the track count real
     // browser visits, so the chart reads the same filtered rows — the
     // 7-day bars sum to the Clicks tile.
     getClicks({ affiliateCode: user?.affiliateCode }).then((cs) => setChartClicks(cs.filter(isHumanClick)))
-  }, [user?.affiliateCode])
+  }, [user?.affiliateCode, offersAttempt])
   useEffect(() => {
     // Approved balance, computed exactly like the Payouts page:
     // ledger commission on my approved conversions only (M-05).
@@ -438,7 +454,8 @@ export function AffiliateDashboard() {
         <Card title="Results — last 7 days"><LineChart data={last7DaysSeries(chartConvs)} /></Card>
       </div>
       <Card title="Active offers">
-        {offersLoading ? <p className="py-2 text-sm text-slate-500">Loading offers…</p>
+        {offersError ? <LoadErrorNotice error={offersError} onRetry={() => setOffersAttempt((n) => n + 1)} />
+        : offersLoading ? <p className="py-2 text-sm text-slate-500">Loading offers…</p>
         : offers.filter((o) => o.status === 'active').length === 0 ? <Empty text="No open offers right now — check back soon." /> : (
           <div className="space-y-2">
             {offers.filter((o) => o.status === 'active').map((o) => (
@@ -533,7 +550,7 @@ export function AffiliateGuide() {
       <Card title="How we work">
         <p className="text-sm leading-relaxed text-slate-600">
           Register → confirm your email → your application is reviewed by hand → make a tracking link → share it →
-          results are recorded → payout on Net-30. That is the whole path — no step is skipped and no step is automatic.
+          results are recorded → approved money becomes payable Net-30, and payouts go out weekly. That is the whole path — no step is skipped and no step is automatic.
         </p>
         <Link to="/how-it-works" className="mt-3 inline-block text-sm font-semibold text-amber-700">Read how it works, step by step →</Link>
       </Card>
@@ -916,8 +933,10 @@ export function AffiliateOffers() {
    *  step instead of a link button. */
   const offerActions = (o: Offer) => {
     const app = appFor(o.id)
+    // A pending application shows its status once, in the Status column
+    // / card badge — the action cell stays empty instead of repeating it.
     if (app?.status === 'pending') {
-      return <span className="text-sm font-semibold text-amber-800">Requested — waiting for review</span>
+      return null
     }
     // A rejected application is not a pass (audit H3): no link for it.
     if (o.approvalRequired && app?.status === 'rejected') {
@@ -1091,11 +1110,11 @@ export function AffiliateOffers() {
                       <Icon name={offerCategory(o).icon} className="h-6 w-6" />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-base font-semibold text-slate-900">{o.name}</span>
+                      <span className="block text-base font-semibold break-words text-slate-900">{o.name}</span>
                       <span className="mt-0.5 block text-xs text-slate-500">{offerCategory(o).label} · {countriesText(o)}</span>
                     </span>
-                    <OfferStatusBadge offer={o} application={appFor(o.id)} />
                   </div>
+                  <div className="mt-2"><OfferStatusBadge offer={o} application={appFor(o.id)} /></div>
                   <dl className="mt-3 space-y-1.5 text-sm">
                     <div className="flex items-baseline justify-between gap-2 border-b border-slate-100 pb-1.5">
                       <dt className="shrink-0 text-slate-500">Payout</dt>

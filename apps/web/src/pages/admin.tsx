@@ -476,10 +476,10 @@ export function AdminConversions() {
           <thead><tr className="text-left text-slate-500"><th className="py-2">Date</th><th>Click ID</th><th>Offer</th><th>Affiliate</th><th>Commission</th><th>Score</th><th>Status</th><th /></tr></thead>
           <tbody>{conversions.map((c) => (
             <tr key={c.id} className="border-t border-slate-100">
-              <td className="py-2">{c.createdAt.slice(0, 10)}</td><td className="font-mono">{c.clickId ?? '—'}</td>
+              <td className="py-2">{c.createdAt.slice(0, 10)}</td><td className="font-mono">{c.clickId || '—'}</td>
               {/* M-05: commission owed (ledger / rate), not the conversion
                   payout — for CPS the payout is the sale value. */}
-              <td>{c.offerId}</td><td>{c.affiliateCode ?? '—'}</td><td>${conversionCommission(c, ledger, offers).toFixed(2)} {c.currency}</td><td>{c.held ? `Held (${c.fraudScore ?? '—'})` : (c.fraudScore ?? 0)}</td><td>{c.held ? 'held' : c.status}</td>
+              <td>{offers.find((o) => o.id === c.offerId)?.name ?? c.offerId}</td><td>{c.affiliateCode ?? '—'}</td><td>${conversionCommission(c, ledger, offers).toFixed(2)} {c.currency}</td><td>{c.held ? `Held (${c.fraudScore ?? '—'})` : (c.fraudScore ?? 0)}</td><td>{c.held ? 'held' : c.status}</td>
               <td className="text-right">
                 {c.status === 'pending' && (
                   <span className="flex justify-end gap-2">
