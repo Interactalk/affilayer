@@ -6,8 +6,21 @@
 import worker from '../dist/index.js';
 import { createHmac } from 'node:crypto';
 
+// Audit 29 Nov 2026 (C1): conversions are verified with the offer
+// owner's own key (ADVERTISER_POSTBACK_SECRETS), not a shared secret.
 const SECRET = 'test-secret-do-not-use-in-production';
-const env = { POSTBACK_SECRET: SECRET };
+const OTHER_ADVERTISER_SECRET = 'other-advertiser-secret-do-not-use';
+const LEGACY_SECRET = 'legacy-shared-secret-do-not-use-in-prod';
+const OPERATOR_TOKEN = 'test-operator-token-for-smoke-do-not-use';
+const env = {
+  ADVERTISER_POSTBACK_SECRETS: JSON.stringify({
+    'offer:demo-offer-1': SECRET,
+    'offer:demo-offer-2': OTHER_ADVERTISER_SECRET,
+  }),
+  // Present but NOT accepted: the legacy flag is off by default.
+  POSTBACK_SECRET: LEGACY_SECRET,
+  OPERATOR_TOKEN,
+};
 let failures = 0;
 
 function check(name, cond, extra = '') {
@@ -20,7 +33,7 @@ function check(name, cond, extra = '') {
 }
 
 const call = (req) => worker.fetch(req, env);
-const auth = { Authorization: `Bearer ${SECRET}` };
+const auth = { Authorization: `Bearer ${OPERATOR_TOKEN}` };
 
 const clickRes = await call(new Request('https://go.affilayer.test/c/AFF1/demo-offer-1?sub1=hello', { method: 'GET' }));
 check('click -> 302', clickRes.status === 302, `got ${clickRes.status}`);
@@ -149,7 +162,7 @@ check('paused demo-offer-3 -> 404 (no 302)', pausedRes.status === 404, `got ${pa
 const OPERATOR = 'test-operator-token-do-not-use-in-production';
 const envOp = { POSTBACK_SECRET: SECRET, OPERATOR_TOKEN: OPERATOR };
 const callOp = (req) => worker.fetch(req, envOp);
-const statsOldSecret = await callOp(new Request('https://go.affilayer.test/api/stats', { method: 'GET', headers: auth }));
+const statsOldSecret = await callOp(new Request('https://go.affilayer.test/api/stats', { method: 'GET', headers: { Authorization: `Bearer ${SECRET}` } }));
 check('stats with POSTBACK_SECRET bearer -> 401 once OPERATOR_TOKEN is set', statsOldSecret.status === 401, `got ${statsOldSecret.status}`);
 const statsOp = await callOp(new Request('https://go.affilayer.test/api/stats', { method: 'GET', headers: { Authorization: `Bearer ${OPERATOR}` } }));
 check('stats with OPERATOR_TOKEN bearer -> 200', statsOp.status === 200, `got ${statsOp.status}`);
@@ -392,6 +405,141 @@ const v1BadKey = await call(
   }),
 );
 check('public API with an unknown key -> 401', v1BadKey.status === 401, `got ${v1BadKey.status}`);
+
+// --- Audit 29 Nov 2026: postback security (C1 / H1 / H2 / M3) -------------
+const freshClick = async (offerId = 'demo-offer-1') => {
+  const r = await call(new Request(`https://go.affilayer.test/c/AFF1/${offerId}`, { method: 'GET' }));
+  return new URL(r.headers.get('Location') ?? 'https://x.invalid/').searchParams.get('click_id');
+};
+const postSigned = (envX, key, body) => {
+  const raw = JSON.stringify(body);
+  const sig = createHmac('sha256', key).update(raw, 'utf8').digest('hex');
+  return worker.fetch(
+    new Request('https://go.affilayer.test/conversion', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-affilayer-signature': sig },
+      body: raw,
+    }),
+    envX,
+  );
+};
+
+// C1a: the legacy shared secret no longer signs conversions (flag off).
+const c1Click = await freshClick();
+const legacyRes = await postSigned(env, LEGACY_SECRET, {
+  click_id: c1Click, offer_id: 'demo-offer-1', payout: 45, currency: 'USD', idempotency_key: 'idem-c1-legacy',
+});
+check('C1: conversion signed with legacy POSTBACK_SECRET -> 400 (flag off)', legacyRes.status === 400, `got ${legacyRes.status}`);
+
+// C1b: another advertiser's key cannot sign for this offer.
+const crossRes = await postSigned(env, OTHER_ADVERTISER_SECRET, {
+  click_id: c1Click, offer_id: 'demo-offer-1', payout: 45, currency: 'USD', idempotency_key: 'idem-c1-cross',
+});
+check("C1: other advertiser's key -> 400", crossRes.status === 400, `got ${crossRes.status}`);
+
+// C1c: unknown offer answers like a bad signature (no offer-id oracle).
+const unknownOfferRes = await postSigned(env, SECRET, {
+  click_id: c1Click, offer_id: 'no-such-offer', payout: 45, currency: 'USD', idempotency_key: 'idem-c1-unknown',
+});
+check('C1: unknown offer -> 400 bad signature', unknownOfferRes.status === 400, `got ${unknownOfferRes.status}`);
+
+// C1d: a forged payout on a CPA offer is ignored — the offer payout is recorded.
+const forgedRes = await postSigned(env, SECRET, {
+  click_id: c1Click, offer_id: 'demo-offer-1', payout: 9999, currency: 'USD', idempotency_key: 'idem-c1-forged',
+});
+const forged = await forgedRes.json();
+check(
+  'C1: CPA body payout 9999 -> recorded at offer payout 45',
+  forgedRes.status === 201 && forged.commission === 45 && forged.conversion?.payout === 45,
+  `got ${forgedRes.status} ${JSON.stringify(forged)}`,
+);
+check('C1: reported payout kept for reconciliation', forged.conversion?.metadata?.reported_payout === 9999, JSON.stringify(forged.conversion?.metadata));
+
+// C1e: CPA conversion without payout/currency is accepted (offer decides).
+const noPayoutClick = await freshClick();
+const noPayoutRes = await postSigned(env, SECRET, { click_id: noPayoutClick, offer_id: 'demo-offer-1', idempotency_key: 'idem-c1-nopayout' });
+const noPayout = await noPayoutRes.json();
+check('C1: CPA without payout -> 201 at offer payout', noPayoutRes.status === 201 && noPayout.commission === 45, `got ${noPayoutRes.status} ${JSON.stringify(noPayout)}`);
+
+// C1f: CPS keeps the reported sale amount (owner-signed), commission = rate.
+const cpsClick = await freshClick('demo-offer-2');
+const cpsRes = await postSigned(env, OTHER_ADVERTISER_SECRET, {
+  click_id: cpsClick, offer_id: 'demo-offer-2', payout: 100, currency: 'USD', idempotency_key: 'idem-c1-cps',
+});
+const cps = await cpsRes.json();
+check('C1: CPS sale 100 at 10% -> commission 10', cpsRes.status === 201 && cps.commission === 10, `got ${cpsRes.status} ${JSON.stringify(cps)}`);
+const cpsNoAmount = await postSigned(env, OTHER_ADVERTISER_SECRET, { click_id: await freshClick('demo-offer-2'), offer_id: 'demo-offer-2', idempotency_key: 'idem-c1-cps-none' });
+check('C1: CPS without a sale amount -> 422', cpsNoAmount.status === 422, `got ${cpsNoAmount.status}`);
+
+// C1g: an idempotency key from offer A cannot read back offer B's conversion.
+const reuseRes = await postSigned(env, OTHER_ADVERTISER_SECRET, {
+  click_id: c1Click, offer_id: 'demo-offer-2', payout: 1, currency: 'USD', idempotency_key: 'idem-c1-forged',
+});
+check('C1: cross-offer idempotency key reuse -> 409', reuseRes.status === 409, `got ${reuseRes.status}`);
+
+// Legacy flag ON (time-boxed migration aid): POSTBACK_SECRET accepted again.
+const envLegacy = { ...env, ALLOW_LEGACY_POSTBACK_SECRET: 'true' };
+const legacyClick = await freshClick();
+const legacyOnRes = await postSigned(envLegacy, LEGACY_SECRET, {
+  click_id: legacyClick, offer_id: 'demo-offer-1', payout: 45, currency: 'USD', idempotency_key: 'idem-c1-legacy-on',
+});
+check('legacy flag on: POSTBACK_SECRET-signed conversion -> 201', legacyOnRes.status === 201, `got ${legacyOnRes.status}`);
+const envLegacyNoOp = { POSTBACK_SECRET: LEGACY_SECRET };
+const statsLegacyOff = await worker.fetch(new Request('https://go.affilayer.test/api/stats', { headers: { Authorization: `Bearer ${LEGACY_SECRET}` } }), envLegacyNoOp);
+check('operator endpoints: POSTBACK_SECRET bearer -> 401 without the legacy flag', statsLegacyOff.status === 401, `got ${statsLegacyOff.status}`);
+
+// M3: a pixel whose ?click_id= is not covered by the signature is rejected.
+const pxClick = await freshClick();
+const sig3 = createHmac('sha256', SECRET).update('demo-offer-1|45|idem-px-m3', 'utf8').digest('hex');
+const pxUnsigned = await call(new Request(`https://go.affilayer.test/px?offer_id=demo-offer-1&payout=45&idempotency_key=idem-px-m3&sig=${sig3}&click_id=${pxClick}`));
+check('M3: pixel with unsigned ?click_id= -> 400', pxUnsigned.status === 400, `got ${pxUnsigned.status}`);
+const sig4 = createHmac('sha256', SECRET).update(`demo-offer-1|45|idem-px-m3|${pxClick}`, 'utf8').digest('hex');
+const pxSigned = await call(new Request(`https://go.affilayer.test/px?offer_id=demo-offer-1&payout=45&idempotency_key=idem-px-m3&sig=${sig4}&click_id=${pxClick}`));
+check('M3: pixel with signed ?click_id= -> 200', pxSigned.status === 200, `got ${pxSigned.status}`);
+const pxLegacySig = createHmac('sha256', LEGACY_SECRET).update('demo-offer-1|45|idem-px-legacy', 'utf8').digest('hex');
+const pxLegacy = await call(new Request(`https://go.affilayer.test/px?offer_id=demo-offer-1&payout=45&idempotency_key=idem-px-legacy&sig=${pxLegacySig}`, { headers: { cookie: `aff_click=${pxClick}` } }));
+check('C1: pixel signed with legacy POSTBACK_SECRET -> 400', pxLegacy.status === 400, `got ${pxLegacy.status}`);
+
+// H1/H2: provider receivers.
+const LP_SECRET = 'lospollos-dedicated-secret-do-not-use';
+const envProv = { ...env, LOSPOLLOS_POSTBACK_SECRET: LP_SECRET, CPALEAD_POSTBACK_SECRET: 'cpalead-dedicated-secret-do-not-use', MOBIDEA_POSTBACK_SECRET: 'mobidea-dedicated-secret-do-not-use' };
+const provClick = await freshClick();
+const lpLegacy = await worker.fetch(new Request(`https://go.affilayer.test/api/postbacks/lospollos?s1=${provClick}&sum=5&cid=t1&secret=${LEGACY_SECRET}`), envProv);
+check('C1: LosPollos with master POSTBACK_SECRET -> 403', lpLegacy.status === 403, `got ${lpLegacy.status}`);
+const lpUnset = await worker.fetch(new Request(`https://go.affilayer.test/api/postbacks/lospollos?s1=${provClick}&sum=5&cid=t1&secret=${LEGACY_SECRET}`), env);
+check('C1: LosPollos with no dedicated secret configured -> 403', lpUnset.status === 403, `got ${lpUnset.status}`);
+const lpWrongOffer = await worker.fetch(new Request(`https://go.affilayer.test/api/postbacks/lospollos?s1=${provClick}&sum=5&cid=t1&secret=${LP_SECRET}`), envProv);
+check('H1: LosPollos postback for a non-LosPollos offer click -> 422', lpWrongOffer.status === 422, `got ${lpWrongOffer.status}`);
+const lpHeader = await worker.fetch(new Request(`https://go.affilayer.test/api/postbacks/lospollos?s1=${provClick}&sum=5&cid=t1`, { headers: { 'x-affilayer-postback-secret': LP_SECRET } }), envProv);
+check('M10: LosPollos secret accepted from header (then offer check -> 422)', lpHeader.status === 422, `got ${lpHeader.status}`);
+const cpaIpOnly = await worker.fetch(new Request(`https://go.affilayer.test/api/postbacks/cpalead?subid=${provClick}&lead_id=l1`, { headers: { 'cf-connecting-ip': '34.69.179.33' } }), envProv);
+check('H2: CPAlead relay IP without secret -> 403', cpaIpOnly.status === 403, `got ${cpaIpOnly.status}`);
+const envProvLegacy = { ...envProv, ALLOW_LEGACY_POSTBACK_SECRET: 'true' };
+const cpaIpLegacy = await worker.fetch(new Request(`https://go.affilayer.test/api/postbacks/cpalead?subid=${provClick}&lead_id=l1`, { headers: { 'cf-connecting-ip': '34.69.179.33' } }), envProvLegacy);
+const cpaIpLegacyBody = await cpaIpLegacy.json();
+check('H2 migration: legacy flag on, relay IP without secret accepted; non-CPAlead offer recorded but HELD', cpaIpLegacy.status === 200 && cpaIpLegacyBody.held === true, `got ${cpaIpLegacy.status} ${JSON.stringify(cpaIpLegacyBody)}`);
+const cpaIpLegacyWrong = await worker.fetch(new Request(`https://go.affilayer.test/api/postbacks/cpalead?subid=${provClick}&lead_id=l1&secret=wrong-secret-value-123456`, { headers: { 'cf-connecting-ip': '34.69.179.33' } }), envProvLegacy);
+check('H2 migration: legacy flag on, relay IP with a WRONG secret -> 403', cpaIpLegacyWrong.status === 403, `got ${cpaIpLegacyWrong.status}`);
+const cpaOtherIpLegacy = await worker.fetch(new Request(`https://go.affilayer.test/api/postbacks/cpalead?subid=${provClick}&lead_id=l1`, { headers: { 'cf-connecting-ip': '1.2.3.4' } }), envProvLegacy);
+check('H2 migration: legacy flag on, other IP without secret -> 403', cpaOtherIpLegacy.status === 403, `got ${cpaOtherIpLegacy.status}`);
+const provClick2 = await freshClick();
+const lpLegacyOn = await worker.fetch(new Request(`https://go.affilayer.test/api/postbacks/lospollos?s1=${provClick2}&sum=5&cid=t1&secret=${LEGACY_SECRET}`), envProvLegacy);
+const lpLegacyOnBody = await lpLegacyOn.json();
+check('migration: legacy flag on, LosPollos with master POSTBACK_SECRET accepted; offer mismatch HELD', lpLegacyOn.status === 200 && lpLegacyOnBody.held === true, `got ${lpLegacyOn.status} ${JSON.stringify(lpLegacyOnBody)}`);
+const lpLegacyOff = await worker.fetch(new Request(`https://go.affilayer.test/api/postbacks/lospollos?s1=${provClick2}&sum=5&cid=t2&secret=${LP_SECRET}`), envProv);
+check('H1: legacy flag off, offer mismatch still -> 422 or duplicate of the held row', lpLegacyOff.status === 422 || lpLegacyOff.status === 200, `got ${lpLegacyOff.status}`);
+const lpBadLegacyOn = await worker.fetch(new Request(`https://go.affilayer.test/api/postbacks/lospollos?s1=${provClick}&sum=5&cid=t1&secret=not-the-secret-0000000`), envProvLegacy);
+check('migration: legacy flag on, LosPollos with an invalid secret -> 403', lpBadLegacyOn.status === 403, `got ${lpBadLegacyOn.status}`);
+const mobLegacy = await worker.fetch(new Request(`https://go.affilayer.test/api/postbacks/mobidea?pub_click_id=${provClick}&money=1&secret=${LEGACY_SECRET}`), envProv);
+check('C1: Mobidea with master POSTBACK_SECRET -> 403', mobLegacy.status === 403, `got ${mobLegacy.status}`);
+
+// Config parsing fails closed.
+import { advertiserSecrets as parseAdvKeys } from '../dist/index.js';
+check('ADVERTISER_POSTBACK_SECRETS invalid JSON -> no keys', parseAdvKeys({ ADVERTISER_POSTBACK_SECRETS: '{nope' }).size === 0);
+check('ADVERTISER_POSTBACK_SECRETS short secret ignored', parseAdvKeys({ ADVERTISER_POSTBACK_SECRETS: '{"offer:x":"short"}' }).size === 0);
+
+// L1: Permissions-Policy is a valid directive list (usb=()).
+check('L1: permissions-policy has usb=()', ((await call(new Request('https://go.affilayer.test/health'))).headers.get('permissions-policy') ?? '').endsWith('usb=()'));
 
 if (failures > 0) {
   console.log(`${failures} failure(s)`);

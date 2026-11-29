@@ -41,15 +41,15 @@
   <h2>POST /conversion</h2>
   <p>Conversions arrive server-to-server only, signed with HMAC-SHA256. Send a JSON body with the header:</p>
   <pre><code>x-affilayer-signature: &lt;HMAC-SHA256 hex of the raw body&gt;</code></pre>
-  <p>The HMAC key is your postback secret. An optional <code>sha256=</code> prefix on the header is accepted. A bad signature returns <code>400 {"error":"bad signature"}</code>. If the secret is not configured on the server, it returns <code>500</code>.</p>
+  <p>The HMAC key is <strong>your own</strong> advertiser postback key, issued by AffiLayer for your offers only — it cannot sign conversions for anyone else's offers. An optional <code>sha256=</code> prefix on the header is accepted. A bad signature, a key that does not belong to the offer's owner, or an unknown offer all return <code>400 {"error":"bad signature"}</code>.</p>
 
   <h3>Request body</h3>
   <table>
     <tr><th>Field</th><th>Required</th><th>Meaning</th></tr>
     <tr><td><code>click_id</code></td><td>Yes</td><td>The click ID the conversion is attributed to.</td></tr>
     <tr><td><code>offer_id</code></td><td>Yes</td><td>The offer the conversion belongs to.</td></tr>
-    <tr><td><code>payout</code></td><td>Yes</td><td>Number, 0 to 10,000. The conversion payout amount.</td></tr>
-    <tr><td><code>currency</code></td><td>Yes</td><td>Payout currency — one the network settles in, for example <code>USD</code>.</td></tr>
+    <tr><td><code>payout</code></td><td>CPS only</td><td>CPS offers: the sale amount (0 to 10,000) the commission rate applies to. CPA / CPL / CPC offers: optional and ignored — the offer's agreed payout is always recorded.</td></tr>
+    <tr><td><code>currency</code></td><td>No</td><td>If sent, must be one the network settles in; CPS amounts must be in the offer's currency.</td></tr>
     <tr><td><code>idempotency_key</code></td><td>Yes</td><td>Your unique key for this conversion. Sending it again returns the original instead of creating a duplicate.</td></tr>
     <tr><td><code>status</code></td><td>No</td><td>Optional status hint.</td></tr>
     <tr><td><code>sub1</code></td><td>No</td><td>Optional sub-parameter.</td></tr>
@@ -66,7 +66,7 @@
   <h3>Example</h3>
   <pre><code>curl -X POST https://go.affilayer.com/conversion \
   -H 'Content-Type: application/json' \
-  -H "x-affilayer-signature: $(echo -n '{"click_id":"clk_01J…","offer_id":"demo-offer-1","payout":12.5,"currency":"USD","idempotency_key":"conv-0001"}' | openssl dgst -sha256 -hmac 'YOUR_POSTBACK_SECRET' | cut -d' ' -f2)" \
+  -H "x-affilayer-signature: $(echo -n '{"click_id":"clk_01J…","offer_id":"demo-offer-1","payout":12.5,"currency":"USD","idempotency_key":"conv-0001"}' | openssl dgst -sha256 -hmac 'YOUR_ADVERTISER_POSTBACK_KEY' | cut -d' ' -f2)" \
   -d '{"click_id":"clk_01J…","offer_id":"demo-offer-1","payout":12.5,"currency":"USD","idempotency_key":"conv-0001"}'</code></pre>
 
   <div class="note"><p><strong>Keep your secret secret.</strong> The postback secret signs conversions and postbacks. Do not put it in client-side code, public repositories or shared documents.</p></div>

@@ -11,7 +11,7 @@
  *                                          the hop (Instagram/TikTok in-app browsers);
  *                                          with payout + idempotency_key + sig it records
  *                                          the conversion like POST /conversion (Phase 3.4)
- *   GET  /api/postbacks/cpalead       -> CPAlead S2S postback receiver (relay-IP or secret gated)
+ *   GET  /api/postbacks/cpalead       -> CPAlead S2S postback receiver (CPALEAD_POSTBACK_SECRET gated)
  *   GET  /api/postbacks/lospollos     -> LosPollos S2S postback receiver (secret gated)
  *   GET  /api/postbacks/mobidea       -> Mobidea S2S postback receiver (secret gated; DORMANT —
  *                                          no Mobidea offer is active, no postback URL is
@@ -23,7 +23,7 @@
  *                                          held conversion is approved (Phase 3.1)
  *   GET  /api/v1/offers               -> public API: active offers, key auth (Phase 3.5)
  *   GET  /api/v1/stats                -> public API: own clicks/results/revenue, key auth (Phase 3.5)
- *   GET  /api/stats                   -> operator-only aggregation (Bearer POSTBACK_SECRET)
+ *   GET  /api/stats                   -> operator-only aggregation (Bearer OPERATOR_TOKEN)
  *   GET  /api/clicks/:clickId         -> operator-only click + its conversion
  *   POST /api/payments/deposits       -> advertiser deposit (NOWPayments invoice, JWT)
  *   POST /api/ipn/nowpayments         -> NOWPayments IPN (public; verified by API re-fetch)
@@ -43,23 +43,20 @@
  * when the batch reports FINISHED. See
  * ~/workspace/work/affilayer-nowpayments-brief.md.
  *
- * Env: POSTBACK_SECRET (wrangler secret) — HMAC key for POST /conversion
- * only. OPERATOR_TOKEN (wrangler secret) — Bearer token for /api/stats
- * and /api/clicks, which expose revenue and raw click data. The two were
- * one secret (R22): a leak of the advertiser HMAC key used to open the
- * operator endpoints too. Until OPERATOR_TOKEN is set, isOperator()
- * falls back to POSTBACK_SECRET so the live Worker keeps working; once
- * it is set, POSTBACK_SECRET no longer opens those endpoints.
- * Rotation: set the new value with `wrangler secret put <NAME>`, then
- * redeploy; the old value stops working at the redeploy. Rotate
- * POSTBACK_SECRET and OPERATOR_TOKEN independently — they must never
- * share a value. NP_WORKER_PROOF rotates the same way (regenerate the
- * row in worker_secrets, set the new secret, redeploy); the DB and the
- * Worker must agree, so rotate it in one window. Per-advertiser HMAC
- * secrets (one key per advertiser, verified per-offer in /conversion)
- * are the follow-up — they need a DB column plus a Worker lookup and
- * are not built yet; until then the single POSTBACK_SECRET signs every
- * advertiser's conversions.
+ * Env (audit 29 Nov 2026 — see src/postback-auth.ts and
+ * docs/POSTBACK-SECRETS.md):
+ *   ADVERTISER_POSTBACK_SECRETS (wrangler secret, JSON) — per-advertiser /
+ *     per-offer HMAC keys for POST /conversion and GET /px. A key only
+ *     verifies conversions for offers it owns.
+ *   CPALEAD_ / LOSPOLLOS_ / MOBIDEA_POSTBACK_SECRET — one dedicated
+ *     secret per network receiver; required (no IP-only path).
+ *   POSTBACK_SECRET — LEGACY shared key, accepted only while
+ *     ALLOW_LEGACY_POSTBACK_SECRET='true' (default off; time-boxed
+ *     migration aid, every use logged).
+ *   OPERATOR_TOKEN — Bearer token for /api/stats and /api/clicks (R22).
+ * Fixed-rate offers (CPA/CPL/CPC) record the offer's own payout; the
+ * reported value is only kept in metadata. CPS records the reported
+ * sale amount (signed with the offer owner's key).
  * SUPABASE_URL + SUPABASE_ANON_KEY (wrangler [vars], both public values)
  * enable the durable store; without them the Worker runs fully in-memory
  * (demo mode).
@@ -100,6 +97,22 @@ import { SupabaseStore, isRealOfferId } from './supabase-store.js';
 import type { Store } from './store.js';
 import { computeSignature, deliverPostbacks, verifySignature } from './postbacks.js';
 import {
+  conversionKeysForOffer,
+  legacySecretAllowed,
+  matchSecret,
+  presentedProviderSecret,
+  providerSecrets,
+  resolveConversionAmount,
+  type KeySource,
+  type Provider,
+} from './postback-auth.js';
+export {
+  advertiserSecrets,
+  conversionKeysForOffer,
+  providerSecrets,
+  resolveConversionAmount,
+} from './postback-auth.js';
+import {
   ALLOWED_PAYOUT_CURRENCIES,
   DEFAULT_PAYOUT_CURRENCY,
   MAX_DEPOSIT_USD,
@@ -120,26 +133,37 @@ import {
 } from './supabase-auth.js';
 
 export interface Env {
+  /** LEGACY shared HMAC key. Accepted ONLY while
+   *  ALLOW_LEGACY_POSTBACK_SECRET === 'true' (default off) — see
+   *  src/postback-auth.ts. Never a fallback for provider receivers or
+   *  operator endpoints otherwise. */
   POSTBACK_SECRET?: string;
-  /** Dedicated secret for the CPAlead receiver's ?secret= path. When
-   *  set it replaces POSTBACK_SECRET for that check only, so the
-   *  widely-shared conversion HMAC key no longer travels in URLs
-   *  (audit v4, W4-06). Unset = legacy POSTBACK_SECRET behaviour. */
+  /** 'true' = temporarily accept POSTBACK_SECRET as a migration aid
+   *  (every acceptance is logged). Anything else / unset = off. */
+  ALLOW_LEGACY_POSTBACK_SECRET?: string;
+  /** JSON object (wrangler secret): { "<advertiser profile uuid>": "<key>",
+   *  "offer:<offer uuid>": "<key>" } — per-advertiser / per-offer HMAC
+   *  keys for POST /conversion and GET /px. A key verifies only
+   *  conversions for offers it owns. */
+  ADVERTISER_POSTBACK_SECRETS?: string;
+  /** Dedicated secret for the CPAlead receiver (?secret= or the
+   *  x-affilayer-postback-secret header). REQUIRED: the relay source
+   *  IP alone no longer authenticates (audit 29 Nov, H2). Unset = the
+   *  receiver answers 403 (unless the legacy flag is on). */
   CPALEAD_POSTBACK_SECRET?: string;
-  /** Dedicated secret for the LosPollos receiver's ?secret= path —
-   *  same W4-06 pattern as CPALEAD_POSTBACK_SECRET. LosPollos
-   *  publishes no relay IP, so the secret in the registered postback
-   *  URL is the only caller check. Unset = POSTBACK_SECRET fallback. */
+  /** Dedicated secret for the LosPollos receiver. LosPollos publishes
+   *  no relay IP, so the secret in the registered postback URL is the
+   *  caller check. Unset = 403 (no POSTBACK_SECRET fallback unless the
+   *  legacy flag is on). */
   LOSPOLLOS_POSTBACK_SECRET?: string;
   /** Dedicated secret for the Mobidea receiver's ?secret= path — same
-   *  W4-06 pattern as LOSPOLLOS_POSTBACK_SECRET. Unset = POSTBACK_SECRET
-   *  fallback. DORMANT: no Mobidea offer is active and no Global
+   *  pattern as LOSPOLLOS_POSTBACK_SECRET. Unset = 403. DORMANT: no Mobidea offer is active and no Global
    *  Postback URL is registered until activation (design
    *  ~/workspace/work/affilayer-balance-mirror-design-2026-11-27.md
    *  §3.4); set the dedicated secret when the URL is registered. */
   MOBIDEA_POSTBACK_SECRET?: string;
-  /** Bearer token for /api/stats and /api/clicks. Falls back to
-   *  POSTBACK_SECRET until set (R22) — see isOperator(). */
+  /** Bearer token for /api/stats and /api/clicks (R22). Falls back to
+   *  POSTBACK_SECRET only while the legacy flag is on — see isOperator(). */
   OPERATOR_TOKEN?: string;
   SUPABASE_URL?: string;
   SUPABASE_ANON_KEY?: string;
@@ -195,7 +219,7 @@ const SECURITY_HEADERS: Record<string, string> = {
   // Audit v4 (W4-01 / v3 M-03): the two headers Pages already sends
   // but the Worker never did.
   'referrer-policy': 'strict-origin-when-cross-origin',
-  'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb()',
+  'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
 };
 
 function withSecurityHeaders(res: Response): Response {
@@ -329,8 +353,10 @@ function timingSafeEqualStr(a: string, b: string): boolean {
   return diff === 0;
 }
 
-/** CPAlead's S2S postback relay — the only source IP accepted without
- *  the shared secret on /api/postbacks/cpalead. */
+/** CPAlead's S2S postback relay. Informational only since the 29 Nov
+ *  audit (H2): the source IP is logged for reconciliation but never
+ *  authenticates a postback on its own — any CPAlead publisher can make
+ *  the relay call our URL. */
 const CPALEAD_POSTBACK_IP = '34.69.179.33';
 
 function clientIp(request: Request): string | undefined {
@@ -381,14 +407,12 @@ function clickRateLimited(ip: string | undefined): boolean {
 
 /** Operator endpoints (/api/stats, /api/clicks) are not public: they
  *  expose revenue and raw click data (IP, user agent). Auth is Bearer
- *  OPERATOR_TOKEN when set, falling back to POSTBACK_SECRET until the
- *  separate operator token is provisioned (R22). The fallback exists so
- *  the live Worker keeps working; once OPERATOR_TOKEN is set, the
- *  POSTBACK_SECRET no longer opens these endpoints — a leak of the
- *  advertiser HMAC secret must not expose all stats. Bearer auth, never
- *  a query param. */
+ *  OPERATOR_TOKEN (R22). POSTBACK_SECRET opens them only while the
+ *  legacy flag ALLOW_LEGACY_POSTBACK_SECRET='true' is on and
+ *  OPERATOR_TOKEN is unset — a leak of an advertiser HMAC secret must
+ *  not expose all stats. Bearer auth, never a query param. */
 function isOperator(request: Request, env: Env): boolean {
-  const token = env.OPERATOR_TOKEN ?? env.POSTBACK_SECRET;
+  const token = env.OPERATOR_TOKEN ?? (legacySecretAllowed(env) ? env.POSTBACK_SECRET : undefined);
   if (!token) return false;
   // Audit v4 (W4-09): constant-time compare — the operator token is
   // the highest-value credential of the three auth paths and was the
@@ -580,6 +604,10 @@ async function recordConversionCore(
     idempotencyKey: string;
     sub1?: string;
     metadata?: Record<string, unknown>;
+    /** Optional one-line ledger provenance (e.g. Mobidea FX summary). */
+    ledgerNote?: string;
+    /** Always send this conversion to the admin hold queue, with this reason. */
+    forceHoldReason?: string;
   },
 ): Promise<RecordConversionResult> {
   const { click, offer, payout, currency, idempotencyKey, sub1 } = args;
@@ -625,6 +653,9 @@ async function recordConversionCore(
   } catch (err) {
     console.error('fraud scoring failed, recording unscored:', err);
   }
+  if (args.forceHoldReason) {
+    fraud = { ...fraud, held: true, reasons: [...fraud.reasons, { code: args.forceHoldReason, detail: 'held for review: click is not on this network\'s offer (legacy migration window)', points: 0 }] };
+  }
 
   const conversion: Conversion = {
     id: crypto.randomUUID(),
@@ -653,6 +684,7 @@ async function recordConversionCore(
     amount: commission,
     currency,
     status: 'pending',
+    ...(args.ledgerNote ? { note: args.ledgerNote } : {}),
     createdAt: new Date().toISOString(),
   });
 
@@ -694,46 +726,74 @@ async function fireConversionPostbacks(
   return deliverPostbacks(store, configs, vars);
 }
 
+/** Verify an advertiser HMAC signature against every key allowed for
+ *  this offer. Returns which key matched, or null. */
+async function verifyOfferSignature(
+  env: Env,
+  offer: Offer,
+  message: string,
+  signature: string | undefined,
+): Promise<KeySource | null> {
+  if (!signature) return null;
+  let hit: KeySource | null = null;
+  for (const key of conversionKeysForOffer(env, offer)) {
+    // Every candidate is checked (no early exit) so timing does not
+    // reveal which key slot exists for the offer.
+    if ((await verifySignature(key.secret, message, signature)) && hit === null) hit = key.source;
+  }
+  if (hit === 'legacy') {
+    console.warn('conversion accepted with the LEGACY shared POSTBACK_SECRET', { offerId: offer.id });
+  }
+  return hit;
+}
+
 async function handleConversion(request: Request, env: Env): Promise<Response> {
   const store = getStore(env);
-  const postbackSecret = env.POSTBACK_SECRET ?? '';
-  if (!postbackSecret) {
-    return json({ error: 'POSTBACK_SECRET not configured' }, 500);
-  }
   // Audit v4 (W4-02 / v3 M-06): this endpoint had no rate-limit call.
   // The HMAC gate still runs before any recording work; the limit
   // only sheds flood traffic before signature verification burns CPU.
   if (moneyRateLimited(clientIp(request))) return json({ error: 'rate limited' }, 429);
   const rawBody = await request.text();
   const signature = request.headers.get('x-affilayer-signature') ?? undefined;
-  if (!(await verifySignature(postbackSecret, rawBody, signature))) {
-    return json({ error: 'bad signature' }, 400);
-  }
 
+  // Audit 29 Nov (C1): the key that verifies a conversion depends on
+  // WHICH offer it is for (per-advertiser / per-offer keys), so the
+  // body is parsed first — but nothing from it is trusted or recorded
+  // until the signature has been verified with that offer's own key.
   let body: ConversionBody = {};
   try {
     body = JSON.parse(rawBody) as ConversionBody;
   } catch {
-    return json({ error: 'Invalid JSON' }, 400);
+    return json({ error: 'bad signature' }, 400);
+  }
+  const offerIdForAuth = typeof body.offer_id === 'string' ? body.offer_id : '';
+  const authOffer = offerIdForAuth ? await store.getOffer(offerIdForAuth) : undefined;
+  // Unknown offer and wrong key answer identically, so the endpoint is
+  // not an offer-id oracle for unauthenticated callers.
+  if (!authOffer || !(await verifyOfferSignature(env, authOffer, rawBody, signature))) {
+    return json({ error: 'bad signature' }, 400);
   }
 
   const clickId = typeof body.click_id === 'string' ? body.click_id : '';
-  const offerId = typeof body.offer_id === 'string' ? body.offer_id : '';
-  const payout = typeof body.payout === 'number' ? body.payout : Number.NaN;
-  const currency = typeof body.currency === 'string' ? body.currency : '';
+  const offerId = authOffer.id;
+  const reportedPayout = typeof body.payout === 'number' ? body.payout : undefined;
+  const reportedCurrency = typeof body.currency === 'string' ? body.currency : undefined;
   const idempotencyKey = typeof body.idempotency_key === 'string' ? body.idempotency_key : '';
   const sub1 = typeof body.sub1 === 'string' ? body.sub1 : undefined;
 
-  if (!clickId || !offerId || !Number.isFinite(payout) || payout < 0 || !currency || !idempotencyKey) {
+  if (!clickId || !idempotencyKey) {
     return json(
-      { error: 'missing or invalid fields: click_id, offer_id, payout, currency, idempotency_key are required' },
+      { error: 'missing or invalid fields: click_id, offer_id, idempotency_key are required (payout for CPS offers)' },
       400,
     );
   }
-  if (!ALLOWED_CURRENCIES.has(currency)) {
+  if (reportedCurrency !== undefined && !ALLOWED_CURRENCIES.has(reportedCurrency)) {
     return json({ error: 'unsupported currency' }, 400);
   }
-  if (payout > MAX_PAYOUT) {
+  if (reportedPayout !== undefined && (!Number.isFinite(reportedPayout) || reportedPayout < 0)) {
+    return json({ error: 'missing or invalid fields: payout must be a non-negative number' }, 400);
+  }
+  if (reportedPayout !== undefined && reportedPayout > MAX_PAYOUT) {
     return json({ error: 'payout exceeds the per-conversion maximum' }, 400);
   }
 
@@ -742,14 +802,18 @@ async function handleConversion(request: Request, env: Env): Promise<Response> {
     (await store.findConversionByIdempotencyKey(idempotencyKey)) ??
     (await store.findConversionByClickAndOffer(clickId, offerId));
   if (existing) {
+    // A key for offer A must not be able to read back a conversion
+    // recorded on offer B through a reused idempotency key.
+    if (existing.offerId !== offerId) {
+      return json({ error: 'idempotency_key already used for another offer' }, 409);
+    }
     // M-14 backfill: a replay must not silently confirm a conversion
     // whose ledger row was never written (e.g. the Worker crashed
     // between recordConversion and recordLedgerEntry). Best-effort —
     // a backfill failure never turns the duplicate 200 into a 500,
     // and the response shape is unchanged.
     try {
-      const offer = await store.getOffer(existing.offerId);
-      if (offer) await ensureLedgerEntry(store, existing, offer);
+      await ensureLedgerEntry(store, existing, authOffer);
     } catch (err) {
       console.error('duplicate-path ledger backfill failed:', err, { conversionId: existing.id });
     }
@@ -770,8 +834,7 @@ async function handleConversion(request: Request, env: Env): Promise<Response> {
   const click = await store.getClick(clickId);
   if (!click) return json({ error: 'unknown click_id' }, 422);
   if (click.offerId !== offerId) return json({ error: 'click_id does not belong to offer_id' }, 422);
-  const offer = await store.getOffer(offerId);
-  if (!offer) return json({ error: 'unknown offer_id' }, 422);
+  const offer = authOffer;
   // M-05: a CPS offer without a commission rate must fail visibly here,
   // before the conversion (and its ledger row) is recorded — never a
   // silent $0 commission. Migration 025 blocks such offers at the DB
@@ -780,6 +843,12 @@ async function handleConversion(request: Request, env: Env): Promise<Response> {
   if (offer.payoutModel === 'CPS' && (offer.rateBps == null || offer.rateBps <= 0 || offer.rateBps > 10000)) {
     return json({ error: 'CPS offer has no commission rate' }, 422);
   }
+  // Audit 29 Nov (C1): fixed-rate offers record the offer's own payout
+  // from the DB; the body value is ignored (kept in metadata for
+  // reconciliation). CPS records the reported sale amount.
+  const amount = resolveConversionAmount(offer, { payout: reportedPayout, currency: reportedCurrency }, MAX_PAYOUT);
+  if ('error' in amount) return json({ error: amount.error }, 422);
+  if (!ALLOWED_CURRENCIES.has(amount.currency)) return json({ error: 'unsupported currency' }, 422);
   // Bare SmartLink clicks carry no affiliate — attribute their
   // conversions to the house affiliate (never paid out). Scoring,
   // recording, ledger and alerts all run in recordConversionCore
@@ -789,10 +858,11 @@ async function handleConversion(request: Request, env: Env): Promise<Response> {
     result = await recordConversionCore(store, {
       click,
       offer,
-      payout,
-      currency,
+      payout: amount.payout,
+      currency: amount.currency,
       idempotencyKey,
       sub1,
+      metadata: amount.reportedPayout !== undefined ? { reported_payout: amount.reportedPayout } : undefined,
     });
   } catch (err) {
     // H-03 (022): the DB raises before inserting, so no conversion row
@@ -800,6 +870,9 @@ async function handleConversion(request: Request, env: Env): Promise<Response> {
     // ledger entry is created for a rejected conversion either.
     if (isAffiliateNotApprovedError(err)) {
       return json({ error: 'affiliate not approved' }, 403);
+    }
+    if (isOfferAccessError(err)) {
+      return json({ error: 'affiliate not approved for this offer' }, 403);
     }
     throw err;
   }
@@ -823,6 +896,16 @@ async function handleConversion(request: Request, env: Env): Promise<Response> {
   );
 }
 
+/** PR2 (migration 045) raises 'not approved for offer' from the DB when
+ *  an affiliate records traffic on an approval-required offer without
+ *  an approved application / access grant. Matched by message so the
+ *  Worker maps it to a 403 instead of a 500 (or, for clicks, a silent
+ *  redirect). Harmless before 045 is applied. */
+export function isOfferAccessError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  return /not approved for offer/i.test(msg);
+}
+
 /**
  * Phase 3.4 — pixel fallback (cookie tracking for Instagram/TikTok).
  *
@@ -835,11 +918,15 @@ async function handleConversion(request: Request, env: Env): Promise<Response> {
  *   <img src="https://go.affilayer.com/px?offer_id=...&payout=...&currency=USD&idempotency_key=...&sig=...">
  *
  * The browser supplies the click identity from the cookie, so no
- * click ID has to survive the hop. sig is HMAC-SHA256
- * (POSTBACK_SECRET) over `offer_id|payout|idempotency_key` — the
- * advertiser computes it server-side when rendering the page, so
- * the pixel cannot be forged by a visitor. A ?click_id= param
- * overrides the cookie when the ID did survive. The conversion
+ * click ID has to survive the hop. sig is HMAC-SHA256 with the
+ * offer owner's key (ADVERTISER_POSTBACK_SECRETS) over
+ * `offer_id|payout|idempotency_key` — the advertiser computes it
+ * server-side when rendering the page, so the pixel cannot be forged
+ * by a visitor. A ?click_id= param overrides the cookie when the ID
+ * did survive; it must then be signed too:
+ * `offer_id|payout|idempotency_key|click_id`. For CPA/CPL/CPC offers
+ * the recorded payout is the offer's own payout (the param is only
+ * part of the signed message). The conversion
  * goes through recordConversionCore, so scoring, the hold queue,
  * the ledger and the alerts behave exactly like POST /conversion.
  * Answers the 1x1 transparent GIF either way (200 on a recorded or
@@ -890,18 +977,15 @@ function pixelResponse(clickId: string, held: boolean): Response {
 
 async function handlePixel(request: Request, env: Env, url: URL): Promise<Response> {
   const store = getStore(env);
-  const postbackSecret = env.POSTBACK_SECRET ?? '';
-  if (!postbackSecret) {
-    return json({ error: 'POSTBACK_SECRET not configured' }, 500);
-  }
   if (moneyRateLimited(clientIp(request))) return json({ error: 'rate limited' }, 429);
 
   // Identity: explicit param wins, cookie is the fallback.
-  const clickId = url.searchParams.get('click_id') ?? affClickFromCookie(request) ?? '';
+  const clickIdParam = url.searchParams.get('click_id');
+  const clickId = clickIdParam ?? affClickFromCookie(request) ?? '';
   const offerId = url.searchParams.get('offer_id') ?? '';
   const payoutRaw = url.searchParams.get('payout') ?? '';
   const payout = Number(payoutRaw);
-  const currency = url.searchParams.get('currency') ?? 'USD';
+  const currencyParam = url.searchParams.get('currency') ?? undefined;
   const idempotencyKey = url.searchParams.get('idempotency_key') ?? '';
   const sig = url.searchParams.get('sig') ?? '';
   const sub1 = url.searchParams.get('sub1') ?? undefined;
@@ -910,16 +994,23 @@ async function handlePixel(request: Request, env: Env, url: URL): Promise<Respon
   if (!offerId || !Number.isFinite(payout) || payout < 0 || !idempotencyKey || !sig) {
     return json({ error: 'missing or invalid fields: offer_id, payout, idempotency_key, sig are required' }, 400);
   }
-  if (!ALLOWED_CURRENCIES.has(currency)) {
+  if (currencyParam !== undefined && !ALLOWED_CURRENCIES.has(currencyParam)) {
     return json({ error: 'unsupported currency' }, 400);
   }
   if (payout > MAX_PAYOUT) {
     return json({ error: 'payout exceeds the per-conversion maximum' }, 400);
   }
-  // The signature covers everything the visitor could forge; the
-  // click identity comes from the cookie, never from the URL.
-  const expected = await computeSignature(postbackSecret, `${offerId}|${payout}|${idempotencyKey}`);
-  if (!timingSafeEqualStr(sig.toLowerCase(), expected)) {
+  // The signature covers everything the visitor could forge, with the
+  // offer owner's own key (audit 29 Nov, C1). When the click id rides
+  // in the URL it must be signed too (M3: an unsigned ?click_id= let
+  // one signed pixel be re-pointed at any click): the message is then
+  // `offer_id|payout|idempotency_key|click_id`. Cookie-only pixels keep
+  // the 3-part message — the cookie is set by our own redirect.
+  const offer = await store.getOffer(offerId);
+  const message = clickIdParam != null
+    ? `${offerId}|${payout}|${idempotencyKey}|${clickIdParam}`
+    : `${offerId}|${payout}|${idempotencyKey}`;
+  if (!offer || !(await verifyOfferSignature(env, offer, message, sig))) {
     return json({ error: 'bad signature' }, 400);
   }
 
@@ -933,26 +1024,33 @@ async function handlePixel(request: Request, env: Env, url: URL): Promise<Respon
   const click = await store.getClick(clickId);
   if (!click) return json({ error: 'unknown click_id' }, 422);
   if (click.offerId !== offerId) return json({ error: 'click_id does not belong to offer_id' }, 422);
-  const offer = await store.getOffer(offerId);
-  if (!offer) return json({ error: 'unknown offer_id' }, 422);
   if (offer.payoutModel === 'CPS' && (offer.rateBps == null || offer.rateBps <= 0 || offer.rateBps > 10000)) {
     return json({ error: 'CPS offer has no commission rate' }, 422);
   }
+  const amount = resolveConversionAmount(offer, { payout, currency: currencyParam }, MAX_PAYOUT);
+  if ('error' in amount) return json({ error: amount.error }, 422);
+  if (!ALLOWED_CURRENCIES.has(amount.currency)) return json({ error: 'unsupported currency' }, 422);
 
   let result: RecordConversionResult;
   try {
     result = await recordConversionCore(store, {
       click,
       offer,
-      payout,
-      currency,
+      payout: amount.payout,
+      currency: amount.currency,
       idempotencyKey,
       sub1,
-      metadata: { source: 'pixel' },
+      metadata: {
+        source: 'pixel',
+        ...(amount.reportedPayout !== undefined ? { reported_payout: amount.reportedPayout } : {}),
+      },
     });
   } catch (err) {
     if (isAffiliateNotApprovedError(err)) {
       return json({ error: 'affiliate not approved' }, 403);
+    }
+    if (isOfferAccessError(err)) {
+      return json({ error: 'affiliate not approved for this offer' }, 403);
     }
     throw err;
   }
@@ -1192,49 +1290,170 @@ async function handlePublicApiStats(request: Request, env: Env, url: URL): Promi
   });
 }
 
+// ---------------------------------------------------------------------------
+// Network S2S postback receivers (CPAlead, LosPollos, Mobidea).
+//
+// Audit 29 Nov 2026 (H1 / H2 / C1 / M10) — common rules for all three:
+//  1. Caller check = the receiver's DEDICATED secret only (header
+//     x-affilayer-postback-secret, or ?secret= where the network can
+//     only template a URL). No POSTBACK_SECRET fallback unless
+//     ALLOW_LEGACY_POSTBACK_SECRET='true'; no source-IP-only path.
+//  2. The click must belong to an offer of THAT network (landing URL
+//     marker), so a leaked/abused key for one network cannot credit
+//     clicks on another network's or an advertiser's offers.
+//  3. Recording goes through recordConversionCore — the same fraud
+//     scoring + hold queue + ledger + alert fan-out as POST /conversion
+//     (previously the receivers called store.recordConversion directly
+//     and skipped the hold queue).
+// Attribution always comes from the stored click row; nothing in the
+// query string can choose the affiliate or the offer.
+// ---------------------------------------------------------------------------
+
+function providerAuthorized(request: Request, env: Env, url: URL, provider: Provider): boolean {
+  const source = matchSecret(presentedProviderSecret(request, url), providerSecrets(env, provider));
+  if (source === 'legacy') {
+    console.warn(`${provider} postback accepted with the LEGACY shared POSTBACK_SECRET — set ${provider.toUpperCase()}_POSTBACK_SECRET`);
+  }
+  return source !== null;
+}
+
+const PROVIDER_OFFER_MATCHERS: Record<Provider, (landingUrl: string) => boolean> = {
+  cpalead: isCpaleadLandingUrl,
+  lospollos: isLospollosLandingUrl,
+  mobidea: isMobideaLandingUrl,
+};
+
+/** Shared tail of the three receivers: dedup, provider/offer binding,
+ *  then recordConversionCore. `amount` is computed by the caller from
+ *  the offer + provider report (after the binding check). */
+async function recordProviderConversion(
+  store: Store,
+  provider: Provider,
+  args: {
+    clickId: string;
+    idempotencyKey: string;
+    /** ALLOW_LEGACY_POSTBACK_SECRET is on (migration window). */
+    legacyMode?: boolean;
+    computeAmount: (offer: Offer) => Promise<
+      | { payout: number; currency: string; metadata?: Record<string, unknown>; ledgerNote?: string }
+      | Response
+    >;
+  },
+): Promise<Response> {
+  const click = await store.getClick(args.clickId);
+  if (!click) return json({ error: 'unknown click' }, 404);
+  const offer = await store.getOffer(click.offerId);
+  if (!offer) return json({ error: 'unknown offer' }, 404);
+  // H1: the click must be on one of this network's offers. During the
+  // legacy migration window a mismatch is not dropped (a live offer
+  // whose landing URL lacks the network marker would silently lose
+  // revenue) — it is recorded but always HELD for admin review.
+  let forceHoldReason: string | undefined;
+  if (!PROVIDER_OFFER_MATCHERS[provider](offer.landingUrl)) {
+    if (!args.legacyMode) {
+      console.warn(`${provider} postback for a click on a non-${provider} offer rejected`, { offerId: offer.id });
+      return json({ error: `click does not belong to a ${provider} offer` }, 422);
+    }
+    console.warn(`${provider} postback for a click on a non-${provider} offer — LEGACY mode: recorded and HELD for review`, { offerId: offer.id });
+    forceHoldReason = 'provider_offer_mismatch';
+  }
+
+  // Dedup: a repeated network transaction id (networks retry
+  // postbacks) returns 200 with the original conversion and records
+  // nothing new. The click+offer pair is the secondary key.
+  const existing =
+    (await store.findConversionByIdempotencyKey(args.idempotencyKey)) ??
+    (await store.findConversionByClickAndOffer(args.clickId, click.offerId));
+  if (existing) {
+    try {
+      await ensureLedgerEntry(store, existing, offer);
+    } catch (err) {
+      console.error(`${provider} duplicate-path ledger backfill failed:`, err, { conversionId: existing.id });
+    }
+    return json({ ok: true, duplicate: true, conversion_id: existing.id });
+  }
+
+  if (offer.payoutModel === 'CPS' && (offer.rateBps == null || offer.rateBps <= 0 || offer.rateBps > 10000)) {
+    return json({ error: 'CPS offer has no commission rate' }, 422);
+  }
+  const amount = await args.computeAmount(offer);
+  if (amount instanceof Response) return amount;
+  if (!ALLOWED_CURRENCIES.has(amount.currency)) {
+    return json({ error: 'unsupported currency' }, 422);
+  }
+
+  let result: RecordConversionResult;
+  try {
+    result = await recordConversionCore(store, {
+      click,
+      offer,
+      payout: amount.payout,
+      currency: amount.currency,
+      idempotencyKey: args.idempotencyKey,
+      sub1: click.sub1,
+      metadata: { provider, ...(amount.metadata ?? {}), ...(forceHoldReason ? { provider_offer_mismatch: true } : {}) },
+      ledgerNote: amount.ledgerNote,
+      forceHoldReason,
+    });
+  } catch (err) {
+    // 022 gate: the DB raises before inserting, so no conversion row
+    // and no ledger row exist for a rejected affiliate.
+    if (isAffiliateNotApprovedError(err)) {
+      return json({ error: 'affiliate not approved' }, 403);
+    }
+    if (isOfferAccessError(err)) {
+      return json({ error: 'affiliate not approved for this offer' }, 403);
+    }
+    throw err;
+  }
+  const { recordedConversion, ledgerEntry, fraud } = result;
+  return json({
+    ok: true,
+    duplicate: false,
+    conversion_id: recordedConversion.id,
+    ledger_entry_id: ledgerEntry.id,
+    payout: amount.payout,
+    currency: amount.currency,
+    held: fraud.held,
+  });
+}
+
 /**
  * GET /api/postbacks/cpalead — CPAlead S2S postback receiver.
  *
- * CPAlead calls this when a conversion fires on one of its offers,
- * with its macros already substituted:
- *   ?subid=<AffiLayer click id>&payout=<feed payout>&lead_id=<dedupe
- *   id>&campaign_id=<CPAlead offer id>
- * (subid/subid2 were appended to the tracking link at click time — see
- * redirectLocation.) The subid2 value CPAlead echoes back is not
- * trusted; attribution always comes from the stored click row.
+ * Registered URL (CPAlead dashboard → Postback):
+ *   https://go.affilayer.com/api/postbacks/cpalead?subid={subid}&payout={payout}
+ *     &lead_id={lead_id}&campaign_id={campaign_id}&secret=<CPALEAD_POSTBACK_SECRET>
+ * subid = the AffiLayer click id appended at click time (see
+ * redirectLocation); subid2 is not trusted.
  *
- * Caller validation: the request must come from CPAlead's postback
- * relay IP (34.69.179.33, via cf-connecting-ip) OR carry
- * ?secret=<POSTBACK_SECRET> (constant-time compared, never logged).
- * The secret path exists so our own end-to-end tests can run from
- * hosts CPAlead's relay never touches; CPAlead itself is registered
- * with the plain URL and passes on source IP alone.
+ * Caller validation: CPALEAD_POSTBACK_SECRET (constant-time). The relay
+ * IP 34.69.179.33 is logged but no longer authenticates on its own
+ * (audit 29 Nov, H2: any CPAlead publisher can make the relay call us
+ * with subid=<any AffiLayer click id>).
  *
- * Recording mirrors POST /conversion exactly (same store path, same
- * 014 proof, same 022 approval gate, same ledger + postback fan-out),
- * with ONE difference: the amount recorded is the offer's affiliate
- * payout from the DB (offers.payout — the margin was applied at
- * import), never the {payout} CPAlead reports. The reported payout is
- * logged for reconciliation only. Dedup is on the CPAlead lead_id
- * (stored as idempotency_key `cpalead:<lead_id>`); a replay returns
- * 200 without double-recording. CPAlead requires a fast 2xx with no
- * redirects; every response here is JSON, never 3xx.
+ * Amount: the offer's affiliate payout from the DB (offers.payout — the
+ * margin was applied at import), never the {payout} CPAlead reports;
+ * the reported value and campaign_id go to conversion metadata for
+ * reconciliation. Dedup: `cpalead:<lead_id>`. Every response is JSON,
+ * never 3xx (CPAlead requires a fast 2xx with no redirects).
  */
 async function handleCpaleadPostback(request: Request, env: Env, url: URL): Promise<Response> {
   const store = getStore(env);
-  const ip = clientIp(request);
-  const secretParam = url.searchParams.get('secret') ?? '';
-  // Audit v4 (W4-06): prefer the dedicated CPALEAD_POSTBACK_SECRET
-  // when provisioned so POSTBACK_SECRET (the conversion HMAC key and
-  // operator-token fallback) no longer has to travel in a URL. Falls
-  // back to POSTBACK_SECRET until the dedicated secret is set.
-  const expectedSecret = env.CPALEAD_POSTBACK_SECRET ?? env.POSTBACK_SECRET;
-  const secretOk =
-    !!expectedSecret &&
-    secretParam.length > 0 &&
-    timingSafeEqualStr(secretParam, expectedSecret);
-  if (ip !== CPALEAD_POSTBACK_IP && !secretOk) {
-    return json({ error: 'forbidden' }, 403);
+  if (!providerAuthorized(request, env, url, 'cpalead')) {
+    // Migration aid: the CPAlead postback URL was registered WITHOUT a
+    // secret and authenticated by the relay IP. While the legacy flag
+    // is on, a secret-less call from the relay IP is still accepted (and
+    // logged) so live CPAlead conversions keep flowing until the owner
+    // adds &secret=<CPALEAD_POSTBACK_SECRET> to the CPAlead dashboard.
+    // A WRONG secret is never accepted, and with the flag off (default)
+    // the IP alone is never enough (audit H2).
+    const relayLegacy =
+      legacySecretAllowed(env) &&
+      clientIp(request) === CPALEAD_POSTBACK_IP &&
+      !presentedProviderSecret(request, url);
+    if (!relayLegacy) return json({ error: 'forbidden' }, 403);
+    console.warn('cpalead postback accepted on the relay IP alone (LEGACY, ALLOW_LEGACY_POSTBACK_SECRET=true) — add &secret=<CPALEAD_POSTBACK_SECRET> to the CPAlead postback URL');
   }
 
   const clickId = url.searchParams.get('subid') ?? '';
@@ -1244,114 +1463,34 @@ async function handleCpaleadPostback(request: Request, env: Env, url: URL): Prom
   }
   const reportedRaw = url.searchParams.get('payout');
   const reportedPayout = reportedRaw != null ? Number(reportedRaw) : Number.NaN;
+  const campaignId = url.searchParams.get('campaign_id') ?? undefined;
+  const fromRelay = clientIp(request) === CPALEAD_POSTBACK_IP;
 
-  // A conversion must belong to a real click on a real offer — the
-  // same rule as POST /conversion. The click row decides the offer
-  // and the affiliate; nothing in the query string can override them.
-  const click = await store.getClick(clickId);
-  if (!click) return json({ error: 'unknown click' }, 404);
-  const offer = await store.getOffer(click.offerId);
-  if (!offer) return json({ error: 'unknown offer' }, 404);
-
-  // Dedup: a repeated lead_id (CPAlead retries postbacks) returns 200
-  // with the original conversion and records nothing new. The
-  // click+offer pair is the secondary key, exactly as in
-  // handleConversion.
-  const idempotencyKey = `cpalead:${leadId}`;
-  const existing =
-    (await store.findConversionByIdempotencyKey(idempotencyKey)) ??
-    (await store.findConversionByClickAndOffer(clickId, click.offerId));
-  if (existing) {
-    try {
-      await ensureLedgerEntry(store, existing, offer);
-    } catch (err) {
-      console.error('cpalead duplicate-path ledger backfill failed:', err, { conversionId: existing.id });
-    }
-    return json({ ok: true, duplicate: true, conversion_id: existing.id });
-  }
-
-  // Same pre-record guards as POST /conversion: a CPS offer without a
-  // rate fails visibly, and the ledger currency must be settleable.
-  if (offer.payoutModel === 'CPS' && (offer.rateBps == null || offer.rateBps <= 0 || offer.rateBps > 10000)) {
-    return json({ error: 'CPS offer has no commission rate' }, 422);
-  }
-  const currency = offer.currency ?? 'USD';
-  if (!ALLOWED_CURRENCIES.has(currency)) {
-    return json({ error: 'unsupported currency' }, 422);
-  }
-  // Bare SmartLink clicks attribute to the house affiliate (never
-  // paid out) — same rule as POST /conversion.
-  const affiliateCode =
-    click.affiliateCode === SMARTLINK_AFFILIATE_CODE || !click.affiliateCode
-      ? HOUSE_AFFILIATE_CODE
-      : click.affiliateCode;
-  // The affiliate rate from the DB — NOT the reported {payout}.
-  const payout = offer.payout;
-  const conversion: Conversion = {
-    id: crypto.randomUUID(),
+  return recordProviderConversion(store, 'cpalead', {
+    legacyMode: legacySecretAllowed(env),
     clickId,
-    offerId: offer.id,
-    affiliateCode,
-    payout,
-    currency,
-    status: 'pending',
-    idempotencyKey,
-    sub1: click.sub1,
-    createdAt: new Date().toISOString(),
-  };
-  let recordedConversion: Conversion;
-  try {
-    recordedConversion = await store.recordConversion(conversion);
-  } catch (err) {
-    // 022 gate: the DB raises before inserting, so no conversion row
-    // and no ledger row exist for a rejected affiliate.
-    if (isAffiliateNotApprovedError(err)) {
-      return json({ error: 'affiliate not approved' }, 403);
-    }
-    throw err;
-  }
-
-  const commission = computeCommission(payout, offer.payoutModel ?? 'CPA', offer.rateBps);
-  const ledgerEntry = await store.recordLedgerEntry({
-    id: crypto.randomUUID(),
-    conversionId: recordedConversion.id,
-    affiliateCode,
-    offerId: offer.id,
-    amount: commission,
-    currency,
-    status: 'pending',
-    createdAt: new Date().toISOString(),
-  });
-  // Reconciliation signal only: what CPAlead says it paid vs the
-  // affiliate rate we recorded. Never affects the ledger.
-  if (Number.isFinite(reportedPayout) && reportedPayout !== payout) {
-    console.log('cpalead postback: reported payout differs from affiliate rate', {
-      leadId,
-      reportedPayout,
-      recordedPayout: payout,
-    });
-  }
-
-  // Outbound postback fan-out, same as POST /conversion (failures
-  // never fail the conversion itself).
-  const configs = await store.getPostbackConfigs(offer.id, affiliateCode);
-  const vars: Record<string, string> = {
-    click_id: clickId,
-    conversion_id: recordedConversion.id,
-    payout: String(payout),
-    currency,
-    status: conversion.status,
-    sub1: click.sub1 ?? '',
-  };
-  await deliverPostbacks(store, configs, vars);
-
-  return json({
-    ok: true,
-    duplicate: false,
-    conversion_id: recordedConversion.id,
-    ledger_entry_id: ledgerEntry.id,
-    payout,
-    currency,
+    idempotencyKey: `cpalead:${leadId}`,
+    computeAmount: async (offer) => {
+      // The affiliate rate from the DB — NOT the reported {payout}.
+      const payout = offer.payout;
+      if (Number.isFinite(reportedPayout) && reportedPayout !== payout) {
+        console.log('cpalead postback: reported payout differs from affiliate rate', {
+          leadId,
+          reportedPayout,
+          recordedPayout: payout,
+        });
+      }
+      return {
+        payout,
+        currency: offer.currency ?? 'USD',
+        metadata: {
+          provider_txn: leadId,
+          ...(Number.isFinite(reportedPayout) ? { provider_amount: reportedPayout } : {}),
+          ...(campaignId ? { provider_campaign_id: campaignId } : {}),
+          from_relay_ip: fromRelay,
+        },
+      };
+    },
   });
 }
 
@@ -1367,43 +1506,24 @@ const LOSPOLLOS_AFFILIATE_SHARE = 1.0;
 /**
  * GET /api/postbacks/lospollos — LosPollos S2S postback receiver.
  *
- * LosPollos calls the registered Global Postback URL when a
- * conversion fires on the Dating smartlink, with its macros already
- * substituted:
- *   ?s1=<AffiLayer click id>&sum=<payout USD>&cid=<LosPollos
- *   transaction id>
- * (s1 was appended to the smartlink at click time — see
- * redirectLocation. {cid} is LosPollos's own unique transaction id;
- * it is the dedupe key, never the attribution source — attribution
- * always comes from the stored click row, exactly as in the CPAlead
- * receiver.)
+ * Registered Global Postback URL (LosPollos cabinet):
+ *   https://go.affilayer.com/api/postbacks/lospollos?s1={s1}&sum={sum}&cid={cid}
+ *     &secret=<LOSPOLLOS_POSTBACK_SECRET>
+ * s1 = the AffiLayer click id appended at click time; cid = LosPollos's
+ * transaction id (dedupe key `lospollos:<cid>`, never attribution).
  *
- * Caller validation: LosPollos publishes no relay IP, so the only
- * check is ?secret=<LOSPOLLOS_POSTBACK_SECRET> (falling back to
- * POSTBACK_SECRET until the dedicated secret is set), constant-time
- * compared and never logged. The secret rides in the postback URL
- * registered in the LosPollos cabinet.
+ * Caller validation: LOSPOLLOS_POSTBACK_SECRET only (audit 29 Nov, C1:
+ * the cabinet URL used to carry the master POSTBACK_SECRET).
+ * The click must be on a LosPollos smartlink offer (H1).
  *
- * Recording mirrors the CPAlead receiver (same store path, same 022
- * approval gate, same ledger + postback fan-out), with ONE
- * difference: a smartlink has no fixed rate — the payout varies per
- * GEO and per offer in rotation — so the amount recorded is the
- * reported {sum} multiplied by LOSPOLLOS_AFFILIATE_SHARE, rounded to
- * cents. The offer row's payout stays 0 and is never used here. The
- * full reported sum is logged for reconciliation. Dedup is on the
- * LosPollos cid (idempotency_key `lospollos:<cid>`); a replay
- * returns 200 without double-recording. Every response is JSON,
- * never 3xx.
+ * Amount: a smartlink has no fixed rate, so the reported {sum} x
+ * LOSPOLLOS_AFFILIATE_SHARE, rounded to cents (offer.payout stays 0).
+ * Because the amount is provider-reported, every conversion runs
+ * through fraud scoring / the hold queue like any other (H1).
  */
 async function handleLospollosPostback(request: Request, env: Env, url: URL): Promise<Response> {
   const store = getStore(env);
-  const secretParam = url.searchParams.get('secret') ?? '';
-  const expectedSecret = env.LOSPOLLOS_POSTBACK_SECRET ?? env.POSTBACK_SECRET;
-  const secretOk =
-    !!expectedSecret &&
-    secretParam.length > 0 &&
-    timingSafeEqualStr(secretParam, expectedSecret);
-  if (!secretOk) {
+  if (!providerAuthorized(request, env, url, 'lospollos')) {
     return json({ error: 'forbidden' }, 403);
   }
 
@@ -1418,107 +1538,19 @@ async function handleLospollosPostback(request: Request, env: Env, url: URL): Pr
     return json({ error: 'sum must be a positive payout within the per-conversion ceiling' }, 422);
   }
 
-  // A conversion must belong to a real click on a real offer — the
-  // click row decides the offer and the affiliate; nothing in the
-  // query string can override them.
-  const click = await store.getClick(clickId);
-  if (!click) return json({ error: 'unknown click' }, 404);
-  const offer = await store.getOffer(click.offerId);
-  if (!offer) return json({ error: 'unknown offer' }, 404);
-
-  // Dedup: a repeated cid (LosPollos retries postbacks) returns 200
-  // with the original conversion and records nothing new. The
-  // click+offer pair is the secondary key, exactly as in the CPAlead
-  // receiver.
-  const idempotencyKey = `lospollos:${cid}`;
-  const existing =
-    (await store.findConversionByIdempotencyKey(idempotencyKey)) ??
-    (await store.findConversionByClickAndOffer(clickId, click.offerId));
-  if (existing) {
-    try {
-      await ensureLedgerEntry(store, existing, offer);
-    } catch (err) {
-      console.error('lospollos duplicate-path ledger backfill failed:', err, { conversionId: existing.id });
-    }
-    return json({ ok: true, duplicate: true, conversion_id: existing.id });
-  }
-
-  const currency = offer.currency ?? 'USD';
-  if (!ALLOWED_CURRENCIES.has(currency)) {
-    return json({ error: 'unsupported currency' }, 422);
-  }
-  // Bare SmartLink clicks attribute to the house affiliate (never
-  // paid out) — same rule as POST /conversion.
-  const affiliateCode =
-    click.affiliateCode === SMARTLINK_AFFILIATE_CODE || !click.affiliateCode
-      ? HOUSE_AFFILIATE_CODE
-      : click.affiliateCode;
-  // Variable smartlink payout: the affiliate amount is the reported
-  // sum at the affiliate share — NOT the offer row's payout (0).
-  const payout = Math.round(reportedPayout * LOSPOLLOS_AFFILIATE_SHARE * 100) / 100;
-  const conversion: Conversion = {
-    id: crypto.randomUUID(),
+  return recordProviderConversion(store, 'lospollos', {
+    legacyMode: legacySecretAllowed(env),
     clickId,
-    offerId: offer.id,
-    affiliateCode,
-    payout,
-    currency,
-    status: 'pending',
-    idempotencyKey,
-    sub1: click.sub1,
-    createdAt: new Date().toISOString(),
-  };
-  let recordedConversion: Conversion;
-  try {
-    recordedConversion = await store.recordConversion(conversion);
-  } catch (err) {
-    // 022 gate: the DB raises before inserting, so no conversion row
-    // and no ledger row exist for a rejected affiliate.
-    if (isAffiliateNotApprovedError(err)) {
-      return json({ error: 'affiliate not approved' }, 403);
-    }
-    throw err;
-  }
-
-  const commission = computeCommission(payout, offer.payoutModel ?? 'CPA', offer.rateBps);
-  const ledgerEntry = await store.recordLedgerEntry({
-    id: crypto.randomUUID(),
-    conversionId: recordedConversion.id,
-    affiliateCode,
-    offerId: offer.id,
-    amount: commission,
-    currency,
-    status: 'pending',
-    createdAt: new Date().toISOString(),
-  });
-  // Reconciliation signal: what LosPollos reported vs the affiliate
-  // amount recorded at the share. The difference is the network keep.
-  console.log('lospollos postback recorded', {
-    cid,
-    reportedPayout,
-    recordedPayout: payout,
-  });
-
-  // Outbound postback fan-out, same as POST /conversion (failures
-  // never fail the conversion itself).
-  const configs = await store.getPostbackConfigs(offer.id, affiliateCode);
-  const vars: Record<string, string> = {
-    click_id: clickId,
-    conversion_id: recordedConversion.id,
-    payout: String(payout),
-    currency,
-    status: conversion.status,
-    sub1: click.sub1 ?? '',
-  };
-  await deliverPostbacks(store, configs, vars);
-
-  return json({
-    ok: true,
-    duplicate: false,
-    conversion_id: recordedConversion.id,
-    ledger_entry_id: ledgerEntry.id,
-    payout,
-    currency,
+    idempotencyKey: `lospollos:${cid}`,
+    computeAmount: async (offer) => {
+      const payout = Math.round(reportedPayout * LOSPOLLOS_AFFILIATE_SHARE * 100) / 100;
+      console.log('lospollos postback', { cid, reportedPayout, recordedPayout: payout });
+      return {
+        payout,
+        currency: offer.currency ?? 'USD',
+        metadata: { provider_txn: cid, provider_amount: reportedPayout, affiliate_share: LOSPOLLOS_AFFILIATE_SHARE },
+      };
+    },
   });
 }
 
@@ -1551,34 +1583,19 @@ async function fetchEcbUsdRate(): Promise<number> {
  * GET /api/postbacks/mobidea — Mobidea S2S postback receiver.
  *
  * DORMANT until activation: no Mobidea offer is active, no Global
- * Postback URL is registered in the Mobidea dashboard, and no
- * live-traffic E2E has run. The registered URL (at activation) is:
+ * Postback URL is registered in the Mobidea dashboard. The URL to
+ * register at activation is:
  *   https://go.affilayer.com/api/postbacks/mobidea
  *     ?pub_click_id={{EXTERNAL_ID}}&money={{MONEY}}&secret=<MOBIDEA_POSTBACK_SECRET>
- * ({{EXTERNAL_ID}} is the click id we sent as pub_click_id;
- * {{MONEY}} is the revenue in EUR. {{DATA1}}/{{DATA2}}/{{DATA4}}/
- * {{DATA5}} are accepted and stored in metadata when present.)
  *
- * Recording mirrors handleLospollosPostback line for line, with two
- * differences: the amount arrives in EUR and is converted to USD at
- * record time at the locked ECB daily rate (the ledger is USD — the
- * EUR originals, rate, source and date are preserved in
- * conversions.metadata and summarised in the ledger note), and the
- * offer must be a EUR offer (422 otherwise). Dedup is on the click
- * id (idempotency_key `mobidea:<pub_click_id>`); Mobidea publishes
- * no separate transaction-id token — if the dashboard exposes one,
- * prefer `mobidea:<transaction id>` and keep the click fallback.
- * Conversion status `pending` → normal approval flow.
+ * Same rules as LosPollos (dedicated secret, click must be on a
+ * Mobidea offer, recordConversionCore). Amount arrives in EUR and is
+ * converted to USD at the ECB daily rate (fail-closed); the offer must
+ * be a EUR offer. Dedup: `mobidea:<pub_click_id>`.
  */
 async function handleMobideaPostback(request: Request, env: Env, url: URL): Promise<Response> {
   const store = getStore(env);
-  const secretParam = url.searchParams.get('secret') ?? '';
-  const expectedSecret = env.MOBIDEA_POSTBACK_SECRET ?? env.POSTBACK_SECRET;
-  const secretOk =
-    !!expectedSecret &&
-    secretParam.length > 0 &&
-    timingSafeEqualStr(secretParam, expectedSecret);
-  if (!secretOk) {
+  if (!providerAuthorized(request, env, url, 'mobidea')) {
     return json({ error: 'forbidden' }, 403);
   }
 
@@ -1592,119 +1609,46 @@ async function handleMobideaPostback(request: Request, env: Env, url: URL): Prom
     return json({ error: 'money must be a positive payout within the per-conversion ceiling' }, 422);
   }
 
-  const click = await store.getClick(clickId);
-  if (!click) return json({ error: 'unknown click' }, 404);
-  const offer = await store.getOffer(click.offerId);
-  if (!offer) return json({ error: 'unknown offer' }, 404);
-  if ((offer.currency ?? 'USD') !== 'EUR') {
-    return json({ error: 'mobidea reports EUR only' }, 422);
-  }
-
-  const idempotencyKey = `mobidea:${clickId}`;
-  const existing =
-    (await store.findConversionByIdempotencyKey(idempotencyKey)) ??
-    (await store.findConversionByClickAndOffer(clickId, click.offerId));
-  if (existing) {
-    try {
-      await ensureLedgerEntry(store, existing, offer);
-    } catch (err) {
-      console.error('mobidea duplicate-path ledger backfill failed:', err, { conversionId: existing.id });
-    }
-    return json({ ok: true, duplicate: true, conversion_id: existing.id });
-  }
-
-  // EUR -> USD at the locked ECB daily rate. Fail closed on any FX
-  // failure: nothing is recorded at an unknown rate.
-  let fxRate: number;
-  try {
-    fxRate = await fetchEcbUsdRate();
-  } catch (err) {
-    console.error('mobidea FX unavailable:', err);
-    return json({ error: 'fx unavailable' }, 502);
-  }
-  const fxDate = new Date().toISOString().slice(0, 10);
-  const payout = Math.round(reportedEur * fxRate * MOBIDEA_AFFILIATE_SHARE * 100) / 100;
-  if (!Number.isFinite(payout) || payout <= 0 || payout > MAX_PAYOUT) {
-    return json({ error: 'converted payout outside the per-conversion ceiling' }, 422);
-  }
-
-  const affiliateCode =
-    click.affiliateCode === SMARTLINK_AFFILIATE_CODE || !click.affiliateCode
-      ? HOUSE_AFFILIATE_CODE
-      : click.affiliateCode;
-  const metadata: Record<string, unknown> = {
-    provider: 'mobidea',
-    provider_amount: reportedEur,
-    provider_currency: 'EUR',
-    fx_rate: fxRate,
-    fx_source: 'ECB daily reference rate',
-    fx_date: fxDate,
-    site: affiliateCode,
-  };
-  for (const key of ['data1', 'data2', 'data4', 'data5'] as const) {
-    const v = url.searchParams.get(key);
-    if (v != null) metadata[key] = v;
-  }
-  const conversion: Conversion = {
-    id: crypto.randomUUID(),
+  return recordProviderConversion(store, 'mobidea', {
+    legacyMode: legacySecretAllowed(env),
     clickId,
-    offerId: offer.id,
-    affiliateCode,
-    payout,
-    currency: 'USD',
-    status: 'pending',
-    idempotencyKey,
-    sub1: click.sub1,
-    metadata,
-    createdAt: new Date().toISOString(),
-  };
-  let recordedConversion: Conversion;
-  try {
-    recordedConversion = await store.recordConversion(conversion);
-  } catch (err) {
-    if (isAffiliateNotApprovedError(err)) {
-      return json({ error: 'affiliate not approved' }, 403);
-    }
-    throw err;
-  }
-
-  const commission = computeCommission(payout, offer.payoutModel ?? 'CPA', offer.rateBps);
-  const ledgerEntry = await store.recordLedgerEntry({
-    id: crypto.randomUUID(),
-    conversionId: recordedConversion.id,
-    affiliateCode,
-    offerId: offer.id,
-    amount: commission,
-    currency: 'USD',
-    status: 'pending',
-    note: `Mobidea €${reportedEur.toFixed(2)} @ ${fxRate} ECB ${fxDate}`,
-    createdAt: new Date().toISOString(),
-  });
-  console.log('mobidea postback recorded', {
-    clickId,
-    reportedEur,
-    fxRate,
-    recordedPayout: payout,
-  });
-
-  const configs = await store.getPostbackConfigs(offer.id, affiliateCode);
-  const vars: Record<string, string> = {
-    click_id: clickId,
-    conversion_id: recordedConversion.id,
-    payout: String(payout),
-    currency: 'USD',
-    status: conversion.status,
-    sub1: click.sub1 ?? '',
-  };
-  await deliverPostbacks(store, configs, vars);
-
-  return json({
-    ok: true,
-    duplicate: false,
-    conversion_id: recordedConversion.id,
-    ledger_entry_id: ledgerEntry.id,
-    payout,
-    currency: 'USD',
+    idempotencyKey: `mobidea:${clickId}`,
+    computeAmount: async (offer) => {
+      if ((offer.currency ?? 'USD') !== 'EUR') {
+        return json({ error: 'mobidea reports EUR only' }, 422);
+      }
+      // EUR -> USD at the locked ECB daily rate. Fail closed on any FX
+      // failure: nothing is recorded at an unknown rate.
+      let fxRate: number;
+      try {
+        fxRate = await fetchEcbUsdRate();
+      } catch (err) {
+        console.error('mobidea FX unavailable:', err);
+        return json({ error: 'fx unavailable' }, 502);
+      }
+      const fxDate = new Date().toISOString().slice(0, 10);
+      const payout = Math.round(reportedEur * fxRate * MOBIDEA_AFFILIATE_SHARE * 100) / 100;
+      if (!Number.isFinite(payout) || payout <= 0 || payout > MAX_PAYOUT) {
+        return json({ error: 'converted payout outside the per-conversion ceiling' }, 422);
+      }
+      const metadata: Record<string, unknown> = {
+        provider_amount: reportedEur,
+        provider_currency: 'EUR',
+        fx_rate: fxRate,
+        fx_source: 'ECB daily reference rate',
+        fx_date: fxDate,
+      };
+      for (const key of ['data1', 'data2', 'data4', 'data5'] as const) {
+        const v = url.searchParams.get(key);
+        if (v != null) metadata[key] = v;
+      }
+      return {
+        payout,
+        currency: 'USD',
+        metadata,
+        ledgerNote: `Mobidea €${reportedEur.toFixed(2)} @ ${fxRate} ECB ${fxDate}`,
+      };
+    },
   });
 }
 

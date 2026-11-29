@@ -238,8 +238,12 @@ cd services/tracking-worker
 npm install
 npm run build
 npm test            # 17 smoke checks, no account needed
+# Secrets first — see docs/POSTBACK-SECRETS.md (per-advertiser + per-network keys)
+npx wrangler secret put ADVERTISER_POSTBACK_SECRETS
+npx wrangler secret put CPALEAD_POSTBACK_SECRET
+npx wrangler secret put LOSPOLLOS_POSTBACK_SECRET
+npx wrangler secret put OPERATOR_TOKEN
 npx wrangler deploy            # Worker affilayer-tracking, route go.affilayer.com
-npx wrangler secret put POSTBACK_SECRET
 ```
 
 Store is in-memory per isolate — ephemeral. Do not treat Worker stats as
@@ -273,9 +277,12 @@ curl -i "https://go.affilayer.com/c/AFF123/offer-a?sub1=test"
 # 302 → landing URL with ?click_id=clk_...
 ```
 
-Give `POSTBACK_SECRET` to advertisers (securely, out of band) — they sign
-conversion posts with HMAC-SHA256 over the raw JSON body, header
-`x-affilayer-signature`. Rotate by setting a new value and restarting.
+Worker (option A): give each advertiser **their own** key from
+`ADVERTISER_POSTBACK_SECRETS` (securely, out of band) — they sign conversion
+posts with HMAC-SHA256 over the raw JSON body, header `x-affilayer-signature`.
+Never hand out a shared key; see docs/POSTBACK-SECRETS.md. (The Fastify dev
+service in option B still uses a single `POSTBACK_SECRET` and is not the
+production path.)
 
 ## 3. Web app — Cloudflare Pages
 
