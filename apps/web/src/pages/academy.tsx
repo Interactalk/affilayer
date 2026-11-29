@@ -17,10 +17,10 @@ import type { Post } from '../lib/blog-data'
  * uses, so the totals are computed from the posts themselves.
  *
  * The verticals carousel is PUBLIC and therefore mainstream only: VPN &
- * Security, Crypto Payments, Web Security (live vertical pages), plus
- * Finance and E-commerce as honestly-labelled Coming soon cards (both
- * appear as coming-soon cards on /offers). Dating and Gambling are
- * never on a public page — they live in the signed-in dashboard only. */
+ * Security, Crypto Payments, Web Security (live vertical pages).
+ * Only verticals with live offers appear — nothing coming soon, no
+ * placeholders. Dating and Gambling are never on a public page — they
+ * live in the signed-in dashboard only. */
 
 const SECTIONS: { name: string; blurb: string; slugs: string[] }[] = [
   {
@@ -106,7 +106,7 @@ const PATHS: { name: string; blurb: string; slugs: string[] }[] = [
   },
 ]
 
-type CarouselIcon = 'shield' | 'coin' | 'lock' | 'chart' | 'bag'
+type CarouselIcon = 'shield' | 'coin' | 'lock'
 
 const CAROUSEL: { name: string; tagline: string; meta: string; to: string; icon: CarouselIcon }[] = [
   {
@@ -129,20 +129,6 @@ const CAROUSEL: { name: string; tagline: string; meta: string; to: string; icon:
     meta: '1 live offer',
     to: '/verticals/web-security',
     icon: 'lock',
-  },
-  {
-    name: 'Finance',
-    tagline: 'Finance offers are on the way — see what is coming soon.',
-    meta: 'Coming soon',
-    to: '/offers',
-    icon: 'chart',
-  },
-  {
-    name: 'E-commerce',
-    tagline: 'E-commerce offers are on the way — see what is coming soon.',
-    meta: 'Coming soon',
-    to: '/offers',
-    icon: 'bag',
   },
 ]
 
@@ -186,12 +172,6 @@ function CarouselIcon({ name }: { name: CarouselIcon }) {
         <svg {...common}>
           <rect x="5.5" y="10.5" width="13" height="9.5" rx="2" />
           <path d="M8.5 10.5V8a3.5 3.5 0 017 0v2.5" />
-        </svg>
-      )
-    case 'chart':
-      return (
-        <svg {...common}>
-          <path d="M4 20V11M10 20V4M16 20v-6M3 20h18" />
         </svg>
       )
     default:

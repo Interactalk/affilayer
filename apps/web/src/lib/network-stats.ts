@@ -32,12 +32,18 @@
  *     count (8 on 13 Nov 2026) is mostly operator/test accounts plus
  *     one pending organic signup, so any "members" figure would
  *     mislead. Revisit only when external accounts are the majority.
- *   - Countries = country pages live on the site (the sitemap build
- *     asserts exactly 195). Offers = offers in the PUBLIC catalogue
- *     (5). The LosPollos Dating Smartlink stays status 'active' in
- *     the DB for signed-in, approved affiliates, but it is not shown
- *     publicly, so it is not counted here.
- *     Guides = published posts in blog-data.ts (== RSS item count).
+ *   - Countries = entries in geo-data.ts COUNTRIES (195); the /geo/:code
+ *     route serves a page for each one (12 SEO countries prerendered
+ *     and in the sitemap, the rest render client-side). Each page shows
+ *     that country's facts (region, currency, languages) and the join
+ *     steps — written intros only on the featured countries.
+ *   - Offers = the PUBLIC catalogue: active offers minus Adult, Dating
+ *     and Gambling (in-app only) — 116 on 29 Nov 2026. The 5 'Testi'
+ *     placeholder-named offers are paused, so they are out of both
+ *     counts already. The network total is 129 active; the strip
+ *     shows only what a visitor can count on the /offers page.
+ *   - Guides = ALL published posts in blog-data.ts (24 Guides + 7
+ *     AdTech Insights + 3 Launch Notes = 34, == RSS item count).
  */
 export const STATS_PULLED_AT = '29 November 2026'
 
@@ -52,17 +58,17 @@ export interface NetworkStat {
 }
 
 export const NETWORK_STATS: NetworkStat[] = [
-  { value: '195', label: 'Countries live', sub: 'a country page with local join terms for each', icon: 'compass' },
-  { value: '5', label: 'Offers live', sub: 'in the public catalogue right now', icon: 'tag' },
-  { value: '28', label: 'Guides published', sub: 'launch notes, guides and announcements', icon: 'file' },
-  { value: '39', label: 'Clicks tracked', sub: 'written to the ledger since launch', icon: 'chart', public: false },
-  { value: '12', label: 'Conversions recorded', sub: 'each one a ledger row — never edited, never deleted', icon: 'check', public: false },
+  { value: '195', label: 'Countries live', sub: 'a country page with local facts and join steps for each', icon: 'compass' },
+  { value: '116', label: 'Offers live', sub: 'in the public catalogue right now', icon: 'tag' },
+  { value: '34', label: 'Guides published', sub: 'guides, launch notes and insights on the site', icon: 'file' },
+  { value: '94', label: 'Clicks tracked', sub: 'written to the ledger since launch', icon: 'chart', public: false },
+  { value: '15', label: 'Conversions recorded', sub: 'each one a ledger row — never edited, never deleted', icon: 'check', public: false },
 ]
 
 /** Shown under the strip wherever it renders. Describes ONLY the
  *  three public counters — no clicks or conversions in it. */
 export const ACTIVITY_DISCLOSURE =
   'Countries are the country pages live on this site. ' +
-  'Offers are the offers in the public catalogue right now. ' +
+  'Offers are the live offers in the public catalogue right now. ' +
   'Guides are the published posts on the site. ' +
   'We publish the counts exactly as they stand — no rounding up, no estimates.'
