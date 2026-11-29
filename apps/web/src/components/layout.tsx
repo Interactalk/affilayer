@@ -174,13 +174,16 @@ export function PublicLayout({ children }: { children: ReactNode }) {
               </NavLink>
             ))}
           </nav>
-          <div className="flex shrink-0 items-center gap-2">
-            <LanguageSwitcher />
+          {/* Audit FH2: at phone widths the ES/PT labels pushed the menu
+              button off-screen (scrollWidth 427 > 390). Below `sm` the
+              language switcher and Log in move into the menu. */}
+          <div className="flex min-w-0 shrink-0 items-center gap-2">
+            <div className="hidden sm:block"><LanguageSwitcher /></div>
             {user ? (
               <Link to="/app" className="pill-btn whitespace-nowrap !px-4 !py-2.5 !text-sm">{t('nav.dashboard')}</Link>
             ) : (
               <>
-                <Link to="/login" className="inline-block whitespace-nowrap rounded-full border border-slate-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:border-slate-400 sm:px-4 sm:py-2.5 sm:text-sm">{t('nav.login')}</Link>
+                <Link to="/login" className="hidden whitespace-nowrap rounded-full sm:inline-block border border-slate-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:border-slate-400 sm:px-4 sm:py-2.5 sm:text-sm">{t('nav.login')}</Link>
                 <Link to="/register" className="pill-btn whitespace-nowrap !px-4 !py-2.5 !text-sm">{t('nav.register')}</Link>
               </>
             )}
@@ -198,6 +201,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
         {menuOpen && (
           <nav className="border-t border-slate-800 px-4 py-3 xl:hidden" aria-label="Mobile">
             <div className="grid gap-1">
+              <div className="mb-2 sm:hidden"><LanguageSwitcher /></div>
               {publicLinks.map((l) => (
                 <NavLink
                   key={l.to}
@@ -246,9 +250,10 @@ export function PublicLayout({ children }: { children: ReactNode }) {
             <Logo />
             <p className="mt-3">{t('footer.tagline')}</p>
             <Link to="/register" className="pill-btn mt-4">{t('footer.join')}</Link>
-            <div className="mt-3">
-              <a href="/download/affilayer.apk" download className="pill-btn-outline">{t('footer.app')}</a>
-            </div>
+            {/* Audit FH1 (29 Nov 2026): the footer no longer offers the
+                debug-signed sideload APK. Re-add a link only for a
+                release-signed build (Play Store, or a published cert
+                fingerprint + checksum). */}
             <p className="mt-3 flex items-center gap-3 text-sm">
               <span className="text-[#8A97A8]">{t('home.follow.title')}: </span>
               <a href="https://www.youtube.com/@affilayer" target="_blank" rel="noreferrer" aria-label="YouTube — @affilayer" title="YouTube — @affilayer" className="text-amber-400 hover:text-amber-300"><Icon name="youtube" className="h-5 w-5" /></a>

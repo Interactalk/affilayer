@@ -1278,7 +1278,7 @@ export function AdminCompliance() {
           <li>Offer terms must state the conversion definition, payout model and traffic rules.</li>
           <li>Accounts pending review cannot run offers until approved.</li>
           <li>Fraud signals are reviewed by a person; no conversion is auto-rejected.</li>
-          <li>Auto-approval is live: a confirmed signup with no fraud signals is approved automatically; flagged signups wait for a person, and the check log cannot be edited.</li>
+          <li>Signups are approved by a person by default (Settings → auto-approval, migration 045). If auto-approval is switched on, a confirmed signup with no fraud signals is approved automatically; flagged signups still wait for a person, and the check log cannot be edited.</li>
           <li>Ledger entries are immutable; corrections are made by reversing and re-issuing, not by editing.</li>
         </ul>
       </Card>

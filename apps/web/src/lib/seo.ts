@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import { FAQ_GROUPS, HOME_FAQS, PAGE_FAQS, PAGE_FAQS_LOCALIZED, PRICING_FAQS } from './faq-data'
 import { publishedPosts } from './blog-data'
-import { COUNTRIES } from './geo-data'
+import { COUNTRIES, SEO_GEO_CODES } from './geo-data'
 import { DICT } from './i18n-dict'
 import { localeFromPath, basePath, alternatesFor } from './i18n'
 import type { Locale } from './i18n'
@@ -154,12 +154,13 @@ const HOWTO = {
   ],
 }
 
-/** ItemList of all 195 country pages, for /geo. */
+/** ItemList of the indexable country pages (SEO_GEO_CODES), for /geo.
+ *  The other country pages are noindex, so they are not advertised here. */
 function geoItemListLd(locale: Locale) {
   return {
     '@context': 'https://schema.org',
     '@type': 'ItemList',
-    itemListElement: COUNTRIES.map((c, i) => ({
+    itemListElement: COUNTRIES.filter((c) => SEO_GEO_CODES.includes(c.code)).map((c, i) => ({
       '@type': 'ListItem',
       position: i + 1,
       name: c.name[locale],
@@ -602,6 +603,10 @@ function geoCountryMeta(path: string, locale: Locale): SeoMeta | null {
   return {
     title,
     description,
+    // Audit FM1: only the SEO_GEO_CODES pages are prerendered and in the
+    // sitemap; the other country pages render client-side and are kept
+    // out of the index instead of being soft-200 thin pages.
+    noindex: !SEO_GEO_CODES.includes(m[1]),
     jsonLd: [
       webPage(localizedPath, title.replace(' | AffiLayer', ''), description, locale),
       crumbs,

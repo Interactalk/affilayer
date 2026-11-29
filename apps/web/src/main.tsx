@@ -4,6 +4,14 @@ import './index.css'
 import App from './App'
 import { AuthProvider } from './lib/auth'
 import { initAnalytics } from './lib/analytics'
+import { reloadOnceForStaleChunk } from './components/error-boundary'
+
+// A deploy replaces the hashed /assets files; a tab opened before it then
+// fails to preload a route chunk. Vite fires vite:preloadError for that —
+// reload once to pick up the new build (audit FM8).
+window.addEventListener('vite:preloadError', (event) => {
+  if (reloadOnceForStaleChunk()) event.preventDefault()
+})
 
 // PostHog (27 Nov 2026): free tier only, key from VITE_POSTHOG_KEY.
 // No key configured yet → initAnalytics() is a no-op and no PostHog
