@@ -110,7 +110,7 @@ for p in posts:
     # News ages out: changefreq never after 30 days is approximated by
     # monthly here; the post itself stays listed with its own lastmod.
     URLS.append((f"/blog/{p['slug']}", "monthly", "0.7", p["updated"] or p["date"]))
-for lang in ("es", "pt", "fr"):
+for lang in ("es", "pt", "fr", "de"):
     for base in LOCALISED:
         # Language roots use a trailing slash to match their canonicals.
         path = f"/{lang}{base}" if base else f"/{lang}/"

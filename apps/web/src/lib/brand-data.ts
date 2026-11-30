@@ -1,4 +1,4 @@
-// /brand copy, localised EN/ES/PT/FR. Every claim uses only verified facts:
+// /brand copy, localised EN/ES/PT/FR/DE. Every claim uses only verified facts:
 // no counts, no testimonials, no projections. Press contact is
 // support@affilayer.com — press@affilayer.com does not exist yet.
 // The white-label claim ("Your affiliates never see AffiLayer") is a
@@ -317,7 +317,7 @@ const FR: BrandStrings = {
     'Contact : support@affilayer.com · Partenariats : partner@affilayer.com',
     'Modèles de paiement : CPA, CPL, CPS, CPC',
     'Verticales : Dating, Finance, Sweepstakes, Surveys, VPN, Entertainment',
-    'Langues : EN / ES / PT / FR (tableaux de bord en anglais)',
+    'Langues : EN / ES / PT / FR / DE (tableaux de bord en anglais)',
     'Pages par pays : US, UK, CA, AU, DE, FR, BR, IN, ES, MX, AR',
     'Catalogue d’offres : petit et en croissance, offre par offre',
   ],
@@ -326,4 +326,75 @@ const FR: BrandStrings = {
   pressCta: 'Télécharger le kit de presse (.zip)',
 }
 
-export const BRAND_STRINGS: Record<Locale, BrandStrings> = { en: EN, es: ES, pt: PT, fr: FR }
+const DE: BrandStrings = {
+  slogan: 'Offene Bücher, keine großen Versprechen.',
+  sub: 'AffiLayer verbindet Werbetreibende, die Kunden brauchen, mit Affiliates, die sie erreichen können. Direkte Angebote und ein einziger SmartLink, Tracking über den gesamten Funnel und jede Provision in einem Register, das Sie prüfen können.',
+  aboutH: 'Was wir sind',
+  about:
+    'AffiLayer ist ein globales CPA-Affiliate-Netzwerk, betrieben von MarketSync Global LLC, einem in New Mexico, USA, eingetragenen Unternehmen. Werbetreibende veröffentlichen Angebote mit einem angegebenen Payout und einer definierten Conversion-Aktion; Affiliates bewerben sie und verdienen Provisionen für zugeordnete Conversions. Das Netzwerk wurde am 7. November 2026 eröffnet. Der Katalog ist bewusst fokussiert, die Tracking-Engine ist durchgängig dokumentiert, und Bewerbungen sowie Conversions werden von Hand geprüft.',
+  storyH: 'Warum wir existieren',
+  story: [
+    'Die meisten Netzwerke bitten Sie, ihren Zahlen zu vertrauen. Wir haben AffiLayer gebaut, damit Sie sie prüfen können.',
+    'AffiLayer wurde am 7. November 2026 als globales CPA-Affiliate-Netzwerk eröffnet. Diese Seite sagt genau, was live ist – nicht mehr und nicht weniger.',
+    'Der Katalog ist bewusst fokussiert: angegebene Payouts, eine Tracking-Engine, die das Team durchgängig dokumentiert, und Bewerbungen sowie Conversions, die von Hand geprüft werden. Der Katalog wächst Angebot für Angebot unter demselben Standard.',
+    'Konten sind für Affiliates und Werbetreibende offen.',
+  ],
+  principlesH: 'Die drei Prinzipien',
+  principles: [
+    { t: 'Tracking, das Sie prüfen können', d: 'Jeder Klick wird als Ihrer gezählt, mit Land, Gerät, Referrer und Sub-Parametern, und bleibt mit seinem Verkauf verknüpft.' },
+    { t: 'Ein Provisionsregister, dem nur hinzugefügt wird', d: 'Provisionen durchlaufen die Status ausstehend, genehmigt, abgelehnt oder storniert, mit einem Eintrag für jede Änderung, in einem Register, das nicht stillschweigend umgeschrieben werden kann.' },
+    { t: 'Freigabe auf beiden Seiten', d: 'Affiliates bewerben sich für Angebote, Werbetreibende genehmigen sie, und Conversions werden geprüft, bevor sie zahlbar werden. Niemand arbeitet blind.' },
+  ],
+  differentH: 'Was uns unterscheidet',
+  different: [
+    { t: 'Prüfbares Register', d: 'Die Zahlen, die Sie sehen, sind die Zahlen im Register. Jede Statusänderung einer Provision wird erfasst. Prüfen Sie es selbst: In Ihrem Dashboard zeigt jeder Verkauf den Klick, der ihn erzielt hat.' },
+    { t: 'Deterministischer SmartLink', d: 'Ein einziger Link leitet jeden Besucher zu einem passenden Angebot für sein Land und sein Gerät, nach klaren deterministischen Regeln. Keine KI-Optimierung, keine Blackbox, keine garantierten Einnahmen – und Sie sehen, auf welchem Angebot jeder Klick gelandet ist.' },
+    { t: 'Manuelle, vom Administrator genehmigte Auszahlungen', d: 'Auszahlungen werden von einer Person geprüft, bevor Geld fließt. Standardmäßig Net30: Genehmigte Provisionen werden 30 Tage nach Ende des Monats zahlbar, in dem sie genehmigt wurden.' },
+  ],
+  notH: 'Was wir nicht tun',
+  notDo: [
+    'Wir schalten selbst keinen Traffic, wir kaufen keinen Traffic in Ihrem Auftrag, und wir versprechen keiner Seite Ergebnisse.',
+    'Wir garantieren keine Einnahmen. Die Leistung hängt vom Angebot, der Zielgruppe und dem Traffic ab.',
+    'Kein Bonus- oder Empfehlungsprogramm zum Start.',
+    'Chat-Traffic und incentivierter Traffic werden nicht akzeptiert.',
+  ],
+  identityH: 'Visuelle Identität',
+  identity:
+    'Die Marke ist ein großes A, aufgebaut aus drei gestapelten Ebenen – den Ebenen des Netzwerks. Gold, immer in dieser Reihenfolge von oben nach unten: #D97706, #F59E0B, #FBBF24. Der Schriftzug ist in Inter ExtraBold gesetzt. Die Website selbst verwendet den System-Font-Stack – es wird kein Webfont geladen – daher sind Überschriften in fetter System-Sans gesetzt, und der Goldverlauf wird sparsam verwendet: nur für Akzentwörter in H1 und Slogans.',
+  lockupsH: 'Logo-Varianten',
+  lockups: [
+    'Dunkler Schriftzug (logo.svg) auf hellem Hintergrund.',
+    'Heller Schriftzug (logo-light.svg) auf dunklem Hintergrund.',
+    'Nur die Marke (logo-mark.svg) für Avatare, Favicons und kleine Größen.',
+    'Färben Sie die Bänder niemals um, fügen Sie niemals Effekte hinzu, platzieren Sie den dunklen Schriftzug niemals auf Navy.',
+    'Freiraum: mindestens eine „A-Bein-Breite“ auf allen Seiten. Mindestgrößen: Marke 24 px, vollständiges Logo 120 px breit.',
+  ],
+  colorsH: 'Farben',
+  colors: [
+    { name: 'Seite', value: '#070D1A' },
+    { name: 'Karten', value: '#111C30' },
+    { name: 'Rahmen', value: '#1E2A3F' },
+    { name: 'Abgedämpfter Text', value: '#8A97A8' },
+    { name: 'Gold', value: '#D97706 / #F59E0B / #FBBF24' },
+    { name: 'Button-Text', value: '#0B1220' },
+  ],
+  doH: 'Tun / Nicht tun',
+  dos: ['Verwenden Sie die Marke auf Navy.', 'Behalten Sie die Reihenfolge der Bänder bei.', 'Verlinken Sie das Logo auf affilayer.com.'],
+  donts: ['Ziehen Sie die Marke nicht in die Länge, färben Sie sie nicht um und umranden Sie sie nicht.', 'Platzieren Sie das helle Logo nicht auf hellem Hintergrund.', 'Fügen Sie dem Logo keinen Slogan hinzu.', 'Verwenden Sie das OG-Bild nicht als Logo.'],
+  factsH: 'Fakten',
+  facts: [
+    'Betrieben von MarketSync Global LLC, New Mexico, USA',
+    'Eröffnet am 7. November 2026',
+    'Kontakt: support@affilayer.com · Partnerschaften: partner@affilayer.com',
+    'Vergütungsmodelle: CPA, CPL, CPS, CPC',
+    'Verticals: Dating, Finanzen, Gewinnspiele, Umfragen, VPN, Unterhaltung',
+    'Sprachen: EN / ES / PT / FR / DE (Dashboards auf Englisch)',
+    'Länderseiten: US, UK, CA, AU, DE, FR, BR, IN, ES, MX, AR',
+    'Angebotskatalog: klein und wachsend, Angebot für Angebot',
+  ],
+  pressH: 'Pressekit',
+  press: 'Logos, Boilerplate und Markenregeln – laden Sie das Pressekit herunter. Für Presseanfragen schreiben Sie an support@affilayer.com mit dem Betreff „Press“. Bei Tracking-Fragen geben Sie bitte Ihren Tracking-Link an.',
+  pressCta: 'Pressekit herunterladen (.zip)',
+}
+
+export const BRAND_STRINGS: Record<Locale, BrandStrings> = { en: EN, es: ES, pt: PT, fr: FR, de: DE }

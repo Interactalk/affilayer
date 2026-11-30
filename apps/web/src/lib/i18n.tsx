@@ -5,16 +5,17 @@ import { DICT } from './i18n-dict'
 import type { DictKey } from './i18n-dict'
 import { COUNTRIES } from './geo-data'
 
-export type Locale = 'en' | 'es' | 'pt' | 'fr'
+export type Locale = 'en' | 'es' | 'pt' | 'fr' | 'de'
 
 export const LOCALES: { code: Locale; label: string; short: string }[] = [
   { code: 'en', label: 'English', short: 'EN' },
   { code: 'es', label: 'Español', short: 'ES' },
   { code: 'pt', label: 'Português', short: 'PT' },
   { code: 'fr', label: 'Français', short: 'FR' },
+  { code: 'de', label: 'Deutsch', short: 'DE' },
 ]
 
-/** Base public paths that exist in English, Spanish, Portuguese and French.
+/** Base public paths that exist in English, Spanish, Portuguese, French and German.
  *  Everything else on the public site is English-only for now.
  *  Geo country paths are derived from geo-data.ts, so every country
  *  page gets hreflang alternates — not just the featured ones. */
@@ -32,10 +33,10 @@ export const GEO_REGION_HREFLANG: Record<string, string> = {
   ar: 'es-AR',
 }
 
-/** Locale from the first URL segment: /es/geo/us -> 'es', /pt -> 'pt', /fr -> 'fr', anything else -> 'en'. */
+/** Locale from the first URL segment: /es/geo/us -> 'es', /pt -> 'pt', /fr -> 'fr', /de -> 'de', anything else -> 'en'. */
 export function localeFromPath(pathname: string): Locale {
   const seg = pathname.split('/')[1]
-  if (seg === 'es' || seg === 'pt' || seg === 'fr') return seg
+  if (seg === 'es' || seg === 'pt' || seg === 'fr' || seg === 'de') return seg
   return 'en'
 }
 
@@ -59,7 +60,7 @@ export function localizePath(base: string, locale: Locale): string {
 }
 
 /** hreflang alternates for a base path. Localised pages get the full
- *  en/es/pt/fr set; English-only pages get a self-referencing English
+ *  en/es/pt/fr/de set; English-only pages get a self-referencing English
  *  alternate, so every public page carries hreflang instead of none.
  *  Geo pages whose Spanish copy is written for one country (es/mx/ar) get
  *  the language-region code (es-ES / es-MX / es-AR) on the Spanish
@@ -70,7 +71,7 @@ export function alternatesFor(base: string): { locale: string; href: string }[] 
   }
   const geo = base.match(/^\/geo\/([a-z]{2})$/)
   const esCode = geo && GEO_REGION_HREFLANG[geo[1]] ? GEO_REGION_HREFLANG[geo[1]] : 'es'
-  return (['en', 'es', 'pt', 'fr'] as Locale[]).map((l) => ({
+  return (['en', 'es', 'pt', 'fr', 'de'] as Locale[]).map((l) => ({
     locale: l === 'es' ? esCode : l,
     href: `https://affilayer.com${localizePath(base, l)}`,
   }))
@@ -79,7 +80,7 @@ export function alternatesFor(base: string): { locale: string; href: string }[] 
 const LocaleContext = createContext<Locale>('en')
 
 /** Derives the locale from the URL on every render, so the prerendered
- *  dump of /es/... renders Spanish, /pt/... Portuguese and /fr/... French. */
+ *  dump of /es/... renders Spanish, /pt/... Portuguese, /fr/... French and /de/... German. */
 export function LocaleProvider({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
   return <LocaleContext.Provider value={localeFromPath(pathname)}>{children}</LocaleContext.Provider>

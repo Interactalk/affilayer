@@ -51,9 +51,9 @@ def main() -> int:
     for cat in CATEGORY_SLUGS:
         if f"/blog/category/{cat}" not in sitemap:
             failures.append(f"sitemap.xml missing /blog/category/{cat}")
-    for route in ("/brand", "/news", "/es/blog", "/pt/blog", "/es/brand", "/pt/brand", "/fr/blog", "/fr/brand", "/rss.xml"):
+    for route in ("/brand", "/news", "/es/blog", "/pt/blog", "/es/brand", "/pt/brand", "/fr/blog", "/fr/brand", "/de/blog", "/de/brand", "/rss.xml"):
         pass  # /rss.xml is a static file, not a sitemap URL; others checked below
-    for route in ("/brand", "/news", "/es/blog", "/pt/blog", "/es/brand", "/pt/brand", "/fr/blog", "/fr/brand"):
+    for route in ("/brand", "/news", "/es/blog", "/pt/blog", "/es/brand", "/pt/brand", "/fr/blog", "/fr/brand", "/de/blog", "/de/brand"):
         if route not in sitemap:
             failures.append(f"sitemap.xml missing {route}")
     if failures:

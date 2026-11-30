@@ -191,11 +191,11 @@ export const PAGE_FAQS: Record<'advertisers' | 'affiliates' | 'how', { q: string
   ],
 }
 
-/** Spanish / Portuguese / French translations of PAGE_FAQS — same questions, same
+/** Spanish / Portuguese / French / German translations of PAGE_FAQS — same questions, same
  *  order, translated only, nothing added or invented. The same list feeds
  *  the visible section (public.tsx) and the page's FAQPage JSON-LD
  *  (seo.ts), so markup and text cannot drift. */
-export const PAGE_FAQS_LOCALIZED: Record<'es' | 'pt' | 'fr', typeof PAGE_FAQS> = {
+export const PAGE_FAQS_LOCALIZED: Record<'es' | 'pt' | 'fr' | 'de', typeof PAGE_FAQS> = {
   es: {
     advertisers: [
       { q: '¿Cómo publico una oferta?', a: 'Crea una cuenta de anunciante, completa la incorporación y publica desde tu panel: modelo de pago y acción de conversión, límites, países y dispositivos permitidos, y reglas de tráfico. Las ofertas se activan una vez publicadas.' },
@@ -263,6 +263,29 @@ export const PAGE_FAQS_LOCALIZED: Record<'es' | 'pt' | 'fr', typeof PAGE_FAQS> =
       { q: 'Que se passe-t-il si ma candidature est refusée ?', a: 'Le message de décision sur votre page d’approbation indique ce qu’il faut corriger — généralement un profil incomplet, une source de trafic que nous ne pouvons pas vérifier, ou une inadéquation avec les verticales et les GEO que nous servons. Mettez à jour votre profil et postulez à nouveau.' },
       { q: 'Quand une conversion devient-elle payable ?', a: 'Une conversion est enregistrée comme en attente, examinée et — si elle est approuvée — inscrite dans le registre des commissions. Les commissions approuvées deviennent payables 30 jours après la fin du mois au cours duquel elles ont été approuvées (Net30 par défaut). Une fois payables et demandées, les paiements sont effectués chaque semaine, sauf pour les offres VPN et logiciels, qui peuvent prendre jusqu’à un mois après être devenues payables.' },
       { q: 'Comment AffiLayer suit-elle les conversions ?', a: 'Votre lien de suivi compte chaque clic comme le vôtre. Quand un visiteur achète ou s’inscrit par son intermédiaire, la vente est liée à votre lien et apparaît dans vos rapports comme en attente, puis approuvée une fois examinée. Elle est comptée à partir de votre lien, et non à partir du navigateur du visiteur, donc un bloqueur de publicité ou un onglet fermé ne peut pas la faire perdre.' },
+    ],
+  },
+  de: {
+    advertisers: [
+      { q: 'Wie veröffentliche ich ein Angebot?', a: 'Erstellen Sie ein Werbetreibenden-Konto, schließen Sie das Onboarding ab und veröffentlichen Sie über Ihr Dashboard: Vergütungsmodell und Conversion-Aktion, Caps, zugelassene Länder und Geräte sowie Traffic-Regeln. Angebote gehen nach der Veröffentlichung live.' },
+      { q: 'Wie genehmige ich Affiliates?', a: 'Affiliates bewerben sich auf Ihr Angebot, wo eine Genehmigung erforderlich ist. Sie prüfen jede Bewerbung — Profil, Traffic-Quelle, Vertikale und GEO — und genehmigen oder lehnen sie ab, bevor sie einen Tracking-Link erstellen können.' },
+      { q: 'Welche Caps kann ich festlegen?', a: 'Ein Tages-Cap und ein Gesamt-Cap pro Angebot. Das Tages-Cap wird jeden Tag zurückgesetzt; das Gesamt-Cap ist das Monats-Cap — es stoppt die Annahme von Klicks, sobald es erreicht ist, und wird zu Beginn jedes Monats zurückgesetzt. Klicks über ein Cap hinaus werden abgelehnt, statt dorthin gesendet zu werden, wo sie nicht konvertieren können.' },
+      { q: 'Wie bezahle ich?', a: 'Sie laden zuerst Ihr Konto auf und zahlen dann nur für Conversions, die Sie geprüft und genehmigt haben. Genehmigte Provisionen werden ins Provisionsbuch eingetragen und sind standardmäßig nach Net30 zahlbar; Auszahlungen an Affiliates erfolgen manuell und werden von einem Administrator genehmigt.' },
+      { q: 'Welchen Traffic kann ich blockieren?', a: 'Jede Quelle, jedes GEO oder Gerät, pro Angebot. Betrügerischer Traffic, Bots, irreführende Creatives, erzwungene Klicks, incentivierter Traffic und Chat-Traffic sind bereits netzwerkweit verboten.' },
+      { q: 'Was gehört in ein Angebots-Briefing?', a: 'Das Vergütungsmodell und die Conversion-Aktion, die Vergütung, Tages- und Gesamt-Cap, die Länder und Geräte, die Sie akzeptieren, sowie die Traffic-Regeln. Das Briefing ist die Grundlage, auf die sich beide Seiten beziehen, wenn eine Conversion angezweifelt wird — schreiben Sie es vollständig, und die meisten Streitfälle entstehen gar nicht erst.' },
+    ],
+    affiliates: [
+      { q: 'Wie erhalte ich einen Tracking-Link?', a: 'Erstellen Sie ein Konto, schließen Sie das Onboarding ab und warten Sie auf die Genehmigung. Nach der Genehmigung stöbern Sie im Marktplatz, bewerben sich bei Bedarf auf ein Angebot und erstellen einen Tracking-Link — oder nutzen Sie Ihren SmartLink für gemischten Traffic.' },
+      { q: 'Was sind Sub-Parameter (sub1–sub5)?', a: 'Fünf Labels, die Sie an Ihre eigenen Klicks anhängen — Kampagne, Platzierung, Creative, Zielgruppe oder was auch immer Sie testen möchten. Sie begleiten Ihren Klick bis zum Verkauf, sodass Sie sehen können, welche Klicks verdient haben.' },
+      { q: 'Direktangebot oder SmartLink — was zuerst?', a: 'Ein direkter Link, wenn Sie wissen, dass Angebot und Zielgruppe zusammenpassen. Ein SmartLink, wenn Ihr Traffic gemischt ist — mehrere Länder oder Geräte — und kein einzelnes Angebot für alle passt.' },
+      { q: 'Wann sehe ich meine Statistiken?', a: 'Klicks erscheinen in Ihren Berichten, sobald sie erfasst werden. Conversions erscheinen nach der Zuordnung als ausstehend und wechseln nach der Prüfung zu genehmigt, abgelehnt oder storniert. Einnahmen werden erst aus genehmigten Conversions im Provisionsbuch zahlbar.' },
+      { q: 'Ich bin neu im CPA-Marketing — wo fange ich an?', a: 'Beginnen Sie mit einem Angebot in einer Vertikale und einem Land, die Sie verstehen, und einer Traffic-Quelle, die Sie nachweisen können. Erstellen Sie ein Konto, schließen Sie das Onboarding ab, warten Sie auf die Genehmigung und erstellen Sie dann einen Tracking-Link — oder nutzen Sie Ihren SmartLink für gemischten Traffic. Senden Sie zuerst ein wenig Traffic, versehen Sie Ihre Klicks mit Sub-Parametern und skalieren Sie, was genehmigt wird — nicht, was geklickt wird.' },
+    ],
+    how: [
+      { q: 'Wie lange dauert jeder Schritt?', a: 'Die Schritte 1, 3, 4 und 5 laufen, während Sie das Netzwerk nutzen — Registrierung, Veröffentlichung oder Bewerbung, Klicks und Zuordnung. Schritt 2 (Genehmigung) und Schritt 6 (Prüfung und Auszahlung) werden von unserem Team von Hand erledigt, daher wird keine feste Dauer versprochen; Ihren Status können Sie auf der Genehmigungsseite prüfen.' },
+      { q: 'Was passiert, wenn meine Bewerbung abgelehnt wird?', a: 'Die Entscheidungsmeldung auf Ihrer Genehmigungsseite sagt, was zu korrigieren ist — in der Regel ein unvollständiges Profil, eine Traffic-Quelle, die wir nicht verifizieren können, oder eine fehlende Übereinstimmung mit den Vertikalen und GEOs, die wir bedienen. Aktualisieren Sie Ihr Profil und bewerben Sie sich erneut.' },
+      { q: 'Wann wird eine Conversion zahlbar?', a: 'Eine Conversion wird als ausstehend erfasst, geprüft und — falls genehmigt — ins Provisionsbuch eingetragen. Genehmigte Provisionen werden 30 Tage nach Ende des Monats zahlbar, in dem sie genehmigt wurden (standardmäßig Net30). Sobald sie zahlbar sind und angefordert wurden, gehen Auszahlungen wöchentlich raus, außer bei VPN- und Software-Angeboten, die bis zu einem Monat nach Eintritt der Zahlbarkeit dauern können.' },
+      { q: 'Wie trackt AffiLayer Conversions?', a: 'Ihr Tracking-Link zählt jeden Klick als Ihren. Wenn ein Besucher über ihn kauft oder sich registriert, wird der Verkauf mit Ihrem Link verknüpft und erscheint in Ihren Berichten als ausstehend, nach der Prüfung dann als genehmigt. Gezählt wird ab Ihrem Link, nicht ab dem Browser des Besuchers, sodass ein Werbeblocker oder ein geschlossener Tab sie nicht verlieren kann.' },
     ],
   },
 }

@@ -15,7 +15,7 @@
 //                        prerendered (served with 200 via _redirects).
 //   dist/_redirects      public/_redirects + one static 200 rule per real
 //                        but non-prerendered route: the non-SEO country
-//                        pages (/geo/xx, /es/geo/xx, /pt/geo/xx, /fr/geo/xx) and
+//                        pages (/geo/xx, /es/geo/xx, /pt/geo/xx, /fr/geo/xx, /de/geo/xx) and
 //                        /pending. Static rules go first (Pages requires
 //                        static before dynamic; limit 2,000 static).
 //
@@ -71,7 +71,7 @@ const clientOnly = codes.filter((c) => !seo.has(c))
 
 const rules = ['/pending /spa-shell 200']
 for (const c of clientOnly) {
-  rules.push(`/geo/${c} /spa-shell 200`, `/es/geo/${c} /spa-shell 200`, `/pt/geo/${c} /spa-shell 200`, `/fr/geo/${c} /spa-shell 200`)
+  rules.push(`/geo/${c} /spa-shell 200`, `/es/geo/${c} /spa-shell 200`, `/pt/geo/${c} /spa-shell 200`, `/fr/geo/${c} /spa-shell 200`, `/de/geo/${c} /spa-shell 200`)
 }
 if (rules.length > 1900) fail(`${rules.length} static rules — over the Cloudflare Pages budget (2,000).`)
 
@@ -84,4 +84,4 @@ const out =
   '\n# --- from apps/web/public/_redirects ---\n' +
   base
 writeFileSync(redirectsPath, out)
-console.log(`write-spa-fallbacks: 404.html + spa-shell.html written; ${rules.length} static rewrite rules (${clientOnly.length} client-only countries x 4 locales + /pending).`)
+console.log(`write-spa-fallbacks: 404.html + spa-shell.html written; ${rules.length} static rewrite rules (${clientOnly.length} client-only countries x 5 locales + /pending).`)
