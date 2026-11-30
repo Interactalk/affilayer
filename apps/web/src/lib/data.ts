@@ -726,13 +726,74 @@ export async function saveMyFullName(fullName: string): Promise<{ error?: string
   return error ? { error: error.message } : {}
 }
 
+export interface OnboardingAnswers {
+  trafficSources: string[]
+  verticals: string[]
+  geos: string[]
+  paymentMethod?: string
+  payoutAddress?: string
+}
+
+/** The signed-in affiliate's saved onboarding answers
+ *  (affiliate_profiles), if any — so the /onboarding form can
+ *  pre-fill instead of showing empty for an approved account.
+ *  30 Nov 2026: before this, the form collected the answers and
+ *  discarded them (local state only), so every row stayed empty. */
+export async function getMyOnboardingAnswers(): Promise<OnboardingAnswers | undefined> {
+  if (!isSupabaseConfigured || !supabase) return undefined
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return undefined
+  const { data } = await supabase.from('affiliate_profiles').select('traffic_sources, verticals, geos, payment_method, payout_address').eq('profile_id', user.id).maybeSingle()
+  const row = data as Row | null
+  if (!row) return undefined
+  return {
+    trafficSources: arr(row, 'traffic_sources') ?? [],
+    verticals: arr(row, 'verticals') ?? [],
+    geos: arr(row, 'geos') ?? [],
+    paymentMethod: str(row, 'payment_method'),
+    payoutAddress: str(row, 'payout_address'),
+  }
+}
+
+/** Persist the signed-in affiliate's onboarding answers to their own
+ *  affiliate_profiles row. RLS allows self-update (002 policy
+ *  affiliate_profiles_update_own_or_admin, verified live), and the
+ *  045 freeze trigger only blocks affiliate code / referrer /
+ *  Telegram — none of these columns. Only non-empty fields are
+ *  written, so a re-submit never blanks a value saved earlier; the
+ *  wallet is only written when one was typed, and the payment
+ *  method is only set when the row has none yet (the form fixes it
+ *  to USDT — it must not overwrite a bank-transfer choice made on
+ *  the Payouts page). Same update-if-row-else-insert pattern as
+ *  saveBankDetails. */
+export async function saveMyOnboardingAnswers(a: OnboardingAnswers): Promise<{ error?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { error: 'Supabase is not configured.' }
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'You are not signed in.' }
+  const { data: row } = await supabase.from('affiliate_profiles').select('id, payment_method').eq('profile_id', user.id).maybeSingle()
+  const patch: Record<string, unknown> = {}
+  if (a.trafficSources.length > 0) patch.traffic_sources = a.trafficSources
+  if (a.verticals.length > 0) patch.verticals = a.verticals
+  if (a.geos.length > 0) patch.geos = a.geos
+  if (a.paymentMethod && !(row as Row | null)?.payment_method) patch.payment_method = a.paymentMethod
+  if (a.payoutAddress) { patch.payout_address = a.payoutAddress; patch.payout_currency = 'usdttrc20' }
+  if (Object.keys(patch).length === 0) return {}
+  if (row) {
+    const { error } = await supabase.from('affiliate_profiles').update(patch).eq('profile_id', user.id)
+    return error ? { error: error.message } : {}
+  }
+  const { error } = await supabase.from('affiliate_profiles').insert({ profile_id: user.id, ...patch })
+  return error ? { error: error.message } : {}
+}
+
 /** First-steps checklist progress, saved on the affiliate's own account
  *  (affiliate_profiles.payment_details jsonb, key "first_steps_<role>")
  *  so it follows the affiliate to any device. payment_details is
- *  otherwise unused by the app (onboarding keeps its payment-details
- *  copy in local state only), and the read-merge-write below never
- *  drops other keys. Local storage stays as the fallback when the
- *  account save cannot land (no row yet, RLS, or offline). */
+ *  otherwise unused by the app (onboarding's wallet field is saved
+ *  to payout_address instead — see saveMyOnboardingAnswers), and
+ *  the read-merge-write below never drops other keys. Local storage
+ *  stays as the fallback when the account save cannot land (no row
+ *  yet, RLS, or offline). */
 export async function getFirstSteps(role: 'affiliate' | 'advertiser' | 'member'): Promise<Record<number, boolean>> {
   if (!isSupabaseConfigured || !supabase) return {}
   const { data: { user } } = await supabase.auth.getUser()

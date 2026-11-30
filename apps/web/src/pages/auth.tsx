@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { PublicLayout } from '../components/layout'
 import { Icon } from '../components/icons'
 import { useAuth } from '../lib/auth'
-import { acceptTeamInvite, declineTeamInvite, getMyPendingInvites, saveMyFullName } from '../lib/data'
+import { acceptTeamInvite, declineTeamInvite, getMyOnboardingAnswers, getMyPendingInvites, saveMyFullName, saveMyOnboardingAnswers } from '../lib/data'
 import type { TeamInvite } from '../lib/data'
 import { trackEvent } from '../lib/analytics'
 import { COUNTRIES } from '../lib/geo-data'
@@ -280,6 +280,28 @@ export function Onboarding() {
   }
   const trafficPicked = splitList(form.trafficSource)
   const geoPicked = splitList(form.geo)
+  // 30 Nov 2026: onboarding answers are now saved to the affiliate's
+  // own row (saveMyOnboardingAnswers), so pre-fill them on mount —
+  // an approved account re-opening the form sees its own answers
+  // instead of an empty form. Only empty fields are filled, so a
+  // value the user already typed is never clobbered; a saved
+  // category that is not one of the form's options is skipped
+  // rather than forced into the select.
+  const prefilledRef = useRef(false)
+  useEffect(() => {
+    if (!user || prefilledRef.current) return
+    prefilledRef.current = true
+    void getMyOnboardingAnswers().then((saved) => {
+      if (!saved) return
+      setForm((f) => ({
+        ...f,
+        trafficSource: f.trafficSource || saved.trafficSources.join(', '),
+        vertical: f.vertical || (ONBOARDING_CATEGORIES.includes(saved.verticals[0] ?? '') ? (saved.verticals[0] as string) : ''),
+        geo: f.geo || saved.geos.join(', '),
+        paymentDetails: f.paymentDetails || saved.payoutAddress || '',
+      }))
+    })
+  }, [user])
   const geoQuery = geoFilter.trim().toLowerCase()
   const filteredCountries = COUNTRIES.filter((c) => !geoQuery || c.name.en.toLowerCase().includes(geoQuery) || c.code.toLowerCase().includes(geoQuery))
 
@@ -301,6 +323,24 @@ export function Onboarding() {
       const r = await saveMyFullName(name)
       if (r.error) {
         setError(r.error)
+        return
+      }
+    }
+    // 30 Nov 2026: the answers used to be discarded (local state
+    // only — setOnboarding never wrote them). Persist them to the
+    // affiliate's own row now. A user fresh from registration has
+    // no session yet (email not confirmed), so the save is skipped
+    // then instead of blocking the submit, same as the name save.
+    if (user) {
+      const r2 = await saveMyOnboardingAnswers({
+        trafficSources: trafficPicked,
+        verticals: form.vertical ? [form.vertical] : [],
+        geos: geoPicked,
+        paymentMethod: form.paymentMethod,
+        payoutAddress: form.paymentDetails.trim() || undefined,
+      })
+      if (r2.error) {
+        setError(r2.error)
         return
       }
     }
