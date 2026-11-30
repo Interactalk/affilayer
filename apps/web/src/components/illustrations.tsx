@@ -61,6 +61,42 @@ const NODE_PATHS = [
   'M444 180 L364 132',
 ] as const
 
+/** Six-node desktop slots: three stacked on each side of the hub, so a
+ *  six-step page (How it works) shows every step. Order is left column
+ *  top-to-bottom, then right column top-to-bottom; the labels carry
+ *  their own numbers, so the sequence stays clear. Paths run from each
+ *  box's inner edge to the hub's edge — no path crosses a box. */
+const SIX_NODE_BOXES = [
+  { x: 16, y: 8 },
+  { x: 16, y: 93 },
+  { x: 16, y: 178 },
+  { x: 444, y: 8 },
+  { x: 444, y: 93 },
+  { x: 444, y: 178 },
+] as const
+
+const SIX_NODE_PATHS = [
+  'M196 30 L276 96',
+  'M196 115 L276 112',
+  'M196 200 L276 128',
+  'M444 30 L364 96',
+  'M444 115 L364 112',
+  'M444 200 L364 128',
+] as const
+
+/** Six-node mobile slots: 2 columns × 3 rows under a top hub, read
+ *  row-wise (1, 2 / 3, 4 / 5, 6). The hub sits above the grid and a
+ *  vertical trunk runs down the gap between the columns, with short
+ *  branches into each box's inner edge — no path crosses a box. */
+const MOBILE_SIX_NODE_BOXES = [
+  { x: 8, y: 120 },
+  { x: 188, y: 120 },
+  { x: 8, y: 188 },
+  { x: 188, y: 188 },
+  { x: 8, y: 256 },
+  { x: 188, y: 256 },
+] as const
+
 export function PageArt({
   variant,
   label,
@@ -71,13 +107,19 @@ export function PageArt({
   variant: PageArtVariant
   /** Accessible description of the illustration. */
   label: string
-  /** Up to 4 short node labels: top-left, bottom-left, top-right, bottom-right. */
+  /** Short node labels. 4 renders as 2×2 corners; 6 renders as 3+3
+   *  sides on desktop and hub-over-grid on mobile (How it works). */
   nodes: string[]
   /** Short line under the hub. */
   caption: string
   delay?: number
 }) {
   const gid = `art-grad-${variant}`
+  const six = nodes.length > 4
+  const desktopBoxes = six ? SIX_NODE_BOXES : NODE_BOXES
+  const desktopPaths = six ? SIX_NODE_PATHS : NODE_PATHS.slice(0, nodes.length)
+  const mobileBoxes = six ? MOBILE_SIX_NODE_BOXES : MOBILE_NODE_BOXES
+  const shownNodes = nodes.slice(0, six ? 6 : 4)
   return (
     <Reveal delay={delay}>
       <div
@@ -98,18 +140,22 @@ export function PageArt({
           </defs>
           <rect x="1" y="1" width="638" height="228" rx="16" fill="#111C30" stroke="#1E2A3F" />
           <ellipse cx="320" cy="112" rx="280" ry="95" fill={`url(#${gid}-glow)`} />
+          {/* Decorative dots: hidden in six-node mode — the stacked side
+              boxes cover them, and a half-hidden dot row reads as a bug. */}
+          {!six && (
           <g opacity="0.5">
             {Array.from({ length: 9 }).map((_, i) => (
               <circle key={i} cx={40 + i * 70} cy={i % 2 === 0 ? 14 : 216} r="2" fill="#475569" />
             ))}
           </g>
+          )}
           <g stroke={`url(#${gid})`} strokeWidth="1.5" className="art-path">
-            {NODE_PATHS.slice(0, nodes.length).map((d) => (
+            {desktopPaths.map((d) => (
               <path key={d} d={d} />
             ))}
           </g>
           <g fontFamily="inherit" fontSize="11.5" fontWeight="700" fill="#e2e8f0" textAnchor="middle">
-            {nodes.slice(0, 4).map((n, i) => {
+            {shownNodes.map((n, i) => {
               // Only stretch labels that are genuinely too wide for the box.
               // A short label like "Ledger" with textLength="168" gets its
               // glyphs flattened across the whole box; short labels render
@@ -117,10 +163,10 @@ export function PageArt({
               const wide = n.length * 7.2 > 160
               return (
                 <g key={n}>
-                  <rect x={NODE_BOXES[i].x} y={NODE_BOXES[i].y} width="180" height="44" rx="12" fill="#0F1B2E" stroke="#1E2A3F" />
+                  <rect x={desktopBoxes[i].x} y={desktopBoxes[i].y} width="180" height="44" rx="12" fill="#0F1B2E" stroke="#1E2A3F" />
                   <text
-                    x={NODE_BOXES[i].x + 90}
-                    y={NODE_BOXES[i].y + 27}
+                    x={desktopBoxes[i].x + 90}
+                    y={desktopBoxes[i].y + 27}
                     {...(wide ? { textLength: 168, lengthAdjust: 'spacingAndGlyphs' as const } : {})}
                   >{n}</text>
                 </g>
@@ -142,45 +188,70 @@ export function PageArt({
         {/* Mobile variant (below md): same hub + nodes, stacked 2×2 at near
           * 1:1 scale — 15px labels instead of ~6.4px computed. Shown instead
           * of the desktop art, never alongside it. */}
-        <svg viewBox="0 0 360 344" className="mx-auto w-full max-w-[400px] md:hidden" fill="none">
+        <svg viewBox={six ? '0 0 360 360' : '0 0 360 344'} className="mx-auto w-full max-w-[400px] md:hidden" fill="none">
           <defs>
             <linearGradient id={`${gid}-m`} x1="0" y1="0" x2="360" y2="0" gradientUnits="userSpaceOnUse">
               <stop stopColor="#D97706" />
               <stop offset="1" stopColor="#FBBF24" />
             </linearGradient>
           </defs>
-          <rect x="1" y="1" width="358" height="342" rx="16" fill="#111C30" stroke="#1E2A3F" />
-          <ellipse cx="180" cy="168" rx="160" ry="80" fill="#F59E0B" opacity="0.08" />
-          <path d="M16 168 H344" stroke={`url(#${gid}-m)`} strokeWidth="2" strokeDasharray="5 6" className="art-path" />
-          <g stroke={`url(#${gid}-m)`} strokeWidth="1.5">
-            {MOBILE_NODE_PATHS.slice(0, nodes.length).map((d) => (
-              <path key={d} d={d} />
-            ))}
-          </g>
+          <rect x="1" y="1" width="358" height={six ? 358 : 342} rx="16" fill="#111C30" stroke="#1E2A3F" />
+          <ellipse cx="180" cy={six ? 56 : 168} rx="160" ry="80" fill="#F59E0B" opacity="0.08" />
+          {six ? (
+            /* Six-node tree: the hub sits above the grid; one trunk runs
+               down the gap between the columns with short branches into
+               each box's inner edge — no connector crosses a box. */
+            <g stroke={`url(#${gid}-m)`} strokeWidth="1.5" className="art-path">
+              <path d="M180 96 V280" />
+              <path d="M172 144 H188" />
+              <path d="M172 212 H188" />
+              <path d="M172 280 H188" />
+            </g>
+          ) : (
+            <>
+              <path d="M16 168 H344" stroke={`url(#${gid}-m)`} strokeWidth="2" strokeDasharray="5 6" className="art-path" />
+              <g stroke={`url(#${gid}-m)`} strokeWidth="1.5">
+                {MOBILE_NODE_PATHS.slice(0, nodes.length).map((d) => (
+                  <path key={d} d={d} />
+                ))}
+              </g>
+            </>
+          )}
           <g fontFamily="inherit" fontSize="15" fontWeight="700" fill="#e2e8f0" textAnchor="middle">
-            {nodes.slice(0, 4).map((n, i) => {
+            {shownNodes.map((n, i) => {
               const wide = n.length * 9 > 152
               return (
                 <g key={n}>
-                  <rect x={MOBILE_NODE_BOXES[i].x} y={MOBILE_NODE_BOXES[i].y} width="164" height="48" rx="12" fill="#0F1B2E" stroke="#1E2A3F" />
+                  <rect x={mobileBoxes[i].x} y={mobileBoxes[i].y} width="164" height="48" rx="12" fill="#0F1B2E" stroke="#1E2A3F" />
                   <text
-                    x={MOBILE_NODE_BOXES[i].x + 82}
-                    y={MOBILE_NODE_BOXES[i].y + 30}
+                    x={mobileBoxes[i].x + 82}
+                    y={mobileBoxes[i].y + 30}
                     {...(wide ? { textLength: 152, lengthAdjust: 'spacingAndGlyphs' as const } : {})}
                   >{n}</text>
                 </g>
               )
             })}
           </g>
-          <g className="art-float">
-            <circle cx="180" cy="168" r="46" fill="#0F1B2E" stroke={`url(#${gid}-m)`} strokeWidth="2.5" />
-            <g strokeLinecap="round" strokeLinejoin="round" strokeWidth="4.5" fill="none">
-              <path d="M180 140 L167 188" stroke="#D97706" />
-              <path d="M180 140 L193 188" stroke="#f59e0b" />
-              <path d="M172 172h16" stroke="#FBBF24" />
+          {six ? (
+            <g className="art-float">
+              <circle cx="180" cy="56" r="40" fill="#0F1B2E" stroke={`url(#${gid}-m)`} strokeWidth="2.5" />
+              <g strokeLinecap="round" strokeLinejoin="round" strokeWidth="4.5" fill="none">
+                <path d="M180 32 L169 73" stroke="#D97706" />
+                <path d="M180 32 L191 73" stroke="#f59e0b" />
+                <path d="M173 60h14" stroke="#FBBF24" />
+              </g>
             </g>
-          </g>
-          <text x="180" y="250" textAnchor="middle" fontFamily="inherit" fontSize="13" fontWeight="600" fill="#94a3b8">
+          ) : (
+            <g className="art-float">
+              <circle cx="180" cy="168" r="46" fill="#0F1B2E" stroke={`url(#${gid}-m)`} strokeWidth="2.5" />
+              <g strokeLinecap="round" strokeLinejoin="round" strokeWidth="4.5" fill="none">
+                <path d="M180 140 L167 188" stroke="#D97706" />
+                <path d="M180 140 L193 188" stroke="#f59e0b" />
+                <path d="M172 172h16" stroke="#FBBF24" />
+              </g>
+            </g>
+          )}
+          <text x="180" y={six ? 340 : 250} textAnchor="middle" fontFamily="inherit" fontSize="13" fontWeight="600" fill="#94a3b8">
             {caption}
           </text>
         </svg>

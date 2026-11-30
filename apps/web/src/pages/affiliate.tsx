@@ -7,7 +7,7 @@ import { Icon } from '../components/icons'
 import type { IconName } from '../components/icons'
 import { BarChart, LineChart } from '../components/charts'
 import { useAuth } from '../lib/auth'
-import { acceptTeamInvite, addDomain, addIntegration, applyToOffer, cancelTeamInvite, conversionCommission, createApiKey, createTelegramLinkCode, createTicket, declineTeamInvite, deleteDomain, deleteIntegration, deletePostbackConfig, deleteSavedReportFilter, getAllDocumentRequests, getAnnouncements, getApiKeys, getBankDetails, getClicks, getCompetitionLeaderboard, getCompetitions, getConversions, getLedgerEntries, getMyAffiliateProfile, getMyDocumentRequests, getMyDomains, getMyIntegrations, getMyOfferApplications, getMyPendingInvites, getMyPostbackConfigs, getMyReferrals, getMyTeamInvites, getMyTeamMembers, getNpPayouts, getOfferClickCounts, getOfferHumanStats, getOffers, loadOffer, loadOffers, canPromoteOffer, LoadError, getOpsSwitch, getPayouts, getReferralRateStatus, getSavedReportFilters, getStats, getTelegramLinkStatus, getTickets, isHumanClick, isRealResult, inviteTeamMember, leaveTeam, offerCommissionLabel, offerHeadline, offerPayoutBadge, offerPayoutLabel, offerPayoutPlain, removeTeamMember, requestPayout, resultNoun, revokeApiKey, saveBankDetails, savePostbackConfig, savePayoutWallet, saveReportFilter, setPostbackConfigActive, sumCommissions, testPostbackConfig } from '../lib/data'
+import { acceptTeamInvite, addDomain, addIntegration, applyToOffer, cancelTeamInvite, conversionCommission, createApiKey, createTelegramLinkCode, createTicket, declineTeamInvite, deleteDomain, deleteIntegration, deletePostbackConfig, deleteSavedReportFilter, getAllDocumentRequests, getAnnouncements, getApiKeys, getBankDetails, getClicks, getCompetitionLeaderboard, getCompetitions, getConversions, getLedgerEntries, getMyAffiliateProfile, getMyDocumentRequests, getMyDomains, getMyIntegrations, getMyOfferApplications, getMyPendingInvites, getMyPostbackConfigs, getMyReferrals, getMyTeamInvites, getMyTeamMembers, getNpPayouts, getOfferClickCounts, getOfferHumanStats, getOffers, loadOffer, loadOffers, canPromoteOffer, LoadError, getOpsSwitch, getPayouts, getReferralRateStatus, getSavedReportFilters, getStats, getTelegramLinkStatus, getTickets, isHumanClick, isRealResult, inviteTeamMember, leaveTeam, offerCommissionLabel, offerHeadline, offerPayoutBadge, offerOptionLabel, offerPayoutLabel, offerPayoutPlain, removeTeamMember, requestPayout, resultNoun, revokeApiKey, saveBankDetails, savePostbackConfig, savePayoutWallet, saveReportFilter, setPostbackConfigActive, sumCommissions, testPostbackConfig } from '../lib/data'
 import { offerPayoutSpeed } from '../lib/payout-speed'
 import { getMyLinkDelivery } from '../lib/data'
 import type { Announcement, ApiKey, Competition, KycDocumentRequest, LeaderboardRow, OfferApplication, OfferHumanStats, PostbackConfig, ReferralRow, ReportFilters, SavedReportFilter, TeamInvite, TeamMember, TrackingDomain, TrafficIntegration } from '../lib/data'
@@ -129,11 +129,16 @@ type TrackStep = {
  *  next step, in two places, never two different ones. Team members
  *  share their head's approval and links, so those steps read as done
  *  with the reason stated. */
-function OnboardingTrack({ user, isMember, linkDelivery, linkLoading, humanClicks, realResults }: {
+function OnboardingTrack({ user, isMember, linkDelivery, linkLoading, loading, humanClicks, realResults }: {
   user: { status?: string; emailConfirmed?: boolean } | null
   isMember: boolean
   linkDelivery: LinkDelivery | null
   linkLoading: boolean
+  // True while the clicks/results loads are still in flight: the
+  // first-click and first-result steps read as not-done until then,
+  // so the track shows a loading line instead of telling an affiliate
+  // with real clicks to share their first link.
+  loading: boolean
   humanClicks: number
   realResults: number
 }) {
@@ -200,12 +205,12 @@ function OnboardingTrack({ user, isMember, linkDelivery, linkLoading, humanClick
               <div className="min-w-0 flex-1">
                 <p className={`text-sm font-semibold ${s.done ? 'text-slate-900' : isCurrent ? 'text-slate-900' : 'text-slate-500'}`}>{i + 1}. {s.label}{s.done && <span className="ml-2 text-xs font-bold text-emerald-600">Done</span>}</p>
                 {s.done ? null : isCurrent ? (
-                  <p className="text-xs text-slate-600">{s.todo}</p>
+                  <p className="text-xs text-slate-600">{loading && (s.key === 'firstClick' || s.key === 'firstResult') ? 'Loading your numbers…' : s.todo}</p>
                 ) : (
                   <p className="text-xs text-slate-500">{s.desc}</p>
                 )}
               </div>
-              {isCurrent && !linkLoading && (
+              {isCurrent && !linkLoading && !(loading && (s.key === 'firstClick' || s.key === 'firstResult')) && (
                 <Link to={s.to} className="shrink-0 text-sm font-semibold text-amber-700 hover:text-amber-800">
                   {s.link} <Icon name="arrow-right" className="inline h-3.5 w-3.5" />
                 </Link>
@@ -226,6 +231,14 @@ export function AffiliateDashboard() {
   const notice = (location.state as { notice?: string } | null)?.notice
   const isMember = !!user?.teamContext
   const [stats, setStats] = useState({ clicks: 0, conversions: 0, approved: 0, pending: 0, revenue: 0, epc: 0, cr: 0 })
+  // Walk-through fix (30 Nov 2026): the tiles, banner and track read
+  // zeros until the loads below resolve, so a returning affiliate
+  // briefly saw "0" and "No real clicks yet" on every visit. These flags
+  // stay true until each load settles, and the UI shows a loading line
+  // instead of a zero state while any of them is still true.
+  const [statsLoading, setStatsLoading] = useState(true)
+  const [clicksLoading, setClicksLoading] = useState(true)
+  const [convsLoading, setConvsLoading] = useState(true)
   const [offers, setOffers] = useState<Offer[]>([])
   const [offersLoading, setOffersLoading] = useState(true)
   const [offersError, setOffersError] = useState('')
@@ -262,6 +275,7 @@ export function AffiliateDashboard() {
   // rows too (see the load effects).
   const humanClicks = chartClicks.filter(isHumanClick)
   const realResults = chartConvs.filter(isRealResult)
+  const activityLoading = statsLoading || clicksLoading || convsLoading
   // The ONE next action, in plain words, from the affiliate's real state.
   // New-System Phase 5 (5.1): this is the onboarding track's first open
   // step, in banner form — one next step, never two. The payout-method
@@ -286,7 +300,9 @@ export function AffiliateDashboard() {
     return { text: 'You have results — check your earnings. At $50 approved balance you can request a payout.', to: '/app/affiliate/earnings', link: 'See your earnings' }
   })()
   useEffect(() => {
-    getStats({ affiliateCode: user?.affiliateCode }).then((s) => setStats(s))
+    setStatsLoading(true)
+    setClicksLoading(true)
+    getStats({ affiliateCode: user?.affiliateCode }).then((s) => setStats(s)).catch(() => undefined).finally(() => setStatsLoading(false))
     // The Active-offers card must not flash "No open offers" while the
     // list is still loading — the empty message is only true once the
     // load has finished and returned zero active offers. A hung request
@@ -309,18 +325,19 @@ export function AffiliateDashboard() {
     // Human visits only (Phase 5): the tile and the track count real
     // browser visits, so the chart reads the same filtered rows — the
     // 7-day bars sum to the Clicks tile.
-    getClicks({ affiliateCode: user?.affiliateCode }).then((cs) => setChartClicks(cs.filter(isHumanClick)))
+    getClicks({ affiliateCode: user?.affiliateCode }).then((cs) => setChartClicks(cs.filter(isHumanClick))).catch(() => undefined).finally(() => setClicksLoading(false))
   }, [user?.affiliateCode, offersAttempt])
   useEffect(() => {
     // Approved balance, computed exactly like the Payouts page:
     // ledger commission on my approved conversions only (M-05).
+    setConvsLoading(true)
     Promise.all([getConversions(), getLedgerEntries(), getOffers()]).then(([convs, ledger, os]) => {
       const mine = convs.filter((c) => c.status === 'approved' && c.affiliateId === user?.id)
       setBalance(sumCommissions(mine, ledger, os))
       // Real results only (Phase 5): waiting or approved — rejected and
       // reversed rows never reach the tile, the track or this chart.
       setChartConvs(convs.filter(isRealResult))
-    })
+    }).catch(() => undefined).finally(() => setConvsLoading(false))
   }, [user?.affiliateCode, user?.id])
   return (
     <div className="space-y-4">
@@ -348,13 +365,19 @@ export function AffiliateDashboard() {
       {inviteError && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{inviteError}</p>}
       <div className="rounded-xl border border-amber-500/40 bg-amber-50 px-4 py-3">
         <p className="text-sm font-semibold text-slate-900">Your next step</p>
-        <p className="mt-0.5 text-sm text-slate-700">{nextStep.text}</p>
-        <Link to={nextStep.to} className="mt-2 inline-block text-sm font-semibold text-amber-700">{nextStep.link} →</Link>
+        {activityLoading ? (
+          <p className="mt-0.5 text-sm text-slate-700">Loading your numbers…</p>
+        ) : (
+          <>
+            <p className="mt-0.5 text-sm text-slate-700">{nextStep.text}</p>
+            <Link to={nextStep.to} className="mt-2 inline-block text-sm font-semibold text-amber-700">{nextStep.link} →</Link>
+          </>
+        )}
         <Link to="/app/affiliate/guide" className="ml-4 mt-2 inline-block text-sm font-semibold text-amber-700">Getting-started guide →</Link>
       </div>
       {/* New-System Phase 5 (5.1): the onboarding track — the banner's
           single next step as one step of six, each read from live state. */}
-      <OnboardingTrack user={user} isMember={isMember} linkDelivery={linkDelivery} linkLoading={linkLoading} humanClicks={humanClicks.length} realResults={realResults.length} />
+      <OnboardingTrack user={user} isMember={isMember} linkDelivery={linkDelivery} linkLoading={linkLoading} loading={activityLoading} humanClicks={humanClicks.length} realResults={realResults.length} />
       {/* New-System Phase 3 (3.1–3.3): your links, with a visible status
           that reflects the real delivery row — "ready" only when the
           approval trigger recorded the link, "preparing" while it has
@@ -417,18 +440,18 @@ export function AffiliateDashboard() {
           conversions, Balance is the affiliate's own approved balance.
           A zero renders plain — the weight only appears above zero. */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <KpiTile label="Revenue" value={`$${stats.revenue.toFixed(2)}`} icon="wallet" loudest
+        <KpiTile label="Revenue" value={activityLoading ? '…' : `$${stats.revenue.toFixed(2)}`} icon="wallet" loudest
           accent={{ bar: 'bg-emerald-500', text: 'text-emerald-700', chip: 'bg-emerald-500/10 text-emerald-700' }}
-          sub={humanClicks.length === 0 ? 'No real clicks yet — share your tracking link to start earning.' : `About $${(stats.revenue / humanClicks.length).toFixed(2)} earned per real click · ${humanClicks.length} real clicks, ${realResults.length} results`} />
-        <KpiTile label="Clicks" value={String(humanClicks.length)} icon="chart"
+          sub={activityLoading ? 'Loading your numbers…' : humanClicks.length === 0 ? 'No real clicks yet — share your tracking link to start earning.' : `About $${(stats.revenue / humanClicks.length).toFixed(2)} earned per real click · ${humanClicks.length} real clicks, ${realResults.length} results`} />
+        <KpiTile label="Clicks" value={activityLoading ? '…' : String(humanClicks.length)} icon="chart"
           accent={{ bar: 'bg-sky-500', text: 'text-sky-700', chip: 'bg-sky-500/10 text-sky-700' }}
-          sub={isMember ? 'Real visits to your team links' : 'Real visits to your links — automated clicks are not counted'} />
-        <KpiTile label="Results" value={String(realResults.length)} icon="check"
+          sub={activityLoading ? 'Loading your numbers…' : isMember ? 'Real visits to your team links' : 'Real visits to your links — automated clicks are not counted'} />
+        <KpiTile label="Results" value={activityLoading ? '…' : String(realResults.length)} icon="check"
           accent={{ bar: 'bg-indigo-500', text: 'text-indigo-700', chip: 'bg-indigo-500/10 text-indigo-700' }}
-          sub="Clicks that turned into a sale, sign-up or install" />
-        <KpiTile label="Balance" value={`$${balance.toFixed(2)}`} icon="banknote"
+          sub={activityLoading ? 'Loading your numbers…' : 'Clicks that turned into a sale, sign-up or install'} />
+        <KpiTile label="Balance" value={activityLoading ? '…' : `$${balance.toFixed(2)}`} icon="banknote"
           accent={{ bar: 'bg-amber-500', text: 'text-amber-700', chip: 'bg-amber-500/10 text-amber-700' }}
-          sub={isMember ? 'Your own approved balance — new team results are paid to your team head' : 'Your approved balance — withdraw from Payouts at $50'} />
+          sub={activityLoading ? 'Loading your numbers…' : isMember ? 'Your own approved balance — new team results are paid to your team head' : 'Your approved balance — withdraw from Payouts at $50'} />
       </div>
       <Card title="Your balance">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -441,17 +464,19 @@ export function AffiliateDashboard() {
           {!isMember && <Link to="/app/affiliate/payouts" className={btnCls}>Withdraw</Link>}
         </div>
         <p className="mt-2 text-sm text-slate-600">
-          {balance === 0
+          {convsLoading
+            ? 'Loading your balance…'
+            : balance === 0
             ? 'This counts the commission from your approved results only. It is $0 because no result has been approved yet. Make a tracking link, share it, and your approved results will add up here — once it reaches $50 you can request a payout, paid weekly (Net-30). VPN and software offers can take up to a month after they become payable.'
             : 'This counts the commission from your approved results only. You can request a payout once it reaches $50; payouts go out weekly (Net-30), by USDT or bank transfer. VPN and software offers can take up to a month after they become payable.'}
         </p>
-        {balance === 0 && (
+        {!convsLoading && balance === 0 && (
           <Link to="/app/affiliate/tracking-links" className="mt-2 inline-block text-sm font-semibold text-amber-700">Make a tracking link →</Link>
         )}
       </Card>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Clicks — last 7 days"><BarChart data={last7DaysSeries(chartClicks)} /></Card>
-        <Card title="Results — last 7 days"><LineChart data={last7DaysSeries(chartConvs)} /></Card>
+        <Card title="Clicks — last 7 days">{activityLoading ? <p className="text-sm text-slate-500">Loading your charts…</p> : <BarChart data={last7DaysSeries(chartClicks)} />}</Card>
+        <Card title="Results — last 7 days">{activityLoading ? <p className="text-sm text-slate-500">Loading your charts…</p> : <LineChart data={last7DaysSeries(chartConvs)} />}</Card>
       </div>
       <Card title="Active offers">
         {offersError ? <LoadErrorNotice error={offersError} onRetry={() => setOffersAttempt((n) => n + 1)} />
@@ -1494,7 +1519,7 @@ export function AffiliateTrackingLinks() {
         <div><label className="mb-1 block text-sm font-medium" htmlFor="tlg-offer">Offer</label>
           <select id="tlg-offer" className={`${inputCls} w-full`} value={offerId} onChange={(e) => setOfferId(e.target.value)}>
             <option value="">Select an offer…</option>
-            {offers.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+            {offers.map((o) => <option key={o.id} value={o.id}>{offerOptionLabel(o)}</option>)}
           </select>
         </div>
         {offersError && <LoadErrorNotice error={offersError} onRetry={reloadOffers} />}
@@ -1578,7 +1603,7 @@ export function ReportFiltersForm({ filters, setFilters }: { filters: ReportFilt
       <input type="date" className={inputCls} value={filters.to ?? ''} onChange={(e) => setFilters({ ...filters, to: e.target.value || undefined })} aria-label="To date" />
       <select className={inputCls} aria-label="Filter by offer" value={filters.offerId ?? ''} onChange={(e) => setFilters({ ...filters, offerId: e.target.value || undefined })}>
         <option value="">All offers</option>
-        {offers.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+        {offers.map((o) => <option key={o.id} value={o.id}>{offerOptionLabel(o)}</option>)}
       </select>
       <select className={inputCls} aria-label="Filter by country" value={filters.country ?? ''} onChange={(e) => setFilters({ ...filters, country: e.target.value || undefined })}>
         <option value="">All countries</option>{['US', 'GB', 'CA', 'DE', 'FR'].map((c) => <option key={c}>{c}</option>)}
@@ -1601,6 +1626,7 @@ export function AffiliateReports() {
   const [convs, setConvs] = useState<Conversion[]>([])
   const [ledger, setLedger] = useState<CommissionLedgerEntry[]>([])
   const [offers, setOffers] = useState<Offer[]>([])
+  const [loading, setLoading] = useState(true)
   // Phase 3.3: saved filter sets + CSV export.
   const [savedFilters, setSavedFilters] = useState<SavedReportFilter[]>([])
   const [filterName, setFilterName] = useState('')
@@ -1613,10 +1639,18 @@ export function AffiliateReports() {
     // test conversions) and automated clicks never appear here — that
     // was the Dashboard-0-vs-Reports-4/5 gap: Reports used to count
     // every recorded row, the dashboard only real activity.
-    getClicks(filters).then((cs) => setClicks(cs.filter(isHumanClick)))
-    getConversions(filters).then((cs) => setConvs(cs.filter(isRealResult)))
-    getLedgerEntries(filters).then(setLedger)
-    getOffers().then(setOffers)
+    // Walk-through fix (30 Nov 2026): the stats and the By-offer table
+    // read zeros until these loads resolve, so the page briefly flashed
+    // "0" and "No clicks or results yet" on every visit. The loading
+    // flag stays true until every load settles, and the page shows a
+    // loading line instead of a zero state while it is true.
+    setLoading(true)
+    Promise.all([
+      getClicks(filters).then((cs) => setClicks(cs.filter(isHumanClick))),
+      getConversions(filters).then((cs) => setConvs(cs.filter(isRealResult))),
+      getLedgerEntries(filters).then(setLedger),
+      getOffers().then(setOffers),
+    ]).catch(() => undefined).finally(() => setLoading(false))
   }, [filters])
   const byOffer = useMemo(() => {
     const m = new Map<string, { clicks: number; convs: number }>()
@@ -1681,16 +1715,16 @@ export function AffiliateReports() {
           </p>
         )}
         <div className="grid gap-4 sm:grid-cols-3">
-          <Stat label="Clicks" value={String(clicks.length)} sub="Real visits to your links — automated clicks are not counted" icon="chart" />
-          <Stat label="Results" value={String(convs.length)} sub="Real visits that turned into a sale, sign-up or install — reversed results don't count" icon="check" />
+          <Stat label="Clicks" value={loading ? '…' : String(clicks.length)} sub="Real visits to your links — automated clicks are not counted" icon="chart" />
+          <Stat label="Results" value={loading ? '…' : String(convs.length)} sub="Real visits that turned into a sale, sign-up or install — reversed results don't count" icon="check" />
           {/* M-05: approved revenue is ledger commission, not the sum of
               conversion payouts — for CPS the payout is the sale value. */}
-          <Stat label="Approved revenue" value={`$${sumCommissions(convs.filter((c) => c.status === 'approved'), ledger, offers).toFixed(2)}`} sub="Only approved results count — waiting ones pay nothing yet" icon="wallet" />
+          <Stat label="Approved revenue" value={loading ? '…' : `$${sumCommissions(convs.filter((c) => c.status === 'approved'), ledger, offers).toFixed(2)}`} sub="Only approved results count — waiting ones pay nothing yet" icon="wallet" />
         </div>
       </Card>
       <Card title="By offer">
         <StatsHint />
-        {byOffer.length === 0 ? <><Empty text="No clicks or results yet for these filters." /><p className="text-center text-sm"><Link to="/app/affiliate/tracking-links" className="font-semibold text-amber-700">Make your first tracking link →</Link></p></> : (
+        {loading ? <p className="text-sm text-slate-500">Loading your reports…</p> : byOffer.length === 0 ? <><Empty text="No clicks or results yet for these filters." /><p className="text-center text-sm"><Link to="/app/affiliate/tracking-links" className="font-semibold text-amber-700">Make your first tracking link →</Link></p></> : (
           <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm">
             <thead><tr className="text-left text-slate-500"><th className="py-2" title="The offer the clicks and results belong to.">Offer</th><th title="People who clicked your tracking link for this offer and were sent on to it.">Clicks</th><th title="Clicks that turned into a sale, sign-up or install.">Results</th></tr></thead>
             {/* Walk audit 20 Nov 2026: show the offer name, not the bare UUID. */}
@@ -2072,7 +2106,7 @@ export function AffiliatePostbacks() {
         <input className={`${inputCls} min-w-64 flex-1`} type="url" required placeholder="https://example.com/alerts?click_id={click_id}&payout={payout}" aria-label="Alert address" value={url} onChange={(e) => setUrl(e.target.value)} />
         <select className={inputCls} aria-label="Alert for offer" value={offerId} onChange={(e) => setOfferId(e.target.value)}>
           <option value="">All offers</option>
-          {offers.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+          {offers.map((o) => <option key={o.id} value={o.id}>{offerOptionLabel(o)}</option>)}
         </select>
         <select className={inputCls} aria-label="Alert for results" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
           <option value="all">All results</option>
@@ -2692,13 +2726,13 @@ export function AffiliateTeam() {
       </Card>
       <Card title={`Team members (${loaded ? members.length : '…'})`}>
         {!loaded ? <p className="text-sm text-slate-500">Loading team…</p> : members.length === 0 ? <Empty text="No team members yet. Invite someone above — they join with one click." /> : (
-          <div className="overflow-x-auto"><table className="w-full min-w-[480px] text-sm">
+          <div className="overflow-x-auto"><table className="w-full min-w-[420px] text-sm">
             <thead><tr className="text-left text-slate-500"><th className="py-2">Email</th><th>Date added</th><th /></tr></thead>
             <tbody>{members.map((m) => (
               <tr key={m.id} className="border-t border-slate-100">
-                <td className="py-2 font-medium">{m.email}{m.fullName ? <span className="ml-2 text-slate-500">· {m.fullName}</span> : ''}</td>
+                <td className="break-all py-2 font-medium">{m.email}{m.fullName ? <span className="ml-2 text-slate-500">· {m.fullName}</span> : ''}</td>
                 <td>{m.dateAdded || '—'}</td>
-                <td className="text-right"><button className="font-semibold text-red-700" onClick={() => remove(m)}>Remove</button></td>
+                <td className="whitespace-nowrap pl-4 text-right"><button className="font-semibold text-red-700" onClick={() => remove(m)}>Remove</button></td>
               </tr>
             ))}</tbody>
           </table></div>
@@ -2706,13 +2740,13 @@ export function AffiliateTeam() {
       </Card>
       <Card title={`Waiting for a reply (${loaded ? pending.length : '…'})`}>
         {!loaded ? <p className="text-sm text-slate-500">Loading team…</p> : pending.length === 0 ? <Empty text="No invites waiting for a reply." /> : (
-          <div className="overflow-x-auto"><table className="w-full min-w-[480px] text-sm">
+          <div className="overflow-x-auto"><table className="w-full min-w-[420px] text-sm">
             <thead><tr className="text-left text-slate-500"><th className="py-2">Email</th><th>Sent</th><th /></tr></thead>
             <tbody>{pending.map((inv) => (
               <tr key={inv.id} className="border-t border-slate-100">
-                <td className="py-2 font-medium">{inv.email}</td>
+                <td className="break-all py-2 font-medium">{inv.email}</td>
                 <td>{inv.createdAt.slice(0, 10)}</td>
-                <td className="text-right"><button className="font-semibold text-red-700" onClick={() => cancel(inv)}>Cancel invite</button></td>
+                <td className="whitespace-nowrap pl-4 text-right"><button className="font-semibold text-red-700" onClick={() => cancel(inv)}>Cancel invite</button></td>
               </tr>
             ))}</tbody>
           </table></div>

@@ -1591,6 +1591,17 @@ export function offerPayoutBadge(offer: Offer): string {
   return `${money(offer.payout, offer.currency)} per ${resultNoun(offer.conversionType)}`
 }
 
+/** Dropdown label that tells same-named offers apart: name + GEO + payout.
+ *  Imported rows repeat names across GEOs (123 Quiz 21x, D3d3 11x, Movie
+ *  Reviews 7x), so the bare name is useless in a <select> — the affiliate
+ *  cannot tell which row they picked. GEO + payout is affiliate-safe
+ *  (no provider name, no backend detail). */
+export function offerOptionLabel(offer: Offer): string {
+  const geo = !offer.countries || offer.countries.length === 0 || offer.countries.includes('ALL')
+    ? 'All countries' : offer.countries.join(', ')
+  return `${offer.name} — ${geo} · ${offerPayoutBadge(offer)}`
+}
+
 /** Plain words for a conversion type: what the visitor does that earns money. */
 export function resultNoun(conversionType?: string): string {
   switch ((conversionType ?? '').toLowerCase()) {

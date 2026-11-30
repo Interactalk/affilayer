@@ -1037,8 +1037,8 @@ export function HowItWorks() {
       <Slogan className="mt-4">{t('how.slogan')}</Slogan>
       <PageArt
         variant="how"
-        label="Illustration: the AffiLayer hub connecting account creation, approval, offers, clicks, attribution and payout"
-        nodes={[t('how.step.1.t'), t('how.step.3.t'), t('how.step.4.t'), t('how.step.6.t')]}
+        label="Illustration: the AffiLayer hub connecting the six steps — account creation, approval, offers and links, tracked clicks, attributed conversions, review and payout"
+        nodes={[t('how.step.1.t'), t('how.step.2.t'), t('how.step.3.t'), t('how.step.4.t'), t('how.step.5.t'), t('how.step.6.t')]}
         caption="six steps, nothing hidden"
       />
       <PageHighlights

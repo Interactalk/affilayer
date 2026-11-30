@@ -21,6 +21,14 @@ body {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  /* Walk-through fix (30 Nov 2026): with background-clip: text the
+   * gradient only paints inside the element's box, and the tight
+   * text-3xl/4xl line-height left descenders (the "q" in "questions"
+   * on /faq) 2–4px outside it — the tails rendered invisible, i.e.
+   * clipped. A little bottom padding extends the painted area past
+   * the descenders without moving any layout (inline vertical padding
+   * does not change line-height). */
+  padding-bottom: 0.12em;
 }
 
 .pill-btn {

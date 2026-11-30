@@ -1212,13 +1212,13 @@ export const POSTS: Post[] = [
         'Tab direct link: a click opens your page in a new tab directly. No ad is shown first — the visitor goes straight to your page.',
       ] },
       { kind: 'h2', text: 'Three places to buy traffic' },
-      { kind: 'p', text: 'These are independent traffic sources, not AffiLayer partners. The minimum deposits below are from Mobidea Academy’s ad network reviews page (mobidea.com/academy/ad-networks-reviews/) — check that page before you pay, because deposits can change.' },
+      { kind: 'p', text: 'These are independent traffic sources, not AffiLayer partners. The minimum deposits below are from public ad-network listings — check the networks’ own pages before you pay, because deposits can change.' },
       { kind: 'list', items: [
         'PopAds — minimum deposit $10. The cheapest place to start a first test.',
         'HilltopAds — minimum deposit $50.',
         'OnClickA — minimum deposit $75.',
       ] },
-      { kind: 'callout', title: 'Not a review', text: 'We have not tested these networks and this is not a review or a recommendation. They are named here because their minimum deposits are public on Mobidea Academy’s reviews page — pick the one that fits your budget and your country, and test it small first.' },
+      { kind: 'callout', title: 'Not a review', text: 'We have not tested these networks and this is not a review or a recommendation. They are named here because their minimum deposits are public in ad-network listings — pick the one that fits your budget and your country, and test it small first.' },
       { kind: 'h2', text: 'How to run a first test' },
       { kind: 'list', items: [
         'Start with the cheapest test — PopAds, $10 — and one offer, one country. One variable at a time, or you will not know what worked.',
