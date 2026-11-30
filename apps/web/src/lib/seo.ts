@@ -52,7 +52,7 @@ const ORGANIZATION = {
     '@type': 'ContactPoint',
     email: 'support@affilayer.com',
     contactType: 'customer support',
-    availableLanguage: ['en', 'es', 'pt'],
+    availableLanguage: ['en', 'es', 'pt', 'fr'],
   },
 }
 
@@ -61,7 +61,7 @@ const WEBSITE = {
   '@type': 'WebSite',
   name: 'AffiLayer',
   url: `${SITE_URL}/`,
-  inLanguage: ['en', 'es', 'pt'],
+  inLanguage: ['en', 'es', 'pt', 'fr'],
 }
 
 function webPage(path: string, name: string, description: string, lang: Locale = 'en') {
@@ -89,7 +89,7 @@ function breadcrumb(items: { name: string; path: string }[]) {
   }
 }
 
-const HOME_NAME: Record<Locale, string> = { en: 'Home', es: 'Inicio', pt: 'Início' }
+const HOME_NAME: Record<Locale, string> = { en: 'Home', es: 'Inicio', pt: 'Início', fr: 'Accueil' }
 
 const FAQ_JSONLD = {
   '@context': 'https://schema.org',
@@ -427,14 +427,20 @@ function metaFor(pathname: string): SeoMeta {
   }
 }
 
-/** Spanish / Portuguese titles and descriptions for the localised pages.
+/** Spanish / Portuguese / French titles and descriptions for the localised pages.
  *  English comes from PAGES above; geo country pages are generated. */
-const LOCALIZED_SEO: Record<string, Partial<Record<'es' | 'pt', SeoMeta>>> = {
+const LOCALIZED_SEO: Record<string, Partial<Record<'es' | 'pt' | 'fr', SeoMeta>>> = {
   '/': {
     es: {
       title: 'AffiLayer — Red global de afiliados CPA',
       description:
         'AffiLayer es una red CPA global. Ofertas directas y enrutamiento SmartLink, seguimiento completo y un libro contable de comisiones auditable.',
+      jsonLd: [ORGANIZATION, WEBSITE],
+    },
+    fr: {
+      title: 'AffiLayer — Réseau mondial d’affiliation CPA',
+      description:
+        'AffiLayer est un réseau CPA mondial. Offres directes et routage SmartLink, suivi complet et registre des commissions vérifiable.',
       jsonLd: [ORGANIZATION, WEBSITE],
     },
     pt: {
@@ -451,6 +457,12 @@ const LOCALIZED_SEO: Record<string, Partial<Record<'es' | 'pt', SeoMeta>>> = {
         'Promociona ofertas CPA directas o envía tráfico por un solo SmartLink. Cada clic registrado, cada conversión atribuida y pagos desde un libro contable auditable.',
       jsonLd: [webPage('/es/affiliates', 'Para afiliados', 'Gana en AffiLayer con ofertas CPA directas o un SmartLink.', 'es'), faqLd(PAGE_FAQS_LOCALIZED.es.affiliates)],
     },
+    fr: {
+      title: 'Pour les affiliés | Gagnez avec les offres CPA et SmartLink',
+      description:
+        'Promouvez des offres CPA directes ou envoyez votre trafic via un seul SmartLink. Chaque clic enregistré, chaque conversion attribuée, et des paiements issus d’un registre vérifiable.',
+      jsonLd: [webPage('/fr/affiliates', 'Pour les affiliés', 'Gagnez sur AffiLayer avec des offres CPA directes ou un SmartLink.', 'fr'), faqLd(PAGE_FAQS_LOCALIZED.fr.affiliates)],
+    },
     pt: {
       title: 'Para afiliados | Ganhe com ofertas de CPA e SmartLink',
       description:
@@ -464,6 +476,12 @@ const LOCALIZED_SEO: Record<string, Partial<Record<'es' | 'pt', SeoMeta>>> = {
       description:
         'Publica ofertas CPA, CPL, CPS o CPC con tus propios límites y reglas de tráfico, aprueba afiliados y paga solo por conversiones revisadas.',
       jsonLd: [webPage('/es/advertisers', 'Para anunciantes', 'Publica ofertas en AffiLayer y paga solo por conversiones revisadas.', 'es'), faqLd(PAGE_FAQS_LOCALIZED.es.advertisers)],
+    },
+    fr: {
+      title: 'Pour les annonceurs | Publiez des offres CPA sur AffiLayer',
+      description:
+        'Publiez des offres CPA, CPL, CPS ou CPC avec vos propres plafonds et règles de trafic, approuvez les affiliés et payez uniquement les conversions examinées.',
+      jsonLd: [webPage('/fr/advertisers', 'Pour les annonceurs', 'Publiez des offres sur AffiLayer et payez uniquement les conversions examinées.', 'fr'), faqLd(PAGE_FAQS_LOCALIZED.fr.advertisers)],
     },
     pt: {
       title: 'Para anunciantes | Publique ofertas de CPA na AffiLayer',
@@ -479,6 +497,12 @@ const LOCALIZED_SEO: Record<string, Partial<Record<'es' | 'pt', SeoMeta>>> = {
         'Crea una cuenta, obtén la aprobación, publica o promociona ofertas, sigue los clics, revisa las conversiones y cobra: manual, aprobado por un administrador, pago semanal (algunas ofertas tardan hasta un mes), Net30 por defecto.',
       jsonLd: [webPage('/es/how-it-works', 'Cómo funciona AffiLayer', 'Cómo funciona AffiLayer, del registro al pago.', 'es'), faqLd(PAGE_FAQS_LOCALIZED.es.how)],
     },
+    fr: {
+      title: 'Comment fonctionne AffiLayer | De l’inscription au paiement',
+      description:
+        'Créez un compte, obtenez l’approbation, publiez ou promouvez des offres, suivez les clics, examinez les conversions et soyez payé : manuel, approuvé par un administrateur, paiement hebdomadaire (certaines offres prennent jusqu’à un mois), Net30 par défaut.',
+      jsonLd: [webPage('/fr/how-it-works', 'Comment fonctionne AffiLayer', 'Comment fonctionne AffiLayer, de l’inscription au paiement.', 'fr'), faqLd(PAGE_FAQS_LOCALIZED.fr.how)],
+    },
     pt: {
       title: 'Como funciona a AffiLayer | Do cadastro ao pagamento',
       description:
@@ -492,6 +516,12 @@ const LOCALIZED_SEO: Record<string, Partial<Record<'es' | 'pt', SeoMeta>>> = {
       description:
         'AffiLayer está abierta en todo el mundo. Elige un país y descubre cómo trabajan afiliados y anunciantes con la red allí.',
       jsonLd: [webPage('/es/geo', 'AffiLayer por país', 'AffiLayer por país: red global de afiliados CPA.', 'es'), geoIndexFaqLd('es'), geoItemListLd('es')],
+    },
+    fr: {
+      title: 'AffiLayer par pays | Réseau mondial d’affiliation CPA',
+      description:
+        'AffiLayer est ouvert dans le monde entier. Choisissez un pays pour découvrir comment les affiliés et les annonceurs travaillent avec le réseau sur place.',
+      jsonLd: [webPage('/fr/geo', 'AffiLayer par pays', 'AffiLayer par pays : réseau mondial d’affiliation CPA.', 'fr'), geoIndexFaqLd('fr'), geoItemListLd('fr')],
     },
     pt: {
       title: 'AffiLayer por país | Rede global de afiliados CPA',
@@ -507,6 +537,12 @@ const LOCALIZED_SEO: Record<string, Partial<Record<'es' | 'pt', SeoMeta>>> = {
         'La marca AffiLayer: libros abiertos, no grandes promesas. Logotipos, texto estándar, reglas de marca y el kit de prensa.',
       jsonLd: webPage('/es/brand', 'Marca AffiLayer', 'La marca AffiLayer: logotipos, texto estándar y kit de prensa.', 'es'),
     },
+    fr: {
+      title: 'Marque | AffiLayer — Logos, texte standard et kit de presse',
+      description:
+        'La marque AffiLayer : des livres ouverts, pas de grandes promesses. Logos, texte standard, règles de marque et kit de presse.',
+      jsonLd: webPage('/fr/brand', 'Marque AffiLayer', 'La marque AffiLayer : logos, texte standard et kit de presse.', 'fr'),
+    },
     pt: {
       title: 'Marca | AffiLayer — Logotipos, texto padrão e kit de imprensa',
       description:
@@ -520,6 +556,12 @@ const LOCALIZED_SEO: Record<string, Partial<Record<'es' | 'pt', SeoMeta>>> = {
       description:
         'Notas de lanzamiento y notas sencillas sobre marketing de afiliados — lo que construimos, lo que cambió y lo que aprendimos.',
       jsonLd: [webPage('/es/blog', 'Blog AffiLayer', 'Notas de lanzamiento y notas sobre marketing de afiliados.', 'es'), blogItemListLd()],
+    },
+    fr: {
+      title: 'Blog | AffiLayer',
+      description:
+        'Notes de lancement et notes simples sur le marketing d’affiliation — ce que nous avons construit, ce qui a changé et ce que nous avons appris.',
+      jsonLd: [webPage('/fr/blog', 'Blog AffiLayer', 'Notes de lancement et notes sur le marketing d’affiliation.', 'fr'), blogItemListLd()],
     },
     pt: {
       title: 'Blog | AffiLayer',
@@ -560,11 +602,13 @@ function geoCountryMeta(path: string, locale: Locale): SeoMeta | null {
     en: `CPA Affiliate Network in ${name} | AffiLayer`,
     es: `Red de afiliados CPA en ${name} | AffiLayer`,
     pt: `Rede de afiliados CPA em ${name} | AffiLayer`,
+    fr: `Réseau d’affiliation CPA en ${name} | AffiLayer`,
   }
   const descs: Record<Locale, string> = {
     en: `Run CPA offers in ${name} with AffiLayer: full-funnel tracking, an auditable commission ledger and manual weekly payouts, Net-30 (some offers take up to a month).`,
     es: `Promociona ofertas CPA en ${name} con AffiLayer: seguimiento completo, libro contable auditable y pagos manuales semanales, Net30 (algunas ofertas tardan hasta un mes).`,
     pt: `Promova ofertas de CPA em ${name} com a AffiLayer: rastreamento completo, livro-razão auditável e pagamentos manuais semanais, Net30 (algumas ofertas levam até um mês).`,
+    fr: `Diffusez des offres CPA en ${name} avec AffiLayer : suivi complet, registre des commissions vérifiable et paiements manuels hebdomadaires, Net-30 (certaines offres prennent jusqu’à un mois).`,
   }
   const d = DICT[locale]
   /** Spanish Finance pages (es/mx/ar) take their title, description and
@@ -685,7 +729,7 @@ export function RouteSeo() {
     setMeta('og:url', url, 'property')
     setMeta('og:type', meta.ogType ?? 'website', 'property')
     setMeta('og:image', meta.ogImage ?? OG_IMAGE, 'property')
-    setMeta('og:locale', locale === 'es' ? 'es_ES' : locale === 'pt' ? 'pt_BR' : 'en_US', 'property')
+    setMeta('og:locale', locale === 'es' ? 'es_ES' : locale === 'pt' ? 'pt_BR' : locale === 'fr' ? 'fr_FR' : 'en_US', 'property')
     setMeta('twitter:title', meta.title)
     setMeta('twitter:description', meta.description)
     setMeta('twitter:image', meta.ogImage ?? OG_IMAGE)

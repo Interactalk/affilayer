@@ -171,6 +171,7 @@ const FAQ_HEADING: Record<Locale, string> = {
   en: 'Frequently asked questions',
   es: 'Preguntas frecuentes',
   pt: 'Perguntas frequentes',
+  fr: 'Questions fréquentes',
 }
 
 /** Cross-links between the money pages — each page points at the

@@ -116,4 +116,24 @@
   <url><loc>https://affilayer.com/pt/geo/pk</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://affilayer.com/pt/geo/uk</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://affilayer.com/pt/geo/za</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://affilayer.com/fr/</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://affilayer.com/fr/affiliates</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://affilayer.com/fr/advertisers</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://affilayer.com/fr/how-it-works</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://affilayer.com/fr/geo</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://affilayer.com/fr/brand</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://affilayer.com/fr/blog</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://affilayer.com/fr/academy</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://affilayer.com/fr/geo/ar</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://affilayer.com/fr/geo/bd</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://affilayer.com/fr/geo/eg</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://affilayer.com/fr/geo/id</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://affilayer.com/fr/geo/in</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://affilayer.com/fr/geo/ke</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://affilayer.com/fr/geo/ma</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://affilayer.com/fr/geo/ng</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://affilayer.com/fr/geo/ph</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://affilayer.com/fr/geo/pk</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://affilayer.com/fr/geo/uk</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://affilayer.com/fr/geo/za</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
 </urlset>

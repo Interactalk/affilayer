@@ -313,6 +313,9 @@ export default function App() {
           <Route path="/pt/blog" element={<Blog />} />
           <Route path="/pt/brand" element={<Brand />} />
           <Route path="/pt/academy" element={<Academy />} />
+          <Route path="/fr/blog" element={<Blog />} />
+          <Route path="/fr/brand" element={<Brand />} />
+          <Route path="/fr/academy" element={<Academy />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/terms" element={<Terms />} />
           <Route path="/privacy" element={<Privacy />} />
@@ -340,6 +343,13 @@ export default function App() {
           <Route path="/pt/how-it-works" element={<HowItWorks />} />
           <Route path="/pt/geo" element={<GeoIndex />} />
           <Route path="/pt/geo/:code" element={<GeoPage />} />
+          {/* Public, French (same components, locale from the URL) */}
+          <Route path="/fr" element={<Home />} />
+          <Route path="/fr/affiliates" element={<AffiliatesPage />} />
+          <Route path="/fr/advertisers" element={<AdvertisersPage />} />
+          <Route path="/fr/how-it-works" element={<HowItWorks />} />
+          <Route path="/fr/geo" element={<GeoIndex />} />
+          <Route path="/fr/geo/:code" element={<GeoPage />} />
           {/* Auth */}
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />

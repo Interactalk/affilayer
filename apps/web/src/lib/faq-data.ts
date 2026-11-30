@@ -191,11 +191,11 @@ export const PAGE_FAQS: Record<'advertisers' | 'affiliates' | 'how', { q: string
   ],
 }
 
-/** Spanish / Portuguese translations of PAGE_FAQS — same questions, same
+/** Spanish / Portuguese / French translations of PAGE_FAQS — same questions, same
  *  order, translated only, nothing added or invented. The same list feeds
  *  the visible section (public.tsx) and the page's FAQPage JSON-LD
  *  (seo.ts), so markup and text cannot drift. */
-export const PAGE_FAQS_LOCALIZED: Record<'es' | 'pt', typeof PAGE_FAQS> = {
+export const PAGE_FAQS_LOCALIZED: Record<'es' | 'pt' | 'fr', typeof PAGE_FAQS> = {
   es: {
     advertisers: [
       { q: '¿Cómo publico una oferta?', a: 'Crea una cuenta de anunciante, completa la incorporación y publica desde tu panel: modelo de pago y acción de conversión, límites, países y dispositivos permitidos, y reglas de tráfico. Las ofertas se activan una vez publicadas.' },
@@ -240,6 +240,29 @@ export const PAGE_FAQS_LOCALIZED: Record<'es' | 'pt', typeof PAGE_FAQS> = {
       { q: 'O que acontece se minha inscrição for recusada?', a: 'A mensagem de decisão na sua página de aprovação diz o que corrigir — geralmente um perfil incompleto, uma fonte de tráfego que não podemos verificar ou uma incompatibilidade com as verticais e GEOs que atendemos. Atualize seu perfil e candidate-se novamente.' },
       { q: 'Quando uma conversão se torna pagável?', a: 'Uma conversão é registrada como pendente, revisada e — se aprovada — lançada no livro-razão de comissões. As comissões aprovadas se tornam pagáveis 30 dias após o fim do mês em que foram aprovadas (Net30 por padrão). Uma vez pagáveis e solicitadas, os pagamentos saem semanalmente, exceto as ofertas de VPN e software, que podem levar até um mês depois de se tornarem pagáveis.' },
       { q: 'Como a AffiLayer rastreia conversões?', a: 'Seu link de rastreamento conta cada clique como seu. Quando um visitante compra ou se registra através dele, a venda se vincula ao seu link e aparece em seus relatórios como pendente, e depois aprovada após a revisão. É contado a partir do seu link, não do navegador do visitante, então um bloqueador de anúncios ou uma aba fechada não pode perdê-la.' },
+    ],
+  },
+  fr: {
+    advertisers: [
+      { q: 'Comment publier une offre ?', a: 'Créez un compte annonceur, terminez l’intégration, puis publiez depuis votre tableau de bord : modèle de paiement et action de conversion, plafonds, pays et appareils autorisés, et règles de trafic. Les offres sont mises en ligne une fois publiées.' },
+      { q: 'Comment approuver des affiliés ?', a: 'Les affiliés postulent à votre offre lorsque l’approbation est requise. Vous examinez chaque candidature — profil, source de trafic, verticale et GEO — puis vous l’approuvez ou la refusez avant qu’ils puissent générer un lien de suivi.' },
+      { q: 'Quels plafonds puis-je définir ?', a: 'Un plafond journalier et un plafond total par offre. Le plafond journalier est réinitialisé chaque jour ; le plafond total est le plafond mensuel — il arrête l’acceptation des clics une fois atteint, et il est réinitialisé au début de chaque mois. Les clics au-delà d’un plafond sont refusés plutôt qu’envoyés là où ils ne peuvent pas convertir.' },
+      { q: 'Comment payer ?', a: 'Vous alimentez d’abord votre compte, puis vous payez uniquement les conversions que vous avez examinées et approuvées. Les commissions approuvées entrent dans le registre et deviennent payables Net30 par défaut ; les paiements aux affiliés sont manuels et approuvés par un administrateur.' },
+      { q: 'Quel trafic puis-je bloquer ?', a: 'Toute source, GEO ou appareil, par offre. Le trafic frauduleux, les robots, les créations trompeuses, les clics forcés, le trafic incité et le trafic de chat sont déjà interdits sur l’ensemble du réseau.' },
+      { q: 'Que dois-je mettre dans le brief d’une offre ?', a: 'Le modèle de paiement et l’action de conversion, le paiement, les plafonds journalier et total, les pays et appareils que vous acceptez, et les règles de trafic. Le brief est le document auquel les deux parties se réfèrent quand une conversion est contestée — rédigez-le complètement et la plupart des litiges n’auront jamais lieu.' },
+    ],
+    affiliates: [
+      { q: 'Comment obtenir un lien de suivi ?', a: 'Créez un compte, terminez l’intégration et attendez l’approbation. Une fois approuvé, parcourez la place de marché, postulez à une offre si nécessaire, et générez un lien de suivi — ou utilisez votre SmartLink pour le trafic mixte.' },
+      { q: 'Que sont les sous-paramètres (sub1–sub5) ?', a: 'Cinq étiquettes que vous joignez à vos propres clics — campagne, placement, création, audience, ou tout ce que vous voulez tester. Elles accompagnent votre clic jusqu’à la vente, pour que vous puissiez voir quels clics ont rapporté.' },
+      { q: 'Offre directe ou SmartLink — lequel d’abord ?', a: 'Un lien direct quand vous savez que l’offre et l’audience correspondent. Un SmartLink quand votre trafic est mixte — plusieurs pays ou appareils — et qu’aucune offre ne convient à tout le monde.' },
+      { q: 'Quand puis-je voir mes statistiques ?', a: 'Les clics apparaissent dans vos rapports au fur et à mesure de leur enregistrement. Les conversions apparaissent comme en attente une fois attribuées, puis passent à approuvées, refusées ou annulées après examen. Les gains ne deviennent payables qu’à partir des conversions approuvées dans le registre des commissions.' },
+      { q: 'Je débute en marketing CPA — par où commencer ?', a: 'Commencez par une offre dans une verticale et un pays que vous comprenez, et une source de trafic que vous pouvez vérifier. Créez un compte, terminez l’intégration, attendez l’approbation, puis générez un lien de suivi — ou utilisez votre SmartLink pour le trafic mixte. Envoyez d’abord un peu de trafic, étiquetez vos clics avec des sous-paramètres, et développez ce qui est approuvé — pas ce qui est cliqué.' },
+    ],
+    how: [
+      { q: 'Combien de temps dure chaque étape ?', a: 'Les étapes 1, 3, 4 et 5 se déroulent pendant que vous utilisez le réseau — inscription, publication ou promotion, clics et attribution. L’étape 2 (approbation) et l’étape 6 (examen et paiement) sont effectuées par notre équipe à la main, donc aucun délai fixe n’est promis ; vous pouvez vérifier votre statut sur la page d’approbation.' },
+      { q: 'Que se passe-t-il si ma candidature est refusée ?', a: 'Le message de décision sur votre page d’approbation indique ce qu’il faut corriger — généralement un profil incomplet, une source de trafic que nous ne pouvons pas vérifier, ou une inadéquation avec les verticales et les GEO que nous servons. Mettez à jour votre profil et postulez à nouveau.' },
+      { q: 'Quand une conversion devient-elle payable ?', a: 'Une conversion est enregistrée comme en attente, examinée et — si elle est approuvée — inscrite dans le registre des commissions. Les commissions approuvées deviennent payables 30 jours après la fin du mois au cours duquel elles ont été approuvées (Net30 par défaut). Une fois payables et demandées, les paiements sont effectués chaque semaine, sauf pour les offres VPN et logiciels, qui peuvent prendre jusqu’à un mois après être devenues payables.' },
+      { q: 'Comment AffiLayer suit-elle les conversions ?', a: 'Votre lien de suivi compte chaque clic comme le vôtre. Quand un visiteur achète ou s’inscrit par son intermédiaire, la vente est liée à votre lien et apparaît dans vos rapports comme en attente, puis approuvée une fois examinée. Elle est comptée à partir de votre lien, et non à partir du navigateur du visiteur, donc un bloqueur de publicité ou un onglet fermé ne peut pas la faire perdre.' },
     ],
   },
 }

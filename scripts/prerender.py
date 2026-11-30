@@ -100,6 +100,14 @@ ROUTES = {
     "/pt/advertisers": ["Para anunciantes", "Seu caminho até o primeiro cliente"],
     "/pt/how-it-works": ["Como funciona", "Criar uma conta"],
     "/pt/geo": ["Rede de afiliados CPA, país por país", "Estados Unidos", "Quais países podem entrar na AffiLayer?"],
+    "/fr/": ["Un réseau CPA mondial", "Transformez", "Parcourir par pays"],
+    "/fr/affiliates": ["Pour les affiliés", "Votre chemin vers votre premier paiement"],
+    "/fr/advertisers": ["Pour les annonceurs", "Votre chemin vers votre premier client"],
+    "/fr/how-it-works": ["Comment fonctionne", "1. Créer un compte"],
+    "/fr/geo": ["Réseau d'affiliation CPA, pays par pays", "États-Unis", "Quels pays peuvent rejoindre AffiLayer ?"],
+    "/fr/blog": ["Notes sur la construction d'un réseau en toute transparence."],
+    "/fr/academy": ["La carte de l'Academy", "Parcours d'apprentissage", "Nos verticales"],
+    "/fr/brand": ["Des livres ouverts, pas de grandes promesses."],
 }
 
 PORT = 4173
@@ -134,13 +142,15 @@ BLOG_ROUTES = parse_blog_posts()
 
 def parse_geo():
     """Geo routes derived from geo-data.ts (single source of truth):
-    code -> (name_en, name_es, name_pt, featured). Featured comes from
+    code -> (name_en, name_es, name_pt, name_fr, featured). Featured comes from
     the FEATURED_CODES list in the same file.
     Markers are the page H1 + first FAQ question, both templated from
     the same data the page renders — a new country needs no edit here.
     Prerender scope (since 21 Nov 2026): only the 12 SEO_GEO_CODES
-    countries, in en + es + pt. All other country pages exist in the
+    countries, in en + es + pt + fr. All other country pages exist in the
     app but are neither prerendered nor in the sitemap.
+    The fr name may be double-quoted (e.g. "Côte d'Ivoire"), so the
+    fr group accepts either quote style.
     """
     import re
 
@@ -153,10 +163,12 @@ def parse_geo():
         nxt = text.find("code: '", m.end())
         chunk = text[start:nxt if nxt != -1 else len(text)]
         names = re.search(
-            r"name: \{ en: '([^']+)', es: '([^']+)', pt: '([^']+)' \}", chunk
+            r"name: \{ en: '([^']+)', es: '([^']+)', pt: '([^']+)', fr: (?:'([^']+)'|\"([^\"]+)\") ?\}", chunk
         )
         if names:
-            countries[m.group(1)] = (*names.groups(), m.group(1) in featured)
+            groups = names.groups()
+            fr = groups[3] if groups[3] is not None else groups[4]
+            countries[m.group(1)] = (groups[0], groups[1], groups[2], fr, m.group(1) in featured)
     return countries
 
 
@@ -170,7 +182,7 @@ def geo_routes():
     _m = _re.search(r"SEO_GEO_CODES: string\[\] = \[(.*?)\]", _text, _re.S)
     seo_codes = set(_re.findall(r"'([a-z]{2})'", _m.group(1))) if _m else set()
     routes = {}
-    for code, (en, es, pt, feat) in parse_geo().items():
+    for code, (en, es, pt, fr, feat) in parse_geo().items():
         if code not in seo_codes:
             continue
         routes[f"/geo/{code}"] = [
@@ -192,6 +204,10 @@ def geo_routes():
         routes[f"/pt/geo/{code}"] = [
             f"Rede de afiliados CPA em {pt}",
             f"Posso entrar na AffiLayer a partir de {pt}?",
+        ]
+        routes[f"/fr/geo/{code}"] = [
+            f"Réseau d'affiliation CPA en {fr}",
+            f"Puis-je rejoindre AffiLayer depuis {fr} ?",
         ]
     return routes
 

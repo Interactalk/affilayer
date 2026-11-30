@@ -1,4 +1,4 @@
-// /brand copy, localised EN/ES/PT. Every claim uses only verified facts:
+// /brand copy, localised EN/ES/PT/FR. Every claim uses only verified facts:
 // no counts, no testimonials, no projections. Press contact is
 // support@affilayer.com — press@affilayer.com does not exist yet.
 // The white-label claim ("Your affiliates never see AffiLayer") is a
@@ -255,4 +255,75 @@ const PT: BrandStrings = {
   pressCta: 'Baixar o kit de imprensa (.zip)',
 }
 
-export const BRAND_STRINGS: Record<Locale, BrandStrings> = { en: EN, es: ES, pt: PT }
+const FR: BrandStrings = {
+  slogan: 'Des livres ouverts, pas de grandes promesses.',
+  sub: 'AffiLayer met en relation des annonceurs qui ont besoin de clients et des affiliés capables de les atteindre. Des offres directes et un seul SmartLink, un suivi complet de l’entonnoir, et chaque commission inscrite dans un registre que vous pouvez auditer.',
+  aboutH: 'Ce que nous sommes',
+  about:
+    'AffiLayer est un réseau mondial d’affiliation CPA exploité par MarketSync Global LLC, une société enregistrée au Nouveau-Mexique, aux États-Unis. Les annonceurs publient des offres avec un paiement et une action de conversion définis ; les affiliés les promeuvent et gagnent une commission sur les conversions attribuées. Le réseau a ouvert le 7 novembre 2026. Le catalogue est ciblé par conception, le moteur de suivi est documenté de bout en bout, et les candidatures et les conversions sont examinées manuellement.',
+  storyH: 'Pourquoi nous existons',
+  story: [
+    'La plupart des réseaux vous demandent de faire confiance à leurs chiffres. Nous avons créé AffiLayer pour que vous puissiez les vérifier.',
+    'AffiLayer a ouvert le 7 novembre 2026 en tant que réseau mondial d’affiliation CPA. Cette page dit exactement ce qui est en ligne — ni plus, ni moins.',
+    'Le catalogue est ciblé par conception : des paiements annoncés, un moteur de suivi que l’équipe documente de bout en bout, et des candidatures et des conversions examinées manuellement. Le catalogue s’élargit offre par offre, selon la même norme.',
+    'Les comptes sont ouverts aux affiliés et aux annonceurs.',
+  ],
+  principlesH: 'Les trois principes',
+  principles: [
+    { t: 'Un suivi que vous pouvez auditer', d: 'Chaque clic est compté comme le vôtre, avec le pays, l’appareil, le référent et les sous-paramètres, et reste lié à sa vente.' },
+    { t: 'Un registre de commissions en ajout uniquement', d: 'Les commissions passent par les états en attente, approuvée, rejetée ou annulée, avec un enregistrement de chaque changement, dans un registre qui ne peut pas être réécrit en silence.' },
+    { t: 'Une approbation des deux côtés', d: 'Les affiliés postulent aux offres, les annonceurs les approuvent, et les conversions sont examinées avant de devenir payables. Personne ne travaille à l’aveugle.' },
+  ],
+  differentH: 'Ce qui nous distingue',
+  different: [
+    { t: 'Registre auditable', d: 'Les chiffres que vous voyez sont ceux du registre. Chaque changement d’état d’une commission est enregistré. Vérifiez-le : dans votre tableau de bord, chaque vente montre le clic qui l’a générée.' },
+    { t: 'SmartLink déterministe', d: 'Un seul lien dirige chaque visiteur vers une offre éligible pour son pays et son appareil, selon des règles déterministes claires. Aucune optimisation par IA, aucune boîte noire, aucun gain garanti — et vous voyez sur quelle offre chaque clic a abouti.' },
+    { t: 'Paiements manuels, approuvés par un administrateur', d: 'Une personne examine les paiements avant que l’argent ne bouge. Net30 par défaut : les commissions approuvées deviennent payables 30 jours après la fin du mois au cours duquel elles ont été approuvées.' },
+  ],
+  notH: 'Ce que nous ne faisons pas',
+  notDo: [
+    'Nous ne générons pas de trafic nous-mêmes, nous n’achetons pas de trafic pour votre compte, et nous ne promettons aucun résultat à l’une ou l’autre des parties.',
+    'Nous ne garantissons aucun gain. La performance dépend de l’offre, de l’audience et du trafic.',
+    'Aucun programme de bonus ou de parrainage au lancement.',
+    'Le trafic de chat et le trafic incité ne sont pas acceptés.',
+  ],
+  identityH: 'Identité visuelle',
+  identity:
+    'La marque est un A majuscule construit à partir de trois couches empilées — les couches du réseau. Or, toujours dans cet ordre de haut en bas : #D97706, #F59E0B, #FBBF24. Le logotype est en Inter ExtraBold. Le site utilise la pile de polices système — aucune police web n’est chargée — les titres sont donc en sans-serif système gras, et le dégradé doré est utilisé avec parcimonie : uniquement pour les mots accentués des titres H1 et les slogans.',
+  lockupsH: 'Déclinaisons du logo',
+  lockups: [
+    'Logotype sombre (logo.svg) sur fonds clairs.',
+    'Logotype clair (logo-light.svg) sur fonds sombres.',
+    'La marque seule (logo-mark.svg) pour les avatars, les favicons et les petites tailles.',
+    'Ne recolorez jamais les bandes, n’ajoutez jamais d’effets, ne placez jamais le logotype sombre sur du bleu marine.',
+    'Espace libre : minimum une « largeur de jambe du A » de chaque côté. Tailles minimales : marque 24 px, logotype complet 120 px de large.',
+  ],
+  colorsH: 'Couleurs',
+  colors: [
+    { name: 'Page', value: '#070D1A' },
+    { name: 'Cartes', value: '#111C30' },
+    { name: 'Bordures', value: '#1E2A3F' },
+    { name: 'Texte atténué', value: '#8A97A8' },
+    { name: 'Or', value: '#D97706 / #F59E0B / #FBBF24' },
+    { name: 'Texte du bouton', value: '#0B1220' },
+  ],
+  doH: 'À faire / À éviter',
+  dos: ['Utilisez la marque sur bleu marine.', 'Conservez l’ordre des bandes.', 'Liez le logo à affilayer.com.'],
+  donts: ['Ne déformez pas, ne recolorez pas et ne contournez pas la marque.', 'Ne placez pas le logotype clair sur un fond clair.', 'N’ajoutez pas de slogan au logo.', 'N’utilisez pas l’image OG comme logo.'],
+  factsH: 'Faits',
+  facts: [
+    'Exploité par MarketSync Global LLC, Nouveau-Mexique, États-Unis',
+    'Ouvert le 7 novembre 2026',
+    'Contact : support@affilayer.com · Partenariats : partner@affilayer.com',
+    'Modèles de paiement : CPA, CPL, CPS, CPC',
+    'Verticales : Dating, Finance, Sweepstakes, Surveys, VPN, Entertainment',
+    'Langues : EN / ES / PT / FR (tableaux de bord en anglais)',
+    'Pages par pays : US, UK, CA, AU, DE, FR, BR, IN, ES, MX, AR',
+    'Catalogue d’offres : petit et en croissance, offre par offre',
+  ],
+  pressH: 'Kit de presse',
+  press: 'Logos, texte standard et règles de marque — téléchargez le kit de presse. Pour les demandes de presse, écrivez à support@affilayer.com avec l’objet « Press ». Pour les questions de suivi, incluez votre lien de suivi.',
+  pressCta: 'Télécharger le kit de presse (.zip)',
+}
+
+export const BRAND_STRINGS: Record<Locale, BrandStrings> = { en: EN, es: ES, pt: PT, fr: FR }
