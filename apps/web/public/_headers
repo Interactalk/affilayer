@@ -11,7 +11,11 @@
 #   not blocked by script-src. Exception: https://static.cloudflareinsights.com
 #   is allowed for the Cloudflare Web Analytics beacon (Q8, 10 Nov 2026 —
 #   free, cookieless; the beacon loads only when VITE_CF_WEB_ANALYTICS_TOKEN
-#   is set at build time, see src/main.tsx).
+#   is set at build time, see src/main.tsx). PostHog (30 Nov 2026) also
+#   needs https://us-assets.i.posthog.com in script-src: the library lazy-loads
+#   its surveys script from there, and without it the browser blocks the load
+#   with a CSP error on every page (events still flow — capture is connect-src —
+#   but the console error stays). Same host as the PostHog connect-src entry.
 # - style-src 'self' 'unsafe-inline': REQUIRED. index.html carries an inline
 #   <style> block (boot-loader keyframes), a <noscript><style> block, and
 #   inline style="" attributes in the boot loader; React also renders inline
@@ -24,8 +28,11 @@
 #   (payments.ts fetches go.affilayer.com). Cloudflare Web Analytics
 #   (beacon.min.js, loaded only when VITE_CF_WEB_ANALYTICS_TOKEN is set —
 #   see src/main.tsx) posts to cloudflareinsights.com; its script comes
-#   from static.cloudflareinsights.com (see script-src below). No fonts,
-#   analytics, or other third-party origins exist in the app. Tracking
+#   from static.cloudflareinsights.com (see script-src below). PostHog
+#   (analytics.ts, VITE_POSTHOG_KEY; project 777677) needs both hosts:
+#   us.i.posthog.com for capture/flags and us-assets.i.posthog.com for
+#   remote config — without them the browser's CSP blocks every PostHog
+#   request and zero events land (diagnosed 30 Nov 2026). Tracking
 #   links (/c/, /s/) are top-level navigations, not fetches, so they need
 #   no connect-src entry.
 # - img-src 'self' data:: only same-origin images are rendered (logo-mark.svg,
@@ -49,7 +56,7 @@
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   X-Frame-Options: SAMEORIGIN
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://cpaxrqwqyjutrscqvqjp.supabase.co wss://cpaxrqwqyjutrscqvqjp.supabase.co https://go.affilayer.com https://static.cloudflareinsights.com https://cloudflareinsights.com; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com https://us-assets.i.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://cpaxrqwqyjutrscqvqjp.supabase.co wss://cpaxrqwqyjutrscqvqjp.supabase.co https://go.affilayer.com https://static.cloudflareinsights.com https://cloudflareinsights.com https://us.i.posthog.com https://us-assets.i.posthog.com; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
 
 # Audit FM3 (29 Nov 2026): Vite's /assets/* files carry a content hash in
 # the name, so they never change — cache them for a year. Pages' default
