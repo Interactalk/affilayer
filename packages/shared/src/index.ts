@@ -463,20 +463,45 @@ export function isOfferEligible(offer: Offer, ctx: EligibilityContext): boolean 
 }
 
 /**
- * Deterministic SmartLink ranking: eligible offers sorted by payout
- * desc, then id asc. The Worker walks this list so a cap-rejected
- * pick falls through to the next offer (H-06) instead of 409ing
- * the visitor.
+ * Effective commission per conversion, the SmartLink ranking signal.
+ * Flat models (CPA/CPL/CPC) pay `payout` as-is. CPS pays
+ * payout * rateBps / 10000 when a sale value is recorded. CPS rows
+ * with payout 0 — the gambling offers, whose sale value is unknown —
+ * have no commission to compute, so the rate itself is the signal:
+ * otherwise every payout-0 CPS offer ties at 0 and the id tiebreak
+ * picks the same offer every time (the gambling smartlink sent every
+ * BD click to Nagad88 while JeetBuzz, at 4500 bps, never got traffic).
+ * Ranking by raw rateBps alone would be wrong the other way: a 10%
+ * CPS on a $12 sale ($1.20) must not outrank a flat $45 CPA.
+ */
+function rankValue(o: Offer): number {
+  if (o.payoutModel === 'CPS' && o.rateBps != null && o.rateBps > 0) {
+    return o.payout > 0 ? (o.payout * o.rateBps) / 10000 : o.rateBps;
+  }
+  return o.payoutModel === 'CPS' ? 0 : o.payout;
+}
+
+/**
+ * Deterministic SmartLink ranking: eligible offers sorted by effective
+ * commission desc, then payout desc, then id asc. The Worker walks
+ * this list so a cap-rejected pick falls through to the next offer
+ * (H-06) instead of 409ing the visitor.
  */
 export function smartlinkRank(offers: Offer[], ctx: EligibilityContext): Offer[] {
   const eligible = offers.filter((o) => isOfferEligible(o, ctx));
-  eligible.sort((a, b) => (b.payout - a.payout) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  eligible.sort(
+    (a, b) =>
+      rankValue(b) - rankValue(a) ||
+      (b.payout - a.payout) ||
+      (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  );
   return eligible;
 }
 
 /**
- * Deterministic SmartLink pick: eligible offers sorted by payout desc,
- * then id asc; pick the first. Returns null when nothing is eligible.
+ * Deterministic SmartLink pick: first of smartlinkRank (effective
+ * commission desc, then payout desc, then id asc). Returns null when
+ * nothing is eligible.
  */
 export function smartlinkPick(offers: Offer[], ctx: EligibilityContext): Offer | null {
   const ranked = smartlinkRank(offers, ctx);

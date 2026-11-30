@@ -147,6 +147,41 @@ describe('smartlinkRank', () => {
     expect(smartlinkRank(offers, {}).map((o) => o.id)).toEqual(['offer-b', 'offer-c', 'offer-a']);
     expect(smartlinkPick(offers, {})?.id).toBe(smartlinkRank(offers, {})[0]?.id);
   });
+  it('a flat $45 CPA outranks a 10% CPS on a $12 sale (demo offers)', () => {
+    // Ranking by raw rateBps alone would pick the CPS offer ($1.20
+    // commission) over the $45 CPA — the Worker smoke tests pin the
+    // demo smartlink to demo-offer-1.
+    const offers = [
+      baseOffer({ id: 'demo-offer-2', payoutModel: 'CPS', payout: 12, rateBps: 1000 }),
+      baseOffer({ id: 'demo-offer-1', payoutModel: 'CPA', payout: 45 }),
+    ];
+    expect(smartlinkPick(offers, {})?.id).toBe('demo-offer-1');
+    expect(smartlinkRank(offers, {}).map((o) => o.id)).toEqual(['demo-offer-1', 'demo-offer-2']);
+  });
+  it('ranks CPS offers by rateBps first — the 8 live gambling offers all carry payout 0', () => {
+    // Live DB rows (30 Nov 2026): payout 0.00 for all 8; Nagad88 has the
+    // lowest UUID, so the old payout-only sort sent it EVERY BD click.
+    const gambling = [
+      baseOffer({ id: '1db19b1f-nagad88', name: 'Nagad88', payoutModel: 'CPS', payout: 0, rateBps: 3600, countries: ['BD', 'IN', 'PK', 'NP'], devices: ['mobile', 'desktop'] }),
+      baseOffer({ id: 'aaaaaaaa-jeetbuzz', name: 'JeetBuzz', payoutModel: 'CPS', payout: 0, rateBps: 4500, countries: ['BD', 'IN', 'PK', 'NP'], devices: ['mobile', 'desktop'] }),
+      baseOffer({ id: 'bbbbbbbb-jeetbangla', name: 'JeetBangla', payoutModel: 'CPS', payout: 0, rateBps: 4050, countries: ['BD', 'IN', 'PK', 'NP'], devices: ['mobile', 'desktop'] }),
+      baseOffer({ id: 'cccccccc-bajilive', name: 'Baji Live', payoutModel: 'CPS', payout: 0, rateBps: 3600, countries: ['BD', 'IN', 'PK', 'NP'], devices: ['mobile', 'desktop'] }),
+      baseOffer({ id: 'dddddddd-six6s', name: 'Six6s', payoutModel: 'CPS', payout: 0, rateBps: 3600, countries: ['BD', 'IN', 'PK', 'NP'], devices: ['mobile', 'desktop'] }),
+      baseOffer({ id: 'eeeeeeee-heybaji', name: 'HeyBaji', payoutModel: 'CPS', payout: 0, rateBps: 3600, countries: ['BD', 'IN', 'PK', 'NP'], devices: ['mobile', 'desktop'] }),
+      baseOffer({ id: 'ffffffff-krikya', name: 'Krikya', payoutModel: 'CPS', payout: 0, rateBps: 2700, countries: ['BD', 'IN', 'PK', 'NP'], devices: ['mobile', 'desktop'] }),
+      baseOffer({ id: '00000000-bigtaka', name: 'BigTaka', payoutModel: 'CPS', payout: 0, rateBps: 2250, countries: ['BD', 'IN', 'PK', 'NP'], devices: ['mobile', 'desktop'] }),
+    ];
+    const ranked = smartlinkRank(gambling, { country: 'BD', device: 'desktop' });
+    expect(ranked.map((o) => o.name)).toEqual([
+      'JeetBuzz', 'JeetBangla', 'Nagad88', 'Baji Live', 'Six6s', 'HeyBaji', 'Krikya', 'BigTaka',
+    ]);
+    expect(smartlinkPick(gambling, { country: 'BD', device: 'desktop' })?.name).toBe('JeetBuzz');
+    // Same order for a mobile BD click, and for the other GEO countries.
+    expect(smartlinkPick(gambling, { country: 'BD', device: 'mobile' })?.name).toBe('JeetBuzz');
+    expect(smartlinkPick(gambling, { country: 'IN', device: 'desktop' })?.name).toBe('JeetBuzz');
+    expect(smartlinkPick(gambling, { country: 'PK', device: 'desktop' })?.name).toBe('JeetBuzz');
+    expect(smartlinkPick(gambling, { country: 'NP', device: 'desktop' })?.name).toBe('JeetBuzz');
+  });
   it('returns [] when nothing is eligible', () => {
     expect(smartlinkRank([baseOffer({ status: 'paused' })], {})).toEqual([]);
     expect(smartlinkRank([], {})).toEqual([]);
