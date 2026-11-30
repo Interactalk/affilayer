@@ -327,7 +327,7 @@ export function Onboarding() {
     <PublicLayout>
       <div className="mx-auto max-w-lg rounded-xl bg-white p-6 text-slate-900">
         <h1 className="text-xl font-bold">Onboarding</h1>
-        <p className="mt-1 text-sm text-slate-500">{isMember ? `Tell us about your profile. You're on ${user?.teamContext?.parentEmail}'s team — you can run offers through the team right now, with no approval wait. This helps your team head see how you promote.` : 'Tell us about your profile. We check every application once your email is confirmed — clean applications are approved automatically, and anything flagged is reviewed by a person before you can run offers.'}</p>
+        <p className="mt-1 text-sm text-slate-500">{isMember ? `Tell us about your profile. You're on ${user?.teamContext?.parentEmail}'s team — you can run offers through the team right now, with no approval wait. This helps your team head see how you promote.` : 'Tell us about your profile. We check every application once your email is confirmed — a person reviews every application, and nothing is approved automatically. You can run offers once your application is approved.'}</p>
         <form onSubmit={submit} className="mt-4 space-y-3">
           <p className="text-xs text-slate-500">Fields marked <span className="text-red-500">*</span> are required.</p>
           <div><label className={labelCls} htmlFor="onb-full-name">Full name<span className="text-red-500"> *</span></label><input id="onb-full-name" className={inputCls} required value={form.fullName} onChange={set('fullName')} /></div>
@@ -367,7 +367,7 @@ export function Onboarding() {
               {filteredCountries.map((c) => (
                 <label key={c.code} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-50">
                   <input type="checkbox" checked={geoPicked.includes(c.code)} onChange={() => toggleInList('geo', c.code)} />
-                  <span>{c.name.en} <span className="text-slate-400">({c.code})</span></span>
+                  <span>{c.name.en}{' '}<span className="text-slate-400">({c.code})</span></span>
                 </label>
               ))}
               {filteredCountries.length === 0 && <p className="px-2 py-1 text-sm text-slate-500">No countries match that search.</p>}

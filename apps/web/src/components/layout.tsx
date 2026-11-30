@@ -249,7 +249,11 @@ export function PublicLayout({ children }: { children: ReactNode }) {
           <div>
             <Logo />
             <p className="mt-3">{t('footer.tagline')}</p>
-            <Link to="/register" className="pill-btn mt-4">{t('footer.join')}</Link>
+            {user ? (
+              <Link to="/app" className="pill-btn mt-4">{t('nav.dashboard')}</Link>
+            ) : (
+              <Link to="/register" className="pill-btn mt-4">{t('footer.join')}</Link>
+            )}
             {/* Audit FH1 (29 Nov 2026): the footer no longer offers the
                 debug-signed sideload APK. Re-add a link only for a
                 release-signed build (Play Store, or a published cert
@@ -284,7 +288,11 @@ export function PublicLayout({ children }: { children: ReactNode }) {
               <li><Link to={localizePath('/affiliates', locale)} className="footer-link">{t('nav.affiliates')}</Link></li>
               <li><Link to={localizePath('/advertisers', locale)} className="footer-link">{t('nav.advertisers')}</Link></li>
               <li><Link to={localizePath('/how-it-works', locale)} className="footer-link">{t('nav.how')}</Link></li>
-              <li><Link to="/login" className="footer-link">{t('nav.login')}</Link></li>
+              {user ? (
+                <li><Link to="/app" className="footer-link">{t('nav.dashboard')}</Link></li>
+              ) : (
+                <li><Link to="/login" className="footer-link">{t('nav.login')}</Link></li>
+              )}
             </ul>
           </div>
           <div>
@@ -444,7 +452,7 @@ export function TopBarBalance() {
   return (
     <Link to="/app/affiliate/earnings" className="flex items-center gap-1.5 rounded-full bg-slate-800 px-3 py-1.5 text-sm font-semibold text-white hover:bg-slate-700" title="Your approved balance — see your earnings">
       <Icon name="wallet" className="h-4 w-4 text-amber-400" />
-      Balance: {balance === null ? '…' : `$${balance.toFixed(2)}`}
+      Balance: {balance === null ? 'Loading…' : `$${balance.toFixed(2)}`}
     </Link>
   )
 }

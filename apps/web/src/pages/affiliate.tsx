@@ -589,7 +589,10 @@ export function AffiliateGuide() {
             <div className="flex gap-4">
               <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-base font-bold ${isDone ? 'bg-green-600 text-white' : 'bg-gradient-to-br from-amber-600 via-amber-500 to-amber-400 text-[#0B1220]'}`}>{isDone ? '✓' : i + 1}</span>
               <div className="min-w-0 flex-1">
-                <h3 className="text-base font-bold text-slate-900">{s.title}{isDone ? <span className="ml-2 text-sm font-semibold text-green-700">Done</span> : null}</h3>
+                <div className="flex items-baseline gap-2">
+                  <h3 className="text-base font-bold text-slate-900">{s.title}</h3>
+                  {isDone ? <span className="text-sm font-semibold text-green-700">Done</span> : null}
+                </div>
                 <p className="mt-1 text-sm leading-relaxed text-slate-600">{isMember && s.memberText ? s.memberText : s.text}</p>
                 <Link to={s.to} className={`${btnCls} mt-3 inline-block`}>{s.link} →</Link>
               </div>
