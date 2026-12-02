@@ -29,6 +29,29 @@ function inRange(iso: string, f: ReportFilters): boolean {
 }
 
 type Row = Record<string, unknown>
+
+/** In-flight request dedupe (2 Dec 2026 bug-walk): the dashboard home,
+ *  the top-bar balance and getStats() all mount together and each asked
+ *  for the same broad reads (offers / conversions / ledger / clicks),
+ *  so one page load fired each query 3–4 times. Concurrent identical
+ *  reads now share one promise; the entry is dropped when it settles,
+ *  so nothing is cached past the load and no screen can go stale. */
+const inFlightReads = new Map<string, Promise<unknown>>()
+function dedupeRead<T>(key: string, run: () => Promise<T>): Promise<T> {
+  const existing = inFlightReads.get(key) as Promise<T> | undefined
+  if (existing) return existing
+  const promise = run().finally(() => {
+    if (inFlightReads.get(key) === promise) inFlightReads.delete(key)
+  })
+  inFlightReads.set(key, promise)
+  return promise
+}
+function filterKey(f: ReportFilters): string {
+  // source / affiliateCode do not change these queries (RLS scopes the
+  // rows), so they are not part of the key — getStats({affiliateCode})
+  // and a plain getConversions() are the same read.
+  return JSON.stringify([f.from ?? '', f.to ?? '', f.offerId ?? '', f.country ?? '', f.device ?? ''])
+}
 const str = (r: Row, k: string): string | undefined => (typeof r[k] === 'string' ? (r[k] as string) : undefined)
 const num = (r: Row, k: string): number | undefined => (typeof r[k] === 'number' ? (r[k] as number) : undefined)
 const arr = (r: Row, k: string): string[] | undefined => (Array.isArray(r[k]) ? (r[k] as string[]) : undefined)
@@ -209,7 +232,11 @@ function asLoadError(error: { message?: string; code?: string } | null, what: st
 }
 
 /** Every offer the caller can read (RLS decides which), all pages. Throws LoadError. */
-export async function loadOffers(): Promise<Offer[]> {
+export function loadOffers(): Promise<Offer[]> {
+  return dedupeRead('offers', loadOffersOnce)
+}
+
+async function loadOffersOnce(): Promise<Offer[]> {
   if (!isSupabaseConfigured || !supabase) return []
   const rows: Row[] = []
   for (let page = 0; page < OFFERS_MAX_PAGES; page++) {
@@ -364,7 +391,11 @@ export async function getCampaigns(): Promise<Campaign[]> {
   return (data as Row[]).map(mapCampaign)
 }
 
-export async function getClicks(filters: ReportFilters = {}): Promise<Click[]> {
+export function getClicks(filters: ReportFilters = {}): Promise<Click[]> {
+  return dedupeRead(`clicks:${filterKey(filters)}`, () => getClicksOnce(filters))
+}
+
+async function getClicksOnce(filters: ReportFilters = {}): Promise<Click[]> {
   if (!isSupabaseConfigured || !supabase) return []
   let q = supabase.from('clicks').select('*').order('created_at', { ascending: false }).limit(500)
   if (filters.offerId) q = q.eq('offer_id', filters.offerId)
@@ -375,7 +406,11 @@ export async function getClicks(filters: ReportFilters = {}): Promise<Click[]> {
   return (data as Row[]).map(mapClick).filter((c) => inRange(c.createdAt, filters))
 }
 
-export async function getConversions(filters: ReportFilters = {}): Promise<Conversion[]> {
+export function getConversions(filters: ReportFilters = {}): Promise<Conversion[]> {
+  return dedupeRead(`conversions:${filterKey(filters)}`, () => getConversionsOnce(filters))
+}
+
+async function getConversionsOnce(filters: ReportFilters = {}): Promise<Conversion[]> {
   if (!isSupabaseConfigured || !supabase) return []
   let q = supabase.from('conversions').select('*').order('created_at', { ascending: false }).limit(500)
   if (filters.offerId) q = q.eq('offer_id', filters.offerId)
@@ -411,7 +446,11 @@ export function mapLedgerEntry(r: Row): CommissionLedgerEntry {
 /** Commission ledger rows. RLS scopes the rows to the caller's own /
  *  org / admin rows; a select error yields [] and the caller falls
  *  back, so stats never break on a ledger read failure. */
-export async function getLedgerEntries(filters: ReportFilters = {}): Promise<CommissionLedgerEntry[]> {
+export function getLedgerEntries(filters: ReportFilters = {}): Promise<CommissionLedgerEntry[]> {
+  return dedupeRead(`ledger:${filterKey(filters)}`, () => getLedgerEntriesOnce(filters))
+}
+
+async function getLedgerEntriesOnce(filters: ReportFilters = {}): Promise<CommissionLedgerEntry[]> {
   if (!isSupabaseConfigured || !supabase) return []
   let q = supabase.from('commission_ledger').select('*').order('created_at', { ascending: false }).limit(500)
   if (filters.offerId) q = q.eq('offer_id', filters.offerId)
@@ -972,7 +1011,11 @@ function mapSupportMessage(r: Row): SupportMessage {
 /** Live support availability (New-System Phase 1, 1.1): the single
  *  admin-controlled flag in support_settings (migration 034).
  *  Default false — no row / no read means offline, never online. */
-export async function getSupportAvailability(): Promise<boolean> {
+export function getSupportAvailability(): Promise<boolean> {
+  return dedupeRead('support-availability', getSupportAvailabilityOnce)
+}
+
+async function getSupportAvailabilityOnce(): Promise<boolean> {
   if (!isSupabaseConfigured || !supabase) return false
   const { data, error } = await supabase.from('support_settings').select('is_available').eq('id', 1).maybeSingle()
   if (error || !data) return false
