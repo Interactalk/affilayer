@@ -45,14 +45,14 @@
  *   - Guides = ALL published posts in blog-data.ts (24 Guides + 7
  *     AdTech Insights + 3 Launch Notes = 34, == RSS item count).
  */
-export const STATS_PULLED_AT = '29 November 2026'
+export const STATS_PULLED_AT = '3 December 2026'
 
 /** Offer counts — the ONE place they live (audit FM5, 29 Nov 2026: the
  *  homepage, /offers and the dashboard disagreed). `publicCatalogue` is
  *  active offers minus Adult / Dating / Gambling (in-app only);
  *  `network` is every active offer. Re-pull both with the other stats
  *  and every page that quotes a count follows. */
-export const OFFER_COUNTS = { network: 137, publicCatalogue: 117 } as const
+export const OFFER_COUNTS = { network: 138, publicCatalogue: 117 } as const
 
 export interface NetworkStat {
   value: string
@@ -68,7 +68,7 @@ export const NETWORK_STATS: NetworkStat[] = [
   { value: '195', label: 'Countries live', sub: 'a country page with local facts and join steps for each', icon: 'compass' },
   { value: String(OFFER_COUNTS.publicCatalogue), label: 'Offers live', sub: 'in the public catalogue right now', icon: 'tag' },
   { value: '34', label: 'Guides published', sub: 'guides, launch notes and insights on the site', icon: 'file' },
-  { value: '94', label: 'Clicks tracked', sub: 'written to the ledger since launch', icon: 'chart', public: false },
+  { value: '199', label: 'Clicks tracked', sub: 'written to the ledger since launch', icon: 'chart', public: false },
   { value: '15', label: 'Conversions recorded', sub: 'each one a ledger row — never edited, never deleted', icon: 'check', public: false },
 ]
 
