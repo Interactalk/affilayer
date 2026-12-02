@@ -930,16 +930,29 @@ export function AffiliateOffers() {
   const live = canRunLive(user)
   const collections = promoCollections(offers, clickCounts)
   const activeCollection = collections.find((c) => c.id === searchParams.get('collection'))
-  const filtered = offers.filter((o) => (!q || o.name.toLowerCase().includes(q.toLowerCase())) && (!category || offerCategory(o).id === category))
-  const active = filtered.filter((o) => o.status === 'active' && (!activeCollection || activeCollection.offerIds.includes(o.id)))
-  /** Category tabs, from live offers only: each tab is a category with
-   *  at least one live offer, with its live count. Counts are computed
-   *  before the search/category filter, so switching tabs never moves
-   *  the numbers. No tab, no card, for a category with nothing live. */
-  const liveOffers = offers.filter((o) => o.status === 'active')
+  /** Offers page sections (Sojib, 2 Dec 2026): four blocks on one
+   *  page — Smartlink, Gambling, Adult, Other. Every live offer sits
+   *  in exactly one section: the Dating Smartlink row belongs to
+   *  Smartlink only, Gambling and Adult by category, and everything
+   *  else in Other, where the category chips still filter. Search
+   *  and the collection filter apply across all sections; a section
+   *  with nothing matching hides. Adult and Gambling stay in-app
+   *  only — this is the signed-in dashboard. */
+  const matchesSearch = (o: Offer) => !q || o.name.toLowerCase().includes(q.toLowerCase())
+  const sectionBase = offers.filter((o) => o.status === 'active' && matchesSearch(o) && (!activeCollection || activeCollection.offerIds.includes(o.id)))
+  const smartlinkOffers = sectionBase.filter(isSmartlink)
+  const gamblingOffers = sectionBase.filter((o) => !isSmartlink(o) && offerCategory(o).id === 'gambling')
+  const adultOffers = sectionBase.filter((o) => !isSmartlink(o) && offerCategory(o).id === 'adult')
+  const otherOffersAll = sectionBase.filter((o) => !isSmartlink(o) && offerCategory(o).id !== 'gambling' && offerCategory(o).id !== 'adult')
+  const otherOffers = otherOffersAll.filter((o) => !category || offerCategory(o).id === category)
+  /** Category chips inside the Other section, from live Other offers
+   *  only: each chip is a category with at least one live offer,
+   *  with its live count. Counts are computed before the search
+   *  filter, so searching never moves the numbers. */
+  const liveOtherOffers = offers.filter((o) => o.status === 'active' && !isSmartlink(o) && offerCategory(o).id !== 'gambling' && offerCategory(o).id !== 'adult')
   const categories = useMemo(() => {
     const counts = new Map<string, number>()
-    liveOffers.forEach((o) => {
+    liveOtherOffers.forEach((o) => {
       const id = offerCategory(o).id
       counts.set(id, (counts.get(id) ?? 0) + 1)
     })
@@ -1028,21 +1041,157 @@ export function AffiliateOffers() {
       </span>
     )
   }
+  /** One section's offers, in the chosen view. Same card and list
+   *  row as before the section split — only the grouping changed. */
+  const renderOffers = (list: Offer[]) => view === 'list' ? (
+    <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-sm">
+      <thead><tr className="text-left text-slate-500"><th className="py-2">Offer</th><th>Payout</th><th>GEO</th><th>Devices</th><th>Status</th><th /></tr></thead>
+      <tbody>{list.map((o) => (
+        <tr key={o.id} className="border-t border-slate-100 align-top">
+          <td className="py-2 pr-2">
+            <Link to={`/app/affiliate/offers/${o.id}`} className="font-semibold text-slate-900 hover:text-amber-700">{o.name}</Link>
+            <span className="block text-xs text-slate-500">{offerCategory(o).label} · {offerTargeting(o)}</span>
+          </td>
+          <td className="py-2 pr-2">
+            <span className="font-semibold text-slate-900">{offerHeadline(o)}</span>
+            <span className="block text-xs text-slate-500">{offerPayoutPlain(o)}</span>
+          </td>
+          <td className="py-2 pr-2">{geoChips(o)}</td>
+          <td className="py-2 pr-2">{deviceChips(o)}</td>
+          <td className="py-2 pr-2"><OfferStatusBadge offer={o} application={appFor(o.id)} /></td>
+          <td className="whitespace-nowrap py-2 text-right">{offerActions(o)}</td>
+        </tr>
+      ))}</tbody>
+    </table></div>
+  ) : (
+    <div className="grid gap-4 sm:grid-cols-2">
+      {list.map((o) => (
+        <div key={o.id} className="flex flex-col rounded-xl border border-slate-200 bg-white p-4">
+          <div className="flex items-start gap-3">
+            <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${offerCategory(o).gradient} text-white`}>
+              <Icon name={offerCategory(o).icon} className="h-6 w-6" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-base font-semibold break-words text-slate-900">{o.name}</span>
+              <span className="mt-0.5 block text-xs text-slate-500">{offerCategory(o).label} · {countriesText(o)}</span>
+            </span>
+          </div>
+          <div className="mt-2"><OfferStatusBadge offer={o} application={appFor(o.id)} /></div>
+          <dl className="mt-3 space-y-1.5 text-sm">
+            <div className="flex items-baseline justify-between gap-2 border-b border-slate-100 pb-1.5">
+              <dt className="shrink-0 text-slate-500">Payout</dt>
+              <dd className="text-right font-semibold text-slate-900">{offerPayoutPlain(o)}</dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-2 border-b border-slate-100 pb-1.5">
+              <dt className="shrink-0 text-slate-500">Country</dt>
+              <dd className="text-right">{geoChips(o)}</dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-2 border-b border-slate-100 pb-1.5">
+              <dt className="shrink-0 text-slate-500">Price model</dt>
+              <dd className="font-semibold text-slate-900">{o.payoutModel}</dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-2 border-b border-slate-100 pb-1.5">
+              <dt className="shrink-0 text-slate-500">Type</dt>
+              <dd className="text-right text-slate-700">{offerCategory(o).label}</dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-2 border-b border-slate-100 pb-1.5">
+              <dt className="shrink-0 text-slate-500">Daily cap</dt>
+              <dd className="font-semibold text-slate-900">{o.capDaily != null ? `${o.capDaily} / day` : '—'}</dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-2">
+              <dt className="shrink-0 text-slate-500">Conversion rate</dt>
+              <dd className="font-semibold text-slate-900" title="Approved results ÷ real visits on AffiLayer">{conversionRateText(o)}</dd>
+            </div>
+          </dl>
+          {isSmartlink(o) && (
+            <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{SMARTLINK_LINE}</p>
+          )}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Link to={`/app/affiliate/offers/${o.id}`} className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700">View</Link>
+            {offerActions(o)}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+  // The Gambling Smartlink card sits in the Smartlink section. It
+  // follows the search like any offer and hides under a collection
+  // filter, since it is not itself a collection offer.
+  const showGamblingSmartlink = gamblingActive.length > 0 && gamblingCode !== '' && !activeCollection && (!q || 'gambling smartlink'.includes(q.toLowerCase()))
+  const smartlinkCount = smartlinkOffers.length + (showGamblingSmartlink ? 1 : 0)
+  const anySection = smartlinkCount > 0 || gamblingOffers.length > 0 || adultOffers.length > 0 || otherOffersAll.length > 0
   return (
     <div className="space-y-4">
-      {gamblingActive.length > 0 && gamblingCode && (
-        <Card title="Gambling Smartlink">
-          <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{GAMBLING_SMARTLINK_LINE}</p>
-          <p className="mt-2 text-sm text-slate-600">You earn 22.5%–45% of net revenue, depending on the brand. Paid in USDT (TRC20) once your approved balance reaches $50, Net-30. Gambling payouts can take up to a month after they become payable.</p>
-          {live ? (
-            <>
-              <p className="mt-3 break-all rounded-lg bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900">{smartLink(gamblingCode, GAMBLING_SMARTLINK_CODE)}</p>
-              <CopyButton text={smartLink(gamblingCode, GAMBLING_SMARTLINK_CODE)} label="Copy smartlink" className="mt-3" />
-            </>
-          ) : (
-            <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Your account is not approved yet, so this link is hidden — a live link cannot run until activation is complete. <Link to="/pending" className="font-semibold underline">Check approval status →</Link></p>
+      <div className="flex flex-wrap items-center gap-2">
+        <input className={`${inputCls} min-w-0 flex-1`} placeholder="Search offers…" aria-label="Search offers" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="ml-auto flex shrink-0 rounded-lg border border-slate-300 p-0.5" role="group" aria-label="Offers view">
+          <button type="button" onClick={() => setOffersView('cards')} aria-pressed={view === 'cards'} className={`rounded-md px-3 py-1.5 text-sm font-semibold ${view === 'cards' ? 'bg-slate-900 text-white' : 'text-slate-700'}`}>Cards</button>
+          <button type="button" onClick={() => setOffersView('list')} aria-pressed={view === 'list'} className={`rounded-md px-3 py-1.5 text-sm font-semibold ${view === 'list' ? 'bg-slate-900 text-white' : 'text-slate-700'}`}>List</button>
+        </div>
+      </div>
+      {activeCollection && (
+        <p className="text-sm text-slate-600">
+          Showing: <span className="font-semibold text-slate-900">{activeCollection.title}</span>{' '}
+          <button type="button" className="font-semibold text-amber-700" onClick={() => setSearchParams({})}>Clear filter ×</button>
+        </p>
+      )}
+      {requestError && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{requestError}</p>}
+      {offersError && <LoadErrorNotice error={offersError} onRetry={reloadOffers} />}
+      {loading ? <p className="py-2 text-sm text-slate-500">Loading offers…</p>
+      : offersError && offers.length === 0 ? null
+      : !anySection ? <Empty text="No offers match your filters. Clear the search or pick a different category." />
+      : (
+        <>
+          {smartlinkCount > 0 && (
+            <Card title={`Smartlink · ${smartlinkCount}`}>
+              {showGamblingSmartlink && (
+                <div className={`rounded-xl border border-slate-200 bg-white p-4 ${smartlinkOffers.length > 0 ? 'mb-4' : ''}`}>
+                  <p className="text-base font-semibold text-slate-900">Gambling Smartlink</p>
+                  <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{GAMBLING_SMARTLINK_LINE}</p>
+                  <p className="mt-2 text-sm text-slate-600">You earn 22.5%–45% of net revenue, depending on the brand. Paid in USDT (TRC20) once your approved balance reaches $50, Net-30. Gambling payouts can take up to a month after they become payable.</p>
+                  {live ? (
+                    <>
+                      <p className="mt-3 break-all rounded-lg bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900">{smartLink(gamblingCode, GAMBLING_SMARTLINK_CODE)}</p>
+                      <CopyButton text={smartLink(gamblingCode, GAMBLING_SMARTLINK_CODE)} label="Copy smartlink" className="mt-3" />
+                    </>
+                  ) : (
+                    <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Your account is not approved yet, so this link is hidden — a live link cannot run until activation is complete. <Link to="/pending" className="font-semibold underline">Check approval status →</Link></p>
+                  )}
+                </div>
+              )}
+              {smartlinkOffers.length > 0 && renderOffers(smartlinkOffers)}
+            </Card>
           )}
-        </Card>
+          {gamblingOffers.length > 0 && (
+            <Card title={`Gambling · ${gamblingOffers.length}`}>{renderOffers(gamblingOffers)}</Card>
+          )}
+          {adultOffers.length > 0 && (
+            <Card title={`Adult · ${adultOffers.length}`}>{renderOffers(adultOffers)}</Card>
+          )}
+          {otherOffersAll.length > 0 && (
+            <Card title={`Other · ${otherOffersAll.length}`}>
+              {/* Category chips filter within Other only. The row
+                  scrolls sideways on phones (390px) instead of
+                  wrapping or clipping; "All other" is first. */}
+              <div className="mb-4 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Other offer categories">
+                <button type="button" role="tab" aria-selected={category === ''} onClick={() => setCategory('')} className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-sm font-semibold ${category === '' ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 bg-white text-slate-700'}`}>
+                  <span className="flex h-5 w-5 items-center justify-center rounded-md bg-gradient-to-br from-[#1e1b4b] to-[#294ffc] text-white"><Icon name="grid" className="h-3.5 w-3.5" /></span>
+                  All other · {liveOtherOffers.length}
+                </button>
+                {categories.map((c) => (
+                  <button key={c.id} type="button" role="tab" aria-selected={category === c.id} onClick={() => setCategory(c.id)} className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-sm font-semibold ${category === c.id ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 bg-white text-slate-700'}`}>
+                    <span className={`flex h-5 w-5 items-center justify-center rounded-md bg-gradient-to-br ${c.gradient} text-white`}><Icon name={c.icon} className="h-3.5 w-3.5" /></span>
+                    {c.label} · {c.count}
+                  </button>
+                ))}
+              </div>
+              {otherOffers.length > 0 ? renderOffers(otherOffers) : <Empty text="No offers match your filters. Clear the search or pick a different category." />}
+            </Card>
+          )}
+          {view === 'cards' && (
+            <p className="text-xs text-slate-500">Conversion rate = approved results ÷ real visits on AffiLayer. “—” means no real visits yet. Daily cap is the most results the offer takes in one day.</p>
+          )}
+        </>
       )}
       {collections.length > 0 && (
         <Card title="Collections">
@@ -1074,115 +1223,6 @@ export function AffiliateOffers() {
           </div>
         </Card>
       )}
-      <Card title="Offers">
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <input className={`${inputCls} min-w-0 flex-1`} placeholder="Search offers…" aria-label="Search offers" value={q} onChange={(e) => setQ(e.target.value)} />
-          <div className="ml-auto flex shrink-0 rounded-lg border border-slate-300 p-0.5" role="group" aria-label="Offers view">
-            <button type="button" onClick={() => setOffersView('cards')} aria-pressed={view === 'cards'} className={`rounded-md px-3 py-1.5 text-sm font-semibold ${view === 'cards' ? 'bg-slate-900 text-white' : 'text-slate-700'}`}>Cards</button>
-            <button type="button" onClick={() => setOffersView('list')} aria-pressed={view === 'list'} className={`rounded-md px-3 py-1.5 text-sm font-semibold ${view === 'list' ? 'bg-slate-900 text-white' : 'text-slate-700'}`}>List</button>
-          </div>
-        </div>
-        {/* Category tabs — one category at a time, live counts only.
-            The row scrolls sideways on phones (390px) instead of
-            wrapping or clipping; "All offers" is first. */}
-        <div className="mb-4 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Offer categories">
-          <button type="button" role="tab" aria-selected={category === ''} onClick={() => setCategory('')} className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-sm font-semibold ${category === '' ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 bg-white text-slate-700'}`}>
-            <span className="flex h-5 w-5 items-center justify-center rounded-md bg-gradient-to-br from-[#1e1b4b] to-[#294ffc] text-white"><Icon name="grid" className="h-3.5 w-3.5" /></span>
-            All offers · {liveOffers.length}
-          </button>
-          {categories.map((c) => (
-            <button key={c.id} type="button" role="tab" aria-selected={category === c.id} onClick={() => setCategory(c.id)} className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-sm font-semibold ${category === c.id ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 bg-white text-slate-700'}`}>
-              <span className={`flex h-5 w-5 items-center justify-center rounded-md bg-gradient-to-br ${c.gradient} text-white`}><Icon name={c.icon} className="h-3.5 w-3.5" /></span>
-              {c.label} · {c.count}
-            </button>
-          ))}
-        </div>
-        {activeCollection && (
-          <p className="mb-3 text-sm text-slate-600">
-            Showing: <span className="font-semibold text-slate-900">{activeCollection.title}</span>{' '}
-            <button type="button" className="font-semibold text-amber-700" onClick={() => setSearchParams({})}>Clear filter ×</button>
-          </p>
-        )}
-        {requestError && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{requestError}</p>}
-        {offersError && <LoadErrorNotice error={offersError} onRetry={reloadOffers} />}
-        {loading ? <p className="py-2 text-sm text-slate-500">Loading offers…</p>
-        : offersError && offers.length === 0 ? null
-        : active.length === 0 ? <Empty text="No offers match your filters. Clear the search or pick a different category." />
-        : view === 'list' ? (
-          <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-sm">
-            <thead><tr className="text-left text-slate-500"><th className="py-2">Offer</th><th>Payout</th><th>GEO</th><th>Devices</th><th>Status</th><th /></tr></thead>
-            <tbody>{active.map((o) => (
-              <tr key={o.id} className="border-t border-slate-100 align-top">
-                <td className="py-2 pr-2">
-                  <Link to={`/app/affiliate/offers/${o.id}`} className="font-semibold text-slate-900 hover:text-amber-700">{o.name}</Link>
-                  <span className="block text-xs text-slate-500">{offerCategory(o).label} · {offerTargeting(o)}</span>
-                </td>
-                <td className="py-2 pr-2">
-                  <span className="font-semibold text-slate-900">{offerHeadline(o)}</span>
-                  <span className="block text-xs text-slate-500">{offerPayoutPlain(o)}</span>
-                </td>
-                <td className="py-2 pr-2">{geoChips(o)}</td>
-                <td className="py-2 pr-2">{deviceChips(o)}</td>
-                <td className="py-2 pr-2"><OfferStatusBadge offer={o} application={appFor(o.id)} /></td>
-                <td className="whitespace-nowrap py-2 text-right">{offerActions(o)}</td>
-              </tr>
-            ))}</tbody>
-          </table></div>
-        ) : (
-          <>
-            <div className="grid gap-4 sm:grid-cols-2">
-              {active.map((o) => (
-                <div key={o.id} className="flex flex-col rounded-xl border border-slate-200 bg-white p-4">
-                  <div className="flex items-start gap-3">
-                    <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${offerCategory(o).gradient} text-white`}>
-                      <Icon name={offerCategory(o).icon} className="h-6 w-6" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-base font-semibold break-words text-slate-900">{o.name}</span>
-                      <span className="mt-0.5 block text-xs text-slate-500">{offerCategory(o).label} · {countriesText(o)}</span>
-                    </span>
-                  </div>
-                  <div className="mt-2"><OfferStatusBadge offer={o} application={appFor(o.id)} /></div>
-                  <dl className="mt-3 space-y-1.5 text-sm">
-                    <div className="flex items-baseline justify-between gap-2 border-b border-slate-100 pb-1.5">
-                      <dt className="shrink-0 text-slate-500">Payout</dt>
-                      <dd className="text-right font-semibold text-slate-900">{offerPayoutPlain(o)}</dd>
-                    </div>
-                    <div className="flex items-baseline justify-between gap-2 border-b border-slate-100 pb-1.5">
-                      <dt className="shrink-0 text-slate-500">Country</dt>
-                      <dd className="text-right">{geoChips(o)}</dd>
-                    </div>
-                    <div className="flex items-baseline justify-between gap-2 border-b border-slate-100 pb-1.5">
-                      <dt className="shrink-0 text-slate-500">Price model</dt>
-                      <dd className="font-semibold text-slate-900">{o.payoutModel}</dd>
-                    </div>
-                    <div className="flex items-baseline justify-between gap-2 border-b border-slate-100 pb-1.5">
-                      <dt className="shrink-0 text-slate-500">Type</dt>
-                      <dd className="text-right text-slate-700">{offerCategory(o).label}</dd>
-                    </div>
-                    <div className="flex items-baseline justify-between gap-2 border-b border-slate-100 pb-1.5">
-                      <dt className="shrink-0 text-slate-500">Daily cap</dt>
-                      <dd className="font-semibold text-slate-900">{o.capDaily != null ? `${o.capDaily} / day` : '—'}</dd>
-                    </div>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <dt className="shrink-0 text-slate-500">Conversion rate</dt>
-                      <dd className="font-semibold text-slate-900" title="Approved results ÷ real visits on AffiLayer">{conversionRateText(o)}</dd>
-                    </div>
-                  </dl>
-                  {isSmartlink(o) && (
-                    <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{SMARTLINK_LINE}</p>
-                  )}
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <Link to={`/app/affiliate/offers/${o.id}`} className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700">View</Link>
-                    {offerActions(o)}
-                  </div>
-                </div>
-              ))}
-            </div>
-            <p className="mt-3 text-xs text-slate-500">Conversion rate = approved results ÷ real visits on AffiLayer. “—” means no real visits yet. Daily cap is the most results the offer takes in one day.</p>
-          </>
-        )}
-      </Card>
     </div>
   )
 }
