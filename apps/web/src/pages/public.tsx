@@ -1454,6 +1454,15 @@ const PUBLIC_OFFERS: {
     earn: 'Share your link → a business signs up and takes payments → you earn 25% of the fees → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
   },
   {
+    name: 'Finance Survey RevShare',
+    vertical: 'Surveys',
+    model: 'CPL',
+    rate: '70% revenue share',
+    conversion: 'per completed survey',
+    note: 'Finance surveys for mobile users worldwide. You earn 70% revenue share on each completed survey. Daily cap 50 conversions.',
+    earn: 'Share your link → a visitor completes a survey → you earn 70% revenue share → paid weekly in USDT or by bank transfer once payable, $50 minimum, Net-30.',
+  },
+  {
     name: '123 Quiz',
     vertical: 'Mobile Content - Videos',
     model: 'CPA',

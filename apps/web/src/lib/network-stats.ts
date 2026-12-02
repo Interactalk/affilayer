@@ -52,7 +52,7 @@ export const STATS_PULLED_AT = '29 November 2026'
  *  active offers minus Adult / Dating / Gambling (in-app only);
  *  `network` is every active offer. Re-pull both with the other stats
  *  and every page that quotes a count follows. */
-export const OFFER_COUNTS = { network: 129, publicCatalogue: 116 } as const
+export const OFFER_COUNTS = { network: 137, publicCatalogue: 117 } as const
 
 export interface NetworkStat {
   value: string
