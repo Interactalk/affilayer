@@ -7,7 +7,7 @@ import { Icon } from '../components/icons'
 import type { IconName } from '../components/icons'
 import { BarChart, LineChart } from '../components/charts'
 import { useAuth } from '../lib/auth'
-import { acceptTeamInvite, addDomain, addIntegration, applyToOffer, cancelTeamInvite, conversionCommission, createApiKey, createTelegramLinkCode, createTicket, declineTeamInvite, deleteDomain, deleteIntegration, deletePostbackConfig, deleteSavedReportFilter, getAllDocumentRequests, getAnnouncements, getApiKeys, getBankDetails, getClicks, getCompetitionLeaderboard, getCompetitions, getConversions, getLedgerEntries, getMyAffiliateProfile, getMyDocumentRequests, getMyDomains, getMyIntegrations, getMyOfferApplications, getMyPendingInvites, getMyPostbackConfigs, getMyReferrals, getMyTeamInvites, getMyTeamMembers, getNpPayouts, getOfferClickCounts, getOfferHumanStats, getOffers, loadOffer, loadOffers, canPromoteOffer, LoadError, getOpsSwitch, getPayouts, getReferralRateStatus, getSavedReportFilters, getStats, getTelegramLinkStatus, getTickets, isHumanClick, isRealResult, inviteTeamMember, leaveTeam, offerCommissionLabel, offerHeadline, offerPayoutBadge, offerOptionLabel, offerPayoutLabel, offerPayoutPlain, removeTeamMember, requestPayout, resultNoun, revokeApiKey, saveBankDetails, savePostbackConfig, savePayoutWallet, saveReportFilter, setPostbackConfigActive, sumCommissions, testPostbackConfig } from '../lib/data'
+import { acceptTeamInvite, addDomain, addIntegration, applyToOffer, cancelTeamInvite, conversionCommission, createApiKey, createTelegramLinkCode, createTicket, declineTeamInvite, deleteDomain, deleteIntegration, deletePostbackConfig, deleteSavedReportFilter, getAllDocumentRequests, getAnnouncements, getApiKeys, getBankDetails, getClicks, getCompetitionLeaderboard, getCompetitions, getConversions, getLedgerEntries, getMyAffiliateProfile, getMyDocumentRequests, getMyDomains, getMyIntegrations, getMyOfferApplications, getMyPendingInvites, getMyPostbackConfigs, getMyReferrals, getMyTeamInvites, getMyTeamMembers, getNpPayouts, getOfferClickCounts, getOfferHumanStats, getOffers, loadOffer, loadOffers, canPromoteOffer, LoadError, getOpsSwitch, getPayouts, getReferralRateStatus, getSavedReportFilters, getStats, getTelegramLinkStatus, getTickets, isHumanClick, isRealResult, inviteTeamMember, leaveTeam, offerCommissionLabel, offerHeadline, offerPayoutBadge, offerOptionLabel, offerPayoutLabel, offerPayoutPlain, removeTeamMember, requestPayout, resultNoun, revokeApiKey, saveBankDetails, savePostbackConfig, savePayoutWallet, saveReportFilter, setPostbackConfigActive, referralEarnings, sumCommissions, testPostbackConfig } from '../lib/data'
 import { offerPayoutSpeed } from '../lib/payout-speed'
 import { getMyLinkDelivery } from '../lib/data'
 import type { Announcement, ApiKey, Competition, KycDocumentRequest, LeaderboardRow, OfferApplication, OfferHumanStats, PostbackConfig, ReferralRow, ReportFilters, SavedReportFilter, TeamInvite, TeamMember, TrackingDomain, TrafficIntegration } from '../lib/data'
@@ -333,7 +333,7 @@ export function AffiliateDashboard() {
     setConvsLoading(true)
     Promise.all([getConversions(), getLedgerEntries(), getOffers()]).then(([convs, ledger, os]) => {
       const mine = convs.filter((c) => c.status === 'approved' && c.affiliateId === user?.id)
-      setBalance(sumCommissions(mine, ledger, os))
+      setBalance(Math.round((sumCommissions(mine, ledger, os) + referralEarnings(ledger, user?.id)) * 100) / 100)
       // Real results only (Phase 5): waiting or approved — rejected and
       // reversed rows never reach the tile, the track or this chart.
       setChartConvs(convs.filter(isRealResult))
@@ -1839,12 +1839,14 @@ export function AffiliateReferrals() {
   const [rateSet, setRateSet] = useState(false)
   const [programmeOn, setProgrammeOn] = useState(true)
   const [referrals, setReferrals] = useState<ReferralRow[]>([])
+  const [refEarnings, setRefEarnings] = useState(0)
   const [copied, setCopied] = useState(false)
   useEffect(() => {
     getReferralRateStatus().then((r) => setRateSet(r.rateSet))
     getOpsSwitch('referral_programme').then(setProgrammeOn)
     getMyReferrals().then(setReferrals)
-  }, [])
+    getLedgerEntries().then((ledger) => setRefEarnings(referralEarnings(ledger, user?.id)))
+  }, [user?.id])
   const copy = async () => {
     try { await navigator.clipboard.writeText(link); setCopied(true) } catch { setCopied(false) }
   }
@@ -1872,7 +1874,7 @@ export function AffiliateReferrals() {
               <button type="button" className={btnCls} onClick={copy}>{copied ? 'Copied' : 'Copy link'}</button>
             </div>
             {rateSet ? (
-              <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">You earn when someone you refer earns.</p>
+              <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">You earn <strong>5% of everything your referrals earn</strong> — for life. It is credited automatically when their earnings are approved, and paid out with your normal balance.</p>
             ) : (
               <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">Programme terms are being set — the earnings line will appear here once they are.</p>
             )}
@@ -1880,8 +1882,9 @@ export function AffiliateReferrals() {
         )}
       </Card>
       <Card title="Your referrals">
-        <div className="grid gap-4 sm:grid-cols-1">
+        <div className="grid gap-4 sm:grid-cols-2">
           <Stat label="Referred signups" value={String(referrals.length)} sub="People who registered through your link" icon="users" />
+          <Stat label="Referral earnings" value={`$${refEarnings.toFixed(2)}`} sub="5% of your referrals' approved earnings" icon="wallet" />
         </div>
         {referrals.length === 0 ? (
           <p className="mt-4 text-sm text-slate-500">No referrals yet.</p>
@@ -2149,7 +2152,7 @@ export function AffiliateEarnings() {
       {isMember && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Team totals — these are your whole team's numbers, not just yours.</p>}
       <div className="grid gap-4 sm:grid-cols-3">
         {/* M-05: earnings are ledger commission, not conversion payout sums. */}
-        <Stat label="Approved earnings" icon="wallet" value={`$${sumCommissions(approved, ledger, offers).toFixed(2)}`} sub={isMember ? 'Money from approved results — payouts go to your team head' : 'Money from approved results — this is what you can withdraw'} />
+        <Stat label="Approved earnings" icon="wallet" value={`$${(sumCommissions(approved, ledger, offers) + referralEarnings(ledger, user?.id)).toFixed(2)}`} sub={isMember ? 'Money from approved results — payouts go to your team head' : 'Money from approved results and referrals — this is what you can withdraw'} />
         <Stat label="Waiting for approval" value={`$${sumCommissions(pending, ledger, offers).toFixed(2)}`} sub="Results not confirmed yet — they pay nothing until approved" icon="clock" />
         <Stat label="Not paid" value={String(convs.filter((c) => c.status === 'rejected' || c.status === 'reversed').length)} sub="Results the advertiser did not approve" icon="alert" />
       </div>
@@ -2216,7 +2219,8 @@ export function AffiliatePayouts() {
   // the two rounded buckets, so the breakdown always adds up.
   const approvedMine = conversions.filter((c) => c.affiliateId === user?.id && c.status === 'approved')
   const offerById = new Map(offers.map((o) => [o.id, o]))
-  const weeklyBalance = sumCommissions(approvedMine.filter((c) => offerPayoutSpeed(offerById.get(c.offerId)?.landingUrl) === 'weekly'), ledger, offers)
+  // Referral commission settles on the weekly cycle.
+  const weeklyBalance = Math.round((sumCommissions(approvedMine.filter((c) => offerPayoutSpeed(offerById.get(c.offerId)?.landingUrl) === 'weekly'), ledger, offers) + referralEarnings(ledger, user?.id)) * 100) / 100
   const slowBalance = sumCommissions(approvedMine.filter((c) => offerPayoutSpeed(offerById.get(c.offerId)?.landingUrl) !== 'weekly'), ledger, offers)
   const approvedBalance = Math.round((weeklyBalance + slowBalance) * 100) / 100
   const bankValid = (d: BankDetails): string | null => {

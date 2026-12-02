@@ -1148,7 +1148,7 @@ export function Terms() {
       <h1 className="text-3xl font-bold text-white">Terms of Service</h1>
       <Slogan className="mt-4">{t('terms.slogan')}</Slogan>
       <p className="mt-2 text-sm text-slate-400">
-        Operated by MarketSync Global LLC, New Mexico, USA. Last updated: 12 November 2026.
+        Operated by MarketSync Global LLC, New Mexico, USA. Last updated: 2 December 2026.
       </p>
       <PageArt
         variant="terms"
@@ -1177,6 +1177,7 @@ export function Terms() {
         <p><strong>11. Liability.</strong> AffiLayer provides tracking, reporting and payout administration as described here. We are not liable for the performance of any offer, the behaviour of any advertiser or affiliate, or earnings that were never guaranteed.</p>
         <p><strong>12. Changes and contact.</strong> These terms may be updated; the current version on this page applies. Questions about these terms: support@affilayer.com. These terms are governed by the laws of New Mexico, USA.</p>
         <p><strong>13. Changes we may make.</strong> We may change how AffiLayer works at any time when we need to, and — where the law allows — without prior notice. This includes: adding, changing, pausing or removing offers; changing payouts, caps, countries or availability; suspending or closing accounts that break these terms, send fraudulent traffic or threaten the security or operation of the network; correcting errors in tracking, reporting or payments; and pausing the service, in whole or in part, for maintenance, security or legal reasons. We may also update these Terms at any time. Changes to the service take effect as soon as they are applied, and changes to these Terms take effect when they are posted on this page. If you keep using AffiLayer after a change, you accept the change. Commissions already approved and recorded in the ledger are still governed by sections 4 and 8.</p>
+        <p><strong>14. Referral programme.</strong> Approved affiliates may share their referral link. When someone registers through it, the referring affiliate earns 5% of that affiliate's approved commissions, for as long as both accounts stay in good standing. Referral commission is credited only when the referred affiliate's commission is approved, and is reversed if that commission is reversed. One tier only — referrals of referrals earn nothing. Self-referral is prohibited: referring your own account, accounts you control, or creating multiple accounts to earn referral commission is fraud and may lead to forfeiture of referral commission and account suspension. We may change the referral rate or end the programme at any time under section 13; referral commission already approved and recorded in the ledger is still governed by sections 4 and 8.</p>
       </div>
     </PublicLayout>
   )

@@ -58,7 +58,7 @@ export const FAQ_GROUPS: { group: string; items: { q: string; a: string }[] }[] 
       },
       {
         q: 'Are there bonuses or a referral program?',
-        a: 'Not yet. We do not run a bonus or referral program at launch. If one is introduced, the terms will be published here first.',
+        a: 'Yes — the referral program pays you 5% of everything affiliates you refer earn, for life. Share your referral link from your dashboard; when someone registers through it and earns, your 5% is credited automatically and paid out with your normal balance. There is no separate bonus program.',
       },
     ],
   },

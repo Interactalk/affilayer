@@ -1389,7 +1389,7 @@ function AdminReferralSettings() {
   }
   return (
     <Card title="Referral programme — rate">
-      <p className="mb-3 text-sm text-slate-500">The referral rate is Sojib's call. Until a rate is set, affiliates see their link and their referral count, but no earnings line and no percentage anywhere.</p>
+      <p className="mb-3 text-sm text-slate-500">The referral rate is 5% for life (Sojib, 2 Dec 2026). Referral commission is credited automatically when a referred affiliate's earnings are approved.</p>
       <p className="mb-3 text-sm">Current rate: <span className="font-semibold">{rateBps === null ? 'Not set' : `${(rateBps / 100).toString()}%`}</span></p>
       {error && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {notice && <p className="mb-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">{notice}</p>}

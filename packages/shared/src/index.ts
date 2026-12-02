@@ -122,7 +122,10 @@ export interface CommissionLedgerEntry {
   id: string;
   conversionId: string;
   affiliateCode: string;
+  affiliateId?: string;
   offerId: string;
+  /** 'commission' = own earnings; 'referral' = 5% referral commission. */
+  entryType?: string;
   /** Commission amount owed to the affiliate (see computeCommission). */
   amount: number;
   currency: string;

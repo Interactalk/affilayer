@@ -2,7 +2,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useAuth } from '../lib/auth'
-import { getConversions, getFirstSteps, getLedgerEntries, getOffers, saveFirstSteps, sumCommissions } from '../lib/data'
+import { getConversions, getFirstSteps, getLedgerEntries, getOffers, referralEarnings, saveFirstSteps, sumCommissions } from '../lib/data'
 import { useSupportAvailability } from './support-chat'
 import { Icon } from './icons'
 import type { IconName } from './icons'
@@ -446,7 +446,7 @@ export function TopBarBalance() {
     if (!user) return
     Promise.all([getConversions(), getLedgerEntries(), getOffers()]).then(([convs, ledger, os]) => {
       const mine = convs.filter((c) => c.status === 'approved' && c.affiliateId === user.id)
-      setBalance(sumCommissions(mine, ledger, os))
+      setBalance(Math.round((sumCommissions(mine, ledger, os) + referralEarnings(ledger, user.id)) * 100) / 100)
     }).catch(() => undefined)
   }, [user?.id])
   return (

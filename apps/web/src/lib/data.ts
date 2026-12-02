@@ -436,6 +436,8 @@ export function mapLedgerEntry(r: Row): CommissionLedgerEntry {
     // The ledger row carries affiliate_id, not a code; callers that need
     // a display code resolve it through the conversion (see AdminLedger).
     affiliateCode: '',
+    affiliateId: str(r, 'affiliate_id'),
+    entryType: str(r, 'entry_type') ?? 'commission',
     offerId: String(r.offer_id ?? ''), amount: num(r, 'amount') ?? 0,
     currency: String(r.currency ?? 'USD'),
     status: (r.status as CommissionLedgerEntry['status']) ?? 'pending',
@@ -1748,7 +1750,9 @@ export function offerPayoutPlain(offer: Offer): string {
  *  offer yields 0 here (unknowable, never the sale value); the offer
  *  itself renders "rate missing" so the gap stays visible. */
 export function conversionCommission(conv: Conversion, ledger: CommissionLedgerEntry[] = [], offers: Offer[] = []): number {
-  const rows = ledger.filter((l) => l.conversionId === conv.id)
+  // Referral rows share the conversion_id but belong to the referrer —
+  // they are never part of this conversion's own commission.
+  const rows = ledger.filter((l) => l.conversionId === conv.id && l.entryType !== 'referral')
   if (rows.length > 0) {
     return Math.round(rows.filter((l) => l.status !== 'reversed' && l.status !== 'rejected').reduce((s, l) => s + l.amount, 0) * 100) / 100
   }
@@ -1766,6 +1770,18 @@ export function conversionCommission(conv: Conversion, ledger: CommissionLedgerE
 
 export function sumCommissions(convs: Conversion[], ledger: CommissionLedgerEntry[] = [], offers: Offer[] = []): number {
   return Math.round(convs.reduce((s, c) => s + conversionCommission(c, ledger, offers), 0) * 100) / 100
+}
+
+/** Referral commission credited to this affiliate (5% of referred
+ *  affiliates' approved earnings, migration 046). Counts the same
+ *  ledger states sumCommissions counts: approved/payable/paid. */
+export function referralEarnings(ledger: CommissionLedgerEntry[] = [], userId?: string): number {
+  if (!userId) return 0
+  const sum = ledger
+    .filter((l) => l.entryType === 'referral' && l.affiliateId === userId
+      && l.status !== 'reversed' && l.status !== 'rejected' && l.status !== 'pending')
+    .reduce((s, l) => s + l.amount, 0)
+  return Math.round(sum * 100) / 100
 }
 
 export function computeStats(clicks: Click[], conversions: Conversion[], ledger: CommissionLedgerEntry[] = [], offers: Offer[] = []): Stats {
