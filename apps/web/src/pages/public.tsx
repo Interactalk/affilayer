@@ -946,6 +946,7 @@ export function AffiliatesPage() {
         ]}
         cta={{ label: t('aff.balance.cta'), to: '/app/affiliate/payouts' }}
       />
+      <Reveal><div className="lift mt-6 rounded-xl bg-amber-50 p-5 text-slate-900"><h2 className="font-semibold">{t('aff.referral.t')}</h2><p className="mt-1 text-sm text-slate-600">{t('aff.referral.d')}</p></div></Reveal>
       <Link to="/register" className="pill-btn mt-6">{t('aff.register')}</Link>
       <MoneyLinks current="/affiliates" />
       <PageFaqs which="affiliates" />
@@ -2589,7 +2590,7 @@ export function Offers() {
         balance. Joining is free, and every application is checked once your email is confirmed — anything flagged is reviewed by a person on our team.
       </p>
       <p className="mt-4 max-w-3xl font-semibold text-amber-300">
-        Launch offer: you earn the full rate on every offer until
+        Launch offer: you earn the full rate on standard offers until
         25 February 2027 — the rate on each card below is the rate you get.
       </p>
       <PageHighlights
@@ -2628,7 +2629,7 @@ export function Offers() {
         catalogue grows as new offers are verified.
       </p>
       <p className="mt-6 max-w-3xl text-sm text-slate-300">
-        Advertisers: put your offer in front of 49 approved affiliates.{' '}
+        Advertisers: put your offer in front of 120+ approved affiliates.{' '}
         <Link to="/advertisers" className="font-semibold text-amber-300 underline">Advertise with AffiLayer →</Link>
       </p>
       <div className="mt-6 flex flex-wrap gap-3">
@@ -2772,10 +2773,10 @@ export function Pricing() {
       <div className="mt-6 space-y-4">
         <Reveal>
           <div className="lift rounded-xl bg-amber-50 p-5 text-slate-900">
-            <h2 className="font-semibold">Launch offer — the full rate on every offer, until 25 February 2027</h2>
+            <h2 className="font-semibold">Launch offer — the full rate on standard offers, until 25 February 2027</h2>
             <p className="mt-1 text-sm text-slate-600">
-              Until 25 February 2027 you earn the full rate on every
-              offer — for example 40% of the sale on NordVPN and
+              Until 25 February 2027 you earn the full rate on standard
+              offers — some categories carry their own published rates, shown on each offer. For example, 40% of the sale on NordVPN and
               Surfshark, 30% on NordPass, $57.25 per Sucuri sale, 25% of the
               fees on NOWPayments. After that date the rates on the
               offers page will show the new figures. Payouts stay in USDT or by bank transfer,

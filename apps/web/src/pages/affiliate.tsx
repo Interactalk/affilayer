@@ -558,7 +558,7 @@ export function AffiliateGuide() {
     },
     {
       title: 'Get paid',
-      text: 'When your approved balance reaches $50, request a payout on the Payouts page — in USDT (TRC20) or by bank transfer. Payouts go out weekly. VPN and software offers can take up to a month after they become payable. Approved money becomes payable 30 days after the end of the month it was approved in — that is what Net-30 means. Until 25 February 2027, you keep 100% of the payout.',
+      text: 'When your approved balance reaches $50, request a payout on the Payouts page — in USDT (TRC20) or by bank transfer. Payouts go out weekly. VPN and software offers can take up to a month after they become payable. Approved money becomes payable 30 days after the end of the month it was approved in — that is what Net-30 means. Until 25 February 2027, the 100% payout promo applies to standard offers; some categories carry their own published rates, shown on each offer.',
       to: '/app/affiliate/payouts',
       link: 'Request a payout',
     },
@@ -729,7 +729,7 @@ export function AffiliateNewcomerPack() {
       <Card title="When do I get paid?">
         <p className="text-sm leading-relaxed text-slate-600">
           When your approved balance reaches $50, request a payout on the Payouts page. Payouts go out weekly. VPN and software offers can take up to a month after they become payable. Approved money becomes payable 30 days
-          after the end of the month it was approved in — that is Net-30. Until 25 February 2027 you earn the full rate on every offer.
+          after the end of the month it was approved in — that is Net-30. Until 25 February 2027 you earn the full rate on standard offers; some categories carry their own published rates, shown on each offer.
         </p>
         <div className="mt-3 flex flex-wrap gap-3">
           <Link to="/app/affiliate/offers" className={`${btnCls} inline-block`}>Browse offers →</Link>
