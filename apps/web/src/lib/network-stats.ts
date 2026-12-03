@@ -67,7 +67,7 @@ export interface NetworkStat {
 export const NETWORK_STATS: NetworkStat[] = [
   { value: '195', label: 'Countries live', sub: 'a country page with local facts and join steps for each', icon: 'compass' },
   { value: String(OFFER_COUNTS.publicCatalogue), label: 'Offers live', sub: 'in the public catalogue right now', icon: 'tag' },
-  { value: '35', label: 'Guides published', sub: 'guides, launch notes and insights on the site', icon: 'file' },
+  { value: '37', label: 'Guides published', sub: 'guides, launch notes and insights on the site', icon: 'file' },
   { value: '199', label: 'Clicks tracked', sub: 'written to the ledger since launch', icon: 'chart', public: false },
   { value: '15', label: 'Conversions recorded', sub: 'each one a ledger row — never edited, never deleted', icon: 'check', public: false },
 ]

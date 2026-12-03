@@ -7,6 +7,7 @@ import { useAuth } from '../lib/auth'
 import { acceptTeamInvite, declineTeamInvite, getMyOnboardingAnswers, getMyPendingInvites, saveMyFullName, saveMyOnboardingAnswers } from '../lib/data'
 import type { TeamInvite } from '../lib/data'
 import { trackEvent } from '../lib/analytics'
+import { readAttribution } from '../lib/attribution'
 import { COUNTRIES } from '../lib/geo-data'
 import { supabase } from '../lib/supabase'
 import type { Role } from '../lib/types'
@@ -125,6 +126,9 @@ export function Register() {
       website,
       ...(teamToken ? { team_invite: teamToken } : {}),
       ...(refCode ? { referred_by_code: refCode } : {}),
+      // Signup attribution (migration 047): first-touch UTM +
+      // landing referrer, stored on the profile by handle_new_user().
+      ...readAttribution(searchParams),
       // Consent record (audit FM6/M8): handle_new_user (migration 045)
       // stores these on profiles; the server caps the time at now().
       terms_accepted_at: new Date().toISOString(),

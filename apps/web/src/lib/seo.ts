@@ -330,7 +330,7 @@ const PAGES: Record<string, SeoMeta> = {
   '/verticals': {
     title: 'CPA Offers by Vertical | AffiLayer',
     description:
-      'AffiLayer offers by vertical — Dating, VPN & Security, Crypto Payments and Web Security — with tips, allowed sources and answers for each.',
+      'AffiLayer offers by vertical — VPN & Security, Crypto Payments and Web Security — with tips, allowed sources and answers for each.',
     jsonLd: webPage('/verticals', 'AffiLayer offers by vertical', 'AffiLayer offers by vertical, with tips, allowed sources and answers.'),
   },
 }

@@ -1,49 +1,53 @@
 # AffiLayer
 
-> AffiLayer is a new global CPA affiliate network. Advertisers publish offers
-> with a defined payout and conversion action; affiliates promote those offers
-> and earn commission on attributed conversions. Tracking is full-funnel with a
-> unique click ID per click, and commissions sit in an append-only ledger that
-> moves through pending, approved, rejected or reversed states. Payouts are
-> manual and admin-approved, Net30 by default. SmartLink is one link that
-> routes each visitor to an eligible offer for their country and device using
-> clear deterministic rules — no AI optimisation, no guaranteed earnings.
-> Operated by MarketSync Global LLC, New Mexico, USA. Contact:
-> support@affilayer.com. The network is new and the offer catalogue is small
-> while advertisers are onboarded offer by offer. Live since 7 November 2026
-> on the Supabase backend; demo mode is retained in code for local development
-> only. The site is
-> available in English, Spanish and Portuguese; dashboards are in English
-> for now. Country pages cover 195 countries, grouped by region, with a
-> written introduction for 31 featured countries.
+> AffiLayer is a global CPA affiliate network, operated by MarketSync
+> Global LLC, New Mexico, USA, and live since 7 November 2026.
+> Advertisers publish offers with a stated payout and conversion action;
+> affiliates promote those offers and earn commission on approved
+> conversions. There are 138 live offers in the network, 117 of them in
+> the public catalogue, across 195 countries. The public site is
+> available in five languages — English, Spanish, Portuguese, French
+> and German; dashboards are in English. Affiliates are paid weekly
+> once payable, by USDT (TRC20) or bank transfer, with a $50 minimum
+> on Net-30 terms. Until 25 February 2027, affiliates earn 100% of the
+> published rate on standard offers. The referral programme pays 5% of
+> a referred affiliate's approved commissions, for life, while both
+> accounts stay in good standing. Contact: support@affilayer.com.
 
 ## Pages
 
 - [Home](https://affilayer.com/): what AffiLayer is, direct offers, SmartLink, benefits
+- [Offers](https://affilayer.com/offers): the public offer catalogue with real rates shown before sign-up
+- [Verticals](https://affilayer.com/verticals): offers by vertical, with tips, allowed sources and answers
 - [Countries](https://affilayer.com/geo): country pages for 195 countries, grouped by region
-- [About](https://affilayer.com/about): the network, its operator, and its three principles
+- [About](https://affilayer.com/about): the network, its operator, and its principles
 - [Advantages](https://affilayer.com/advantages): what AffiLayer does differently
 - [For advertisers](https://affilayer.com/advertisers): publish offers, approve affiliates, control spend
-- [For affiliates](https://affilayer.com/affiliates): browse offers, tracking links, SmartLink, payouts
+- [For affiliates](https://affilayer.com/affiliates): browse offers, SmartLink, payouts
 - [How it works](https://affilayer.com/how-it-works): signup to payout in six steps
+- [Academy](https://affilayer.com/academy): learning paths built from the published guides
+- [Blog](https://affilayer.com/blog): 37 published guides, launch notes and insights
 - [FAQ](https://affilayer.com/faq): joining, traffic rules, payouts
-- [Blog](https://affilayer.com/blog): launch notes and notes on affiliate marketing
-- [Contact](https://affilayer.com/contact): general enquiries
+- [Trust](https://affilayer.com/trust): published audit trail and open items
+- [Pricing](https://affilayer.com/pricing): free to join; advertisers pay only for reviewed conversions
 - [Partner](https://affilayer.com/partner): become a network partner
 - [White label](https://affilayer.com/white-label): run your own network under your brand, powered by AffiLayer
 - [Advertise](https://affilayer.com/advertise): advertise with AffiLayer — pay for conversions you have reviewed
-- [Pricing](https://affilayer.com/pricing): what AffiLayer costs — free to join, advertisers pay only for reviewed conversions, white-label pricing agreed per setup
+- [Contact](https://affilayer.com/contact): general enquiries
 - [Terms](https://affilayer.com/terms): Terms of Service
 - [Privacy](https://affilayer.com/privacy): Privacy Policy
 
 ## Key facts
 
 - Payout models: CPA, CPL, CPS, CPC
-- Verticals: Dating, Finance, Sweepstakes, Surveys, VPN, Entertainment
-- Payout schedule: manual and admin-approved, Net30 by default
-- Tracking link format: /c/{affiliate_code}/{offer_id}, up to five sub-parameters
-- Applications reviewed by the team
-- Languages: English, Spanish, Portuguese (public pages); dashboards English-only
-- Country pages: /geo with 195 countries, grouped by region
-- No bonus or referral program at launch
-- Chat traffic and incentivised traffic are not accepted
+- Public verticals include Finance, Sweepstakes, Surveys, VPN & Security, Crypto Payments, Web Security and Entertainment
+- Offers: 138 live in the network, 117 in the public catalogue (checked 3 December 2026)
+- Countries: 195 country pages; affiliates can join from most countries
+- Guides: 37 published guides, launch notes and insights, plus the Academy
+- Languages: English, Spanish, Portuguese, French, German (public pages); dashboards in English
+- Payouts: $50 minimum, USDT (TRC20) or bank transfer, paid weekly once payable, Net-30 on approved balance
+- Launch offer: 100% of the published rate on standard offers until 25 February 2027
+- Referral programme: 5% of a referred affiliate's approved commissions, for life, while both accounts stay in good standing
+- SmartLink: one link that matches each visitor to an eligible offer for their country and device; no guaranteed earnings
+- Applications are checked once the email is confirmed; anything flagged is reviewed by a person
+- Chat traffic and incentivised traffic are not accepted; fraudulent traffic is prohibited

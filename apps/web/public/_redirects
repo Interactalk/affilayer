@@ -1,5 +1,8 @@
 # Dashboard routes are client-side: serve the noindex SPA shell (written by
 # scripts/write-spa-fallbacks.mjs) with 200. Every other unknown path gets
 # dist/404.html with HTTP 404. Generated static rules are prepended at build.
+# Retired public vertical page (3 Dec 2026): in-app-only category,
+# no public page. Signed-in dashboard offers are unaffected.
+/verticals/dating /verticals 301
 /app /spa-shell 200
 /app/* /spa-shell 200

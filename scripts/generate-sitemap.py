@@ -3,8 +3,10 @@
 
 Single source of truth for posts: the POSTS array in blog-data.ts — each
 post gets one <url> with its own lastmod (updated date, else publish
-date). Static pages carry no lastmod (a hardcoded or stale lastmod
-teaches crawlers to distrust the sitemap).
+date). Every other URL carries the generation date as lastmod: the
+sitemap is regenerated on every build (npm run content), and static,
+locale, geo and category pages are rebuilt and redeployed with it, so
+the generation date is the honest last-change date for them.
 Run: python3 scripts/generate-sitemap.py (from the repo root), or as part
 of `npm run content` in apps/web (it runs before the vite build, so the
 fresh sitemap is copied into dist/).
@@ -47,7 +49,6 @@ EN = [
     ("/pricing", "monthly", "0.7"),
     ("/offers", "weekly", "0.8"),
     ("/verticals", "monthly", "0.7"),
-    ("/verticals/dating", "monthly", "0.7"),
     ("/verticals/vpn-security", "monthly", "0.7"),
     ("/verticals/crypto-payments", "monthly", "0.7"),
     ("/verticals/web-security", "monthly", "0.7"),
@@ -121,8 +122,8 @@ lines = ['<?xml version="1.0" encoding="UTF-8"?>',
          '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
 for entry in URLS:
     path, freq, prio = entry[0], entry[1], entry[2]
-    lastmod = entry[3] if len(entry) > 3 else None
-    lm = f"<lastmod>{lastmod}</lastmod>" if lastmod else ""
+    lastmod = entry[3] if len(entry) > 3 else TODAY
+    lm = f"<lastmod>{lastmod}</lastmod>"
     lines.append(f'  <url><loc>{SITE}{path}</loc>{lm}'
                  f'<changefreq>{freq}</changefreq><priority>{prio}</priority></url>')
 lines.append('</urlset>')

@@ -1,8 +1,8 @@
 // Vertical landing pages (Running-Plan Phase 4.5, 29 Nov 2026).
 //
-// One page per vertical AffiLayer actually serves — the four verticals
-// with LIVE offers in the database (verified 29 Nov 2026: 6 active
-// offers; the other 95 offers are paused). No vertical is invented.
+// One page per public vertical AffiLayer serves — the verticals with
+// live offers in the public catalogue. No vertical is invented, and
+// in-app-only categories never get a public page here (3 Dec 2026).
 //
 // Copy comes only from real offer data (names, payout models, rates,
 // conversion actions, allowed traffic sources, devices) and the
@@ -39,41 +39,6 @@ export function sourceLabel(code: string): string {
 }
 
 export const VERTICALS: VerticalInfo[] = [
-  {
-    slug: 'dating',
-    name: 'Dating',
-    tagline: 'One link, 1,000+ dating offers matched to each visitor.',
-    liveOffers: 1,
-    intro:
-      'The Dating Smartlink is one tracking link that rotates over 1,000 dating offers and shows each visitor the best match for their country and device. You earn for each registration or subscription; payouts vary by country and offer.',
-    tips: [
-      'Start with the Smartlink, not a single offer — it matches each visitor to a dating offer for their country and device, so mixed traffic still converts.',
-      'Send a little traffic first and watch what gets approved — scale what gets approved, not what gets clicked.',
-      'Label your clicks with sub-parameters so you can see which placement brought each result.',
-      'Keep creatives honest about what the visitor is signing up for — misleading creatives are banned network-wide and their results are rejected on review.',
-    ],
-    allowedSources: [],
-    allowedSourcesNote:
-      'The Smartlink stores no allowed-source list — check the offer details on its offer page before you promote it. The FAQ rule still applies: any source the offer allows and the network rules permit.',
-    notAllowed: [
-      'No incentivised or bot traffic, no email spam, no malware — violations can forfeit commissions.',
-      'No chat traffic and no forced clicks.',
-    ],
-    faqs: [
-      {
-        q: 'How does the Dating Smartlink pick an offer?',
-        a: 'It uses clear deterministic rules — the visitor’s country and device — to pick an eligible dating offer. It does not use AI optimisation and it does not guarantee earnings.',
-      },
-      {
-        q: 'What does a result pay for?',
-        a: 'A registration or a subscription, depending on the offer the visitor is matched to. Payouts vary by country and offer — the offer page shows the current terms.',
-      },
-      {
-        q: 'Do I need approval first?',
-        a: 'Yes. Every offer needs approval before you can run it — apply after you register and the team reviews your application.',
-      },
-    ],
-  },
   {
     slug: 'vpn-security',
     name: 'VPN & Security',

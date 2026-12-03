@@ -7,6 +7,7 @@ import { SupportChat } from './components/support-chat'
 import { RouteErrorBoundary } from './components/error-boundary'
 import { useAuth, roleHome } from './lib/auth'
 import { trackPageview } from './lib/analytics'
+import { captureAttribution } from './lib/attribution'
 import { supabase } from './lib/supabase'
 import { RouteSeo } from './lib/seo'
 import { LocaleProvider, useT } from './lib/i18n'
@@ -204,6 +205,13 @@ function PageviewTracker() {
   return null
 }
 
+/** First-touch UTM + landing referrer for signup attribution
+ *  (migration 047). Runs once per session; see lib/attribution.ts. */
+function AttributionCapture() {
+  useEffect(() => { captureAttribution() }, [])
+  return null
+}
+
 function SignupRedirect() {
   const navigate = useNavigate()
   useEffect(() => {
@@ -287,6 +295,7 @@ export default function App() {
       <LocaleProvider>
       <SkipLink />
       <PageviewTracker />
+      <AttributionCapture />
       <SignupRedirect />
       <RecoveryRedirect />
       <RouteSeo />

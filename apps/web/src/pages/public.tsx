@@ -16,7 +16,7 @@ import { VERTICALS as VERTICAL_PAGES, verticalBySlug } from '../lib/vertical-dat
 import { COUNTRIES, FEATURED_CODES, REGION_LABELS, REGION_ORDER, countriesByRegion, countryFlag } from '../lib/geo-data'
 import type { Country } from '../lib/geo-data'
 
-const VERTICALS = ['Dating', 'Finance', 'Sweepstakes', 'Surveys', 'VPN', 'Entertainment']
+const VERTICALS = ['Finance', 'Sweepstakes', 'Surveys', 'VPN', 'Entertainment']
 
 /** Hero illustration: the layered AffiLayer "A" as a hub, with offer nodes
  *  (CPA / CPL / CPS / SmartLink) connected by a flowing tracking path.
@@ -2585,7 +2585,7 @@ export function Offers() {
       <Slogan className="mt-4">Real rates, shown before you sign up.</Slogan>
       <p className="mt-4 max-w-3xl text-slate-300">
         {OFFER_COUNTS.network} live offers in the network: {OFFER_COUNTS.publicCatalogue} mainstream
-        offers in the public catalogue, plus dating, adult and gambling offers inside your dashboard
+        offers in the public catalogue, plus further offers inside your dashboard
         after you sign in. The cards below are the featured offers, with the real rate on each one —
         no login needed to see them. Payouts are in USDT or by bank transfer, $50 minimum, Net-30 on approved
         balance. Joining is free, and every application is checked once your email is confirmed — anything flagged is reviewed by a person on our team.
@@ -2647,9 +2647,9 @@ export function Offers() {
   )
 }
 
-/** Phase 4.5 — vertical landing pages. One page per vertical AffiLayer
- *  actually serves: the four verticals with live offers in the database
- *  (verified 29 Nov 2026). Copy comes only from real offer data and the
+/** Phase 4.5 — vertical landing pages. One page per public vertical
+ *  AffiLayer serves: the verticals with live offers in the public
+ *  catalogue. Copy comes only from real offer data and the
  *  existing guides — tips, allowed sources, FAQ. No provider names, no
  *  adult imagery, clean and brand-safe. */
 export function Verticals() {
