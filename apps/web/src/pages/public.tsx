@@ -946,6 +946,7 @@ export function AffiliatesPage() {
         ]}
         cta={{ label: t('aff.balance.cta'), to: '/app/affiliate/payouts' }}
       />
+      <Reveal><div className="lift mt-6 rounded-xl bg-amber-50 p-5 text-slate-900"><h2 className="font-semibold">{t('academy.clarity.title')}</h2><p className="mt-1 text-sm text-slate-600">{t('academy.clarity.body')}</p><Link to="/blog/publisher-guide-what-you-get-how-it-works" className="mt-3 inline-block font-semibold text-amber-700">{t('academy.clarity.cta')} →</Link></div></Reveal>
       <Reveal><div className="lift mt-6 rounded-xl bg-amber-50 p-5 text-slate-900"><h2 className="font-semibold">{t('aff.referral.t')}</h2><p className="mt-1 text-sm text-slate-600">{t('aff.referral.d')}</p></div></Reveal>
       <Link to="/register" className="pill-btn mt-6">{t('aff.register')}</Link>
       <MoneyLinks current="/affiliates" />

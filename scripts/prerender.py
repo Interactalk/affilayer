@@ -118,7 +118,7 @@ ROUTES = {
     "/de/brand": ["Offene Bücher, keine großen Versprechen."],
 }
 
-PORT = 4173
+PORT = int(os.environ.get("PRERENDER_PORT", "4173"))
 
 
 def parse_blog_posts():

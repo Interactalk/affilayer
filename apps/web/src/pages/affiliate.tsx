@@ -378,6 +378,7 @@ export function AffiliateDashboard() {
       {/* New-System Phase 5 (5.1): the onboarding track — the banner's
           single next step as one step of six, each read from live state. */}
       <OnboardingTrack user={user} isMember={isMember} linkDelivery={linkDelivery} linkLoading={linkLoading} loading={activityLoading} humanClicks={humanClicks.length} realResults={realResults.length} />
+      <p className="text-sm text-slate-600">New here? <Link to="/blog/publisher-guide-what-you-get-how-it-works" className="font-semibold text-amber-700">Read the publisher guide: what you get, how it works, and how you are paid →</Link></p>
       {/* New-System Phase 3 (3.1–3.3): your links, with a visible status
           that reflects the real delivery row — "ready" only when the
           approval trigger recorded the link, "preparing" while it has

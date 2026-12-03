@@ -45,6 +45,7 @@ const SECTIONS: SectionDef[] = [
     nameKey: 'academy.section.start',
     blurbKey: 'academy.section.start.blurb',
     slugs: [
+      'publisher-guide-what-you-get-how-it-works',
       'my-cpa-account-was-rejected',
       'how-to-earn-your-first-dollar-with-no-website',
       'how-people-use-affilayer-first-week',
@@ -84,6 +85,19 @@ const SECTIONS: SectionDef[] = [
 type PathDef = { id: string; nameKey: DictKey; blurbKey: DictKey; poster: string; slugs: string[] }
 
 const PATHS: PathDef[] = [
+  {
+    id: 'publisher',
+    nameKey: 'academy.path.publisher',
+    blurbKey: 'academy.path.publisher.blurb',
+    poster: '/academy/path-first-week.jpg',
+    slugs: [
+      'publisher-guide-what-you-get-how-it-works',
+      'how-to-set-up-your-affilayer-account',
+      'how-to-make-your-first-tracking-link',
+      'how-affilayer-payouts-work',
+      'geo-targeting-cpa-offers',
+    ],
+  },
   {
     id: 'introduction',
     nameKey: 'academy.path.introduction',
@@ -506,6 +520,14 @@ export function Academy() {
           {t('academy.allPosts')}
         </Link>
       </div>
+
+      <aside className="mt-8 rounded-xl border border-amber-500/40 bg-[#111C30]/60 p-6">
+        <h2 className="text-xl font-bold text-white">{t('academy.clarity.title')}</h2>
+        <p className="mt-2 max-w-3xl text-sm text-slate-300">{t('academy.clarity.body')}</p>
+        <Link to="/blog/publisher-guide-what-you-get-how-it-works" className="mt-4 inline-block font-semibold text-amber-400 hover:text-amber-300">
+          {t('academy.clarity.cta')} →
+        </Link>
+      </aside>
 
       <h2 className="mt-12 text-2xl font-bold text-white">{t('academy.mapTitle')}</h2>
       <p className="mt-2 max-w-3xl text-sm text-slate-300">{t('academy.mapBlurb')}</p>
