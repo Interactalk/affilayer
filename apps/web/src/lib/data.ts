@@ -70,6 +70,7 @@ export function mapOffer(r: Row): Offer {
     trafficSources: arr(r, 'traffic_sources'), capDaily: num(r, 'cap_daily') ?? null,
     capTotal: num(r, 'cap_total') ?? null, vertical: str(r, 'vertical'),
     conversionType: str(r, 'conversion_type'), approvalRequired: Boolean(r.approval_required),
+    requestOnly: r.request_only === true,
     creatives: arr(r, 'creatives'), description: str(r, 'description'), createdAt: str(r, 'created_at'),
   }
 }
@@ -2110,7 +2111,7 @@ export async function getAllDeposits(): Promise<AdvertiserDeposit[]> {
  *  policy admits org members and admins. */
 export async function updateOfferStatus(id: string, status: 'active' | 'paused' | 'expired'): Promise<{ error?: string }> {
   if (!isSupabaseConfigured || !supabase) return { error: 'Supabase is not configured.' }
-  const { error } = await supabase.from('offers').update({ status }).eq('id', id)
+  const { error } = await supabase.from('offers').update(status === 'active' ? { status, request_only: false } : { status }).eq('id', id)
   return error ? { error: error.message } : {}
 }
 

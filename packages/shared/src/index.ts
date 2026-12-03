@@ -46,6 +46,9 @@ export interface Offer {
   conversionType?: string;
   /** Affiliates must apply and be approved before promoting. */
   approvalRequired?: boolean;
+  /** Visible to signed-in affiliates as "Request access" while paused;
+   *  no link counts clicks until flipped active (migration 048). */
+  requestOnly?: boolean;
   /** Creative asset URLs. */
   creatives?: string[];
   description?: string;

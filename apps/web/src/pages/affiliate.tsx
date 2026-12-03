@@ -670,6 +670,15 @@ function canRunLive(user: { status?: string; teamContext?: unknown } | null): bo
  *  - Requested (sky): application sent, waiting for review.
  *  - Approved (emerald outline): application approved, link works. */
 export function OfferStatusBadge({ offer, application }: { offer: Offer; application?: OfferApplication | null }) {
+  if (offer.requestOnly && offer.status !== 'active') {
+    if (application?.status === 'approved') {
+      return <span className="shrink-0 rounded-full border border-emerald-600 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800">Approved — waiting to go live</span>
+    }
+    if (application?.status === 'pending') {
+      return <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Requested — waiting for review</span>
+    }
+    return <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Request access</span>
+  }
   if (application?.status === 'approved') {
     return <span className="shrink-0 rounded-full border border-emerald-600 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800">Approved — you can run it</span>
   }
@@ -975,7 +984,7 @@ export function AffiliateOffers() {
    *  with nothing matching hides. Adult and Gambling stay in-app
    *  only — this is the signed-in dashboard. */
   const matchesSearch = (o: Offer) => !q || o.name.toLowerCase().includes(q.toLowerCase())
-  const sectionBase = offers.filter((o) => o.status === 'active' && matchesSearch(o) && (!activeCollection || activeCollection.offerIds.includes(o.id)))
+  const sectionBase = offers.filter((o) => (o.status === 'active' || (o.requestOnly && o.status === 'paused')) && matchesSearch(o) && (!activeCollection || activeCollection.offerIds.includes(o.id)))
   const smartlinkOffers = sectionBase.filter(isSmartlink)
   const gamblingOffers = sectionBase.filter((o) => !isSmartlink(o) && offerCategory(o).id === 'gambling')
   const adultOffers = sectionBase.filter((o) => !isSmartlink(o) && offerCategory(o).id === 'adult')
@@ -1014,6 +1023,16 @@ export function AffiliateOffers() {
     // / card badge — the action cell stays empty instead of repeating it.
     if (app?.status === 'pending') {
       return null
+    }
+    // Request-only (paused): request is the only action — never a link.
+    if (o.requestOnly && o.status !== 'active') {
+      if (app?.status === 'approved') return <span className="text-sm font-semibold text-slate-600">Waiting to go live</span>
+      if (app?.status === 'rejected') return <span className="text-sm font-semibold text-slate-600">Not approved for this offer</span>
+      return (
+        <button type="button" className={btnCls} disabled={requesting === o.id} onClick={() => requestAccess(o)}>
+          {requesting === o.id ? 'Requesting…' : 'Request access'}
+        </button>
+      )
     }
     // A rejected application is not a pass (audit H3): no link for it.
     if (o.approvalRequired && app?.status === 'rejected') {
@@ -1514,6 +1533,7 @@ export function AffiliateOfferDetail() {
         ? <p className="mt-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">{application.status === 'approved' ? 'You are approved to run this offer.' : application.status === 'pending' ? 'Application submitted. You will be notified when the advertiser reviews it.' : `Application status: ${application.status}.`}</p>
         : !isMember && <button className={`${btnCls} mt-4`} onClick={apply} disabled={applying}>{applying ? 'Submitting…' : offer.approvalRequired ? 'Request access' : 'Join this offer'}</button>}
       {applyError && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{applyError}</p>}
+      {!(offer.requestOnly && offer.status !== 'active') && (
       <div className="mt-4 rounded-lg bg-amber-50 px-3 py-3">
         <p className="text-sm font-semibold text-slate-900">Get your tracking link</p>
         <p className="mt-1 text-sm text-slate-600">{isMember ? 'Your tracking link sends people there — clicks and earnings go to the team. Pick this offer, copy your link, and share it anywhere you promote.' : 'Your tracking link sends people there — and counts them as yours. Pick this offer, copy your link, and share it anywhere you promote.'}</p>
@@ -1521,6 +1541,7 @@ export function AffiliateOfferDetail() {
           ? <Link to={`/app/affiliate/tracking-links?offer=${offer.id}`} className={`${btnCls} mt-3 inline-block`}>Get your tracking link →</Link>
           : <p className="mt-3 rounded-lg bg-white px-3 py-2 text-sm text-amber-800">Your account is not approved yet, so no live link is made here — complete activation first. <Link to="/pending" className="font-semibold underline">Check approval status →</Link></p>}
       </div>
+      )}
     </Card>
     {offer.status === 'active' && <AffiliatePromoKit offer={offer} />}
     </>
@@ -1598,7 +1619,7 @@ export function AffiliateTrackingLinks() {
         <div><label className="mb-1 block text-sm font-medium" htmlFor="tlg-offer">Offer</label>
           <select id="tlg-offer" className={`${inputCls} w-full`} value={offerId} onChange={(e) => setOfferId(e.target.value)}>
             <option value="">Select an offer…</option>
-            {offers.map((o) => <option key={o.id} value={o.id}>{offerOptionLabel(o)}</option>)}
+            {offers.filter((o) => o.status === 'active' && !o.requestOnly).map((o) => <option key={o.id} value={o.id}>{offerOptionLabel(o)}</option>)}
           </select>
         </div>
         {offersError && <LoadErrorNotice error={offersError} onRetry={reloadOffers} />}
