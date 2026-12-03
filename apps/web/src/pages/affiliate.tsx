@@ -7,7 +7,7 @@ import { Icon } from '../components/icons'
 import type { IconName } from '../components/icons'
 import { BarChart, LineChart } from '../components/charts'
 import { useAuth } from '../lib/auth'
-import { acceptTeamInvite, addDomain, addIntegration, applyToOffer, cancelTeamInvite, conversionCommission, createApiKey, createTelegramLinkCode, createTicket, declineTeamInvite, deleteDomain, deleteIntegration, deletePostbackConfig, deleteSavedReportFilter, getAllDocumentRequests, getAnnouncements, getApiKeys, getBankDetails, getClicks, getCompetitionLeaderboard, getCompetitions, getConversions, getLedgerEntries, getMyAffiliateProfile, getMyDocumentRequests, getMyDomains, getMyIntegrations, getMyOfferApplications, getMyPendingInvites, getMyPostbackConfigs, getMyReferrals, getMyTeamInvites, getMyTeamMembers, getNpPayouts, getOfferClickCounts, getOfferHumanStats, getOffers, loadOffer, loadOffers, canPromoteOffer, LoadError, getOpsSwitch, getPayouts, getReferralRateStatus, getSavedReportFilters, getStats, getTelegramLinkStatus, getTickets, isHumanClick, isRealResult, inviteTeamMember, leaveTeam, offerCommissionLabel, offerHeadline, offerPayoutBadge, offerOptionLabel, offerPayoutLabel, offerPayoutPlain, removeTeamMember, requestPayout, resultNoun, revokeApiKey, saveBankDetails, savePostbackConfig, savePayoutWallet, saveReportFilter, setPostbackConfigActive, referralEarnings, sumCommissions, testPostbackConfig } from '../lib/data'
+import { acceptTeamInvite, addDomain, addIntegration, applyToOffer, cancelTeamInvite, conversionCommission, createApiKey, createTelegramLinkCode, createTicket, declineTeamInvite, deleteDomain, deleteIntegration, deletePostbackConfig, deleteSavedReportFilter, getAllDocumentRequests, getAnnouncements, getApiKeys, getBankDetails, getClicks, getCompetitionLeaderboard, getCompetitions, getConversions, getLedgerEntries, getMyAffiliateProfile, getMyDocumentRequests, getMyDomains, getMyIntegrations, getMyOfferApplications, getMyOnboardingAnswers, getMyPendingInvites, getMyPostbackConfigs, getMyReferrals, getMyTeamInvites, getMyTeamMembers, getNpPayouts, getOfferClickCounts, getOfferHumanStats, getOffers, loadOffer, loadOffers, canPromoteOffer, LoadError, getOpsSwitch, getPayouts, getReferralRateStatus, getSavedReportFilters, getStats, getTelegramLinkStatus, getTickets, isHumanClick, isRealResult, inviteTeamMember, leaveTeam, offerCommissionLabel, offerHeadline, offerPayoutBadge, offerOptionLabel, offerPayoutLabel, offerPayoutPlain, removeTeamMember, requestPayout, resultNoun, revokeApiKey, saveBankDetails, savePostbackConfig, savePayoutWallet, saveReportFilter, setPostbackConfigActive, referralEarnings, sumCommissions, testPostbackConfig } from '../lib/data'
 import { offerPayoutSpeed } from '../lib/payout-speed'
 import { getMyLinkDelivery } from '../lib/data'
 import type { Announcement, ApiKey, Competition, KycDocumentRequest, LeaderboardRow, OfferApplication, OfferHumanStats, PostbackConfig, ReferralRow, ReportFilters, SavedReportFilter, TeamInvite, TeamMember, TrackingDomain, TrafficIntegration } from '../lib/data'
@@ -129,11 +129,15 @@ type TrackStep = {
  *  next step, in two places, never two different ones. Team members
  *  share their head's approval and links, so those steps read as done
  *  with the reason stated. */
-function OnboardingTrack({ user, isMember, linkDelivery, linkLoading, loading, humanClicks, realResults }: {
+function OnboardingTrack({ user, isMember, linkDelivery, linkLoading, loading, humanClicks, realResults, profileComplete, approvedOffers, balance, hasPayoutMethod }: {
   user: { status?: string; emailConfirmed?: boolean } | null
   isMember: boolean
   linkDelivery: LinkDelivery | null
   linkLoading: boolean
+  profileComplete: boolean
+  approvedOffers: number
+  balance: number
+  hasPayoutMethod: boolean
   // True while the clicks/results loads are still in flight: the
   // first-click and first-result steps read as not-done until then,
   // so the track shows a loading line instead of telling an affiliate
@@ -155,6 +159,12 @@ function OnboardingTrack({ user, isMember, linkDelivery, linkLoading, loading, h
       to: '/pending', link: 'Check approval status',
     },
     {
+      key: 'profile', label: 'Profile complete', done: profileComplete || isMember,
+      todo: 'Tell us your traffic source, verticals and countries — this is how we match you to offers that fit.',
+      desc: 'Your traffic source, verticals and countries.',
+      to: '/onboarding', link: 'Complete your profile',
+    },
+    {
       key: 'approved', label: 'Approved', done: user?.status === 'approved' || isMember,
       todo: user?.status === 'rejected'
         ? 'Your application was not approved. Message the team and we will tell you why.'
@@ -164,7 +174,13 @@ function OnboardingTrack({ user, isMember, linkDelivery, linkLoading, loading, h
       link: user?.status === 'rejected' ? 'Message the team' : 'Check approval status',
     },
     {
-      key: 'linkReady', label: 'First link ready', done: isMember || linkDelivery?.status === 'ready',
+      key: 'pickOffer', label: 'Pick an offer that fits', done: isMember || approvedOffers > 0 || humanClicks > 0,
+      todo: 'Choose one broad offer that matches your traffic and countries, then apply where approval is required.',
+      desc: 'One offer matched to your traffic and countries.',
+      to: '/app/affiliate/offers', link: 'Browse offers',
+    },
+    {
+      key: 'linkReady', label: 'Get your link', done: isMember || linkDelivery?.status === 'ready',
       todo: linkDelivery?.status === 'failed'
         ? 'We are still setting up your links — check back in an hour.'
         : 'Your first link is being prepared — usually ready within 15 minutes of approval.',
@@ -184,11 +200,19 @@ function OnboardingTrack({ user, isMember, linkDelivery, linkLoading, loading, h
       desc: 'A click that turns into a sale, sign-up or install.',
       to: '/app/affiliate/reports', link: 'See your reports',
     },
+    {
+      key: 'payout', label: 'Payout ready', done: isMember || (balance >= 50 && hasPayoutMethod),
+      todo: hasPayoutMethod
+        ? 'Approved commissions build towards the $50 minimum, then you can request a payout — paid weekly (Net-30) by USDT or bank transfer.'
+        : 'Add a USDT wallet or bank details so approved commissions can be paid once you reach the $50 minimum (weekly, Net-30).',
+      desc: isMember ? 'Payouts are handled by your team head.' : 'Reach $50 approved balance with a payout method saved.',
+      to: '/app/affiliate/payouts', link: 'Payouts',
+    },
   ]
   const firstOpen = steps.findIndex((s) => !s.done)
   const allDone = firstOpen === -1
   return (
-    <Card title="Your onboarding">
+    <Card title="Publisher activation">
       <p className="text-sm text-slate-600">
         {allDone
           ? 'All steps done — your first result is in.'
@@ -219,6 +243,10 @@ function OnboardingTrack({ user, isMember, linkDelivery, linkLoading, loading, h
           )
         })}
       </ol>
+      <p className="mt-3 text-sm text-slate-600">
+        Stuck on a step? <Link to="/app/affiliate/tickets" className="font-semibold text-amber-700">Message support in your dashboard</Link>
+        {' '}or contact activation on Telegram via <a href="https://t.me/Affilayer_Bot" target="_blank" rel="noreferrer" className="font-semibold text-amber-700">@Affilayer_Bot</a>.
+      </p>
     </Card>
   )
 }
@@ -247,6 +275,12 @@ export function AffiliateDashboard() {
   const [chartClicks, setChartClicks] = useState<Click[]>([])
   const [chartConvs, setChartConvs] = useState<Conversion[]>([])
   const [hasPayoutMethod, setHasPayoutMethod] = useState(false)
+  const [profileComplete, setProfileComplete] = useState(false)
+  const [approvedOffers, setApprovedOffers] = useState(0)
+  useEffect(() => {
+    getMyOnboardingAnswers().then((a) => setProfileComplete(!!a && a.trafficSources.length > 0 && (a.verticals.length > 0 || a.geos.length > 0))).catch(() => undefined)
+    getMyOfferApplications().then((apps) => setApprovedOffers(apps.filter((a) => a.status === 'approved').length)).catch(() => undefined)
+  }, [])
   // New-System Phase 3 (3.3): the first-link delivery state — the real
   // row the approval trigger wrote (ready / failed / not recorded yet),
   // never a client-side guess. Team members share their head's links,
@@ -377,7 +411,7 @@ export function AffiliateDashboard() {
       </div>
       {/* New-System Phase 5 (5.1): the onboarding track — the banner's
           single next step as one step of six, each read from live state. */}
-      <OnboardingTrack user={user} isMember={isMember} linkDelivery={linkDelivery} linkLoading={linkLoading} loading={activityLoading} humanClicks={humanClicks.length} realResults={realResults.length} />
+      <OnboardingTrack user={user} isMember={isMember} linkDelivery={linkDelivery} linkLoading={linkLoading} loading={activityLoading} humanClicks={humanClicks.length} realResults={realResults.length} profileComplete={profileComplete} approvedOffers={approvedOffers} balance={balance} hasPayoutMethod={hasPayoutMethod} />
       <p className="text-sm text-slate-600">New here? <Link to="/blog/publisher-guide-what-you-get-how-it-works" className="font-semibold text-amber-700">Read the publisher guide: what you get, how it works, and how you are paid →</Link></p>
       {/* New-System Phase 3 (3.1–3.3): your links, with a visible status
           that reflects the real delivery row — "ready" only when the
@@ -419,6 +453,7 @@ export function AffiliateDashboard() {
           hours claim (none exist on record), no response-time promise. */}
       <Card title="Support">
         <SupportPresence />
+        <p className="mt-2 text-sm text-slate-600">Stuck on activation? <Link to="/app/affiliate/tickets" className="font-semibold text-amber-700">Open a support ticket</Link> — tell us the step and we will help you finish it.</p>
       </Card>
       {/* Telegram bot (migration 044) — on the dashboard home too, not
           only on Profile: linked status, one-time code, /start flow.
@@ -2472,12 +2507,12 @@ function AffiliateTelegramLink() {
     setExpiresAt(r.expiresAt ?? '')
   }
   return (
-    <Card title="Telegram bot">
+    <Card title="Telegram activation">
       {status.linked ? (
-        <p className="text-sm text-slate-600">Your Telegram account is linked — the bot can show your balance, live offers and take messages to the team. Send /unlink to the bot any time to disconnect it.</p>
+        <p className="text-sm text-slate-600">Your Telegram account is linked — <a href="https://t.me/Affilayer_Bot" target="_blank" rel="noreferrer" className="font-semibold text-amber-700">@Affilayer_Bot</a> can show your balance, live offers and take messages to the team. Follow updates on the <a href="https://t.me/Affilayer" target="_blank" rel="noreferrer" className="font-semibold text-amber-700">@Affilayer channel</a>. Send /unlink to the bot any time to disconnect it.</p>
       ) : (
         <>
-          <p className="text-sm text-slate-600">Link Telegram to check your balance, see live offers and message the team from the AffiLayer bot.</p>
+          <p className="text-sm text-slate-600">Link Telegram for activation help: check your balance, see live offers and message the team from <a href="https://t.me/Affilayer_Bot" target="_blank" rel="noreferrer" className="font-semibold text-amber-700">@Affilayer_Bot</a>. Updates are posted on the <a href="https://t.me/Affilayer" target="_blank" rel="noreferrer" className="font-semibold text-amber-700">@Affilayer channel</a>.</p>
           {code ? (
             <>
               <p className="mt-3 text-sm font-semibold text-slate-900">Your one-time code</p>
