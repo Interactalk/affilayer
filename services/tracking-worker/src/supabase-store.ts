@@ -367,7 +367,19 @@ export class SupabaseStore implements Store {
       p_limit: 1000,
       p_proof: await this.listProof('tracking_list_conversions'),
     });
-    return rows.map(mapConversion);
+    // Referral dedupe (audit 4 Dec 2026): the RPC LEFT JOINs
+    // commission_ledger on conversion_id alone, so since migration
+    // 046 a conversion with a referral row comes back TWICE (once
+    // per ledger row), double-counting stats and fraud velocity.
+    // The conversion fields are identical on both rows — keep one.
+    // Proper fix is entry_type='commission' in the RPC join
+    // (proposal file); this keeps reporting correct until then.
+    const seen = new Set<string>();
+    return rows.map(mapConversion).filter((c) => {
+      if (seen.has(c.id)) return false;
+      seen.add(c.id);
+      return true;
+    });
   }
 
   async recordLedgerEntry(entry: CommissionLedgerEntry): Promise<CommissionLedgerEntry> {
@@ -425,7 +437,19 @@ export class SupabaseStore implements Store {
         createdAt: str(row.created_at) ?? new Date().toISOString(),
       });
     }
-    return real;
+    // Referral dedupe (audit 4 Dec 2026): same join duplication as
+    // listConversions — the referral row surfaces here attributed to
+    // the EARNING affiliate (the RPC carries no entry_type), so
+    // summing this list double-counts. One entry per conversion:
+    // keep the largest, which is the commission row (the referral
+    // row is 5% of it, migration 046). Proper fix is
+    // entry_type='commission' in the RPC join (proposal file).
+    const byConversion = new Map<string, CommissionLedgerEntry>();
+    for (const entry of real) {
+      const prev = byConversion.get(entry.conversionId);
+      if (!prev || entry.amount > prev.amount) byConversion.set(entry.conversionId, entry);
+    }
+    return [...byConversion.values()];
   }
 
   // Postback configs/events are DURABLE since migration 029 (audit

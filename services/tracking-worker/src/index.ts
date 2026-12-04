@@ -131,6 +131,7 @@ import {
   type SupabaseClient,
   type SupabaseUser,
 } from './supabase-auth.js';
+import { hasActiveNpPayout, tryAcquirePayoutExecution } from './payout-guard.js';
 
 export interface Env {
   /** LEGACY shared HMAC key. Accepted ONLY while
@@ -612,7 +613,15 @@ async function recordConversionCore(
     metadata?: Record<string, unknown>;
     /** Optional one-line ledger provenance (e.g. Mobidea FX summary). */
     ledgerNote?: string;
-    /** Always send this conversion to the admin hold queue, with this reason. */
+    /** Always send this conversion to the admin hold queue, with this reason.
+     *  KNOWN GAP (audit 4 Dec 2026): the DB (migration 037) only
+     *  honours held=true at fraud score >= 50, so a forced hold with
+     *  a clean score is dropped DB-side — the row stays visible and
+     *  normally approvable even though postbacks are suppressed here.
+     *  Fix is a DB migration (p_force_hold), proposal in
+     *  ~/workspace/work/affilayer-p1p2-migration-proposals-2026-12-04.md.
+     *  Do NOT send p_force_hold from the Worker before that migration
+     *  lands: PostgREST rejects unknown RPC arguments. */
     forceHoldReason?: string;
   },
 ): Promise<RecordConversionResult> {
@@ -1965,6 +1974,17 @@ async function handleExecutePayout(request: Request, env: Env): Promise<Response
   const requestId = typeof body.payout_request_id === 'string' ? body.payout_request_id : '';
   if (!requestId) return json({ error: 'payout_request_id is required' }, 400);
 
+  // Double-create guard (audit 4 Dec 2026): the external batch is
+  // created before np_record_payout's active-payout check runs, so a
+  // concurrent execute could mint an orphan batch. Refuse a second
+  // in-flight execution for the same request in this isolate; the
+  // pre-create DB check below covers already-recorded batches. The
+  // cross-isolate claim-before-create fix is DB-side (proposal file).
+  const releasePayout = tryAcquirePayoutExecution(requestId);
+  if (!releasePayout) {
+    return json({ error: 'payout execution already in progress for this request' }, 409);
+  }
+  try {
   try {
     const rows = await supabaseSelect<PayoutRequestRow>(
       sb,
@@ -2027,6 +2047,20 @@ async function handleExecutePayout(request: Request, env: Env): Promise<Response
       fee = null; // Fee estimate is best-effort; creation still reports the fee.
     }
 
+    // Pre-create active-payout check (audit 4 Dec 2026): mirror
+    // np_record_payout's rule BEFORE minting an external batch, so an
+    // already-recorded active payout never spawns an orphan batch.
+    // Fail closed: if this read throws, no batch is created.
+    const existingPayouts = await supabaseSelect<{ status: string | null }>(
+      sb,
+      'np_payouts',
+      `select=status&payout_request_id=eq.${encodeURIComponent(payout.id)}`,
+      auth.jwt,
+    );
+    if (hasActiveNpPayout(existingPayouts)) {
+      return json({ error: 'payout request already has an active NOWPayments payout' }, 409);
+    }
+
     const batch = await np.createPayout({ address, currency, amount: payout.amount });
     // Audit v4 (W4-10): guard the raw id BEFORE String() — String(undefined)
     // is the truthy string "undefined", so the old order could never fire
@@ -2087,6 +2121,9 @@ async function handleExecutePayout(request: Request, env: Env): Promise<Response
   } catch (err) {
     if (err instanceof NpError) return json({ error: err.message }, err.status ?? 502);
     return json({ error: err instanceof Error ? err.message : 'payout failed' }, 502);
+  }
+  } finally {
+    releasePayout();
   }
 }
 
