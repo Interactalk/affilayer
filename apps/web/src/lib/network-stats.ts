@@ -52,7 +52,7 @@ export const STATS_PULLED_AT = '4 December 2026'
  *  active offers minus Adult / Dating / Gambling (in-app only);
  *  `network` is every active offer. Re-pull both with the other stats
  *  and every page that quotes a count follows. */
-export const OFFER_COUNTS = { network: 318, publicCatalogue: 117 } as const
+export const OFFER_COUNTS = { network: 319, publicCatalogue: 290 } as const
 
 export interface NetworkStat {
   value: string
@@ -68,7 +68,7 @@ export const NETWORK_STATS: NetworkStat[] = [
   { value: '12', label: 'Country guides', sub: 'featured country pages with local facts and join steps', icon: 'compass' },
   { value: String(OFFER_COUNTS.publicCatalogue), label: 'Offers live', sub: 'in the public catalogue right now', icon: 'tag' },
   { value: '37', label: 'Guides published', sub: 'guides, launch notes and insights on the site', icon: 'file' },
-  { value: '228', label: 'Clicks tracked', sub: 'written to the ledger since launch', icon: 'chart', public: false },
+  { value: '267', label: 'Clicks tracked', sub: 'written to the ledger since launch', icon: 'chart', public: false },
   { value: '15', label: 'Conversions recorded', sub: 'each one a ledger row — never edited, never deleted', icon: 'check', public: false },
 ]
 
