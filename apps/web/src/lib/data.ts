@@ -392,19 +392,32 @@ export async function getCampaigns(): Promise<Campaign[]> {
   return (data as Row[]).map(mapCampaign)
 }
 
+async function fetchAllRows(makeQuery: () => any): Promise<Row[] | null> {
+  const rows: Row[] = []
+  const pageSize = 1000
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await makeQuery().range(from, from + pageSize - 1)
+    if (error || !data) return null
+    rows.push(...(data as Row[]))
+    if (data.length < pageSize) return rows
+  }
+}
+
 export function getClicks(filters: ReportFilters = {}): Promise<Click[]> {
   return dedupeRead(`clicks:${filterKey(filters)}`, () => getClicksOnce(filters))
 }
 
 async function getClicksOnce(filters: ReportFilters = {}): Promise<Click[]> {
   if (!isSupabaseConfigured || !supabase) return []
-  let q = supabase.from('clicks').select('*').order('created_at', { ascending: false }).limit(500)
-  if (filters.offerId) q = q.eq('offer_id', filters.offerId)
-  if (filters.country) q = q.eq('country', filters.country)
-  if (filters.device) q = q.eq('device', filters.device)
-  const { data, error } = await q
-  if (error || !data) return []
-  return (data as Row[]).map(mapClick).filter((c) => inRange(c.createdAt, filters))
+  const data = await fetchAllRows(() => {
+    let q = supabase!.from('clicks').select('*').order('created_at', { ascending: false })
+    if (filters.offerId) q = q.eq('offer_id', filters.offerId)
+    if (filters.country) q = q.eq('country', filters.country)
+    if (filters.device) q = q.eq('device', filters.device)
+    return q
+  })
+  if (!data) return []
+  return data.map(mapClick).filter((c) => inRange(c.createdAt, filters))
 }
 
 export function getConversions(filters: ReportFilters = {}): Promise<Conversion[]> {
@@ -413,11 +426,13 @@ export function getConversions(filters: ReportFilters = {}): Promise<Conversion[
 
 async function getConversionsOnce(filters: ReportFilters = {}): Promise<Conversion[]> {
   if (!isSupabaseConfigured || !supabase) return []
-  let q = supabase.from('conversions').select('*').order('created_at', { ascending: false }).limit(500)
-  if (filters.offerId) q = q.eq('offer_id', filters.offerId)
-  const { data, error } = await q
-  if (error || !data) return []
-  const rows = (data as Row[]).map(mapConversion).filter((c) => inRange(c.createdAt, filters))
+  const data = await fetchAllRows(() => {
+    let q = supabase!.from('conversions').select('*').order('created_at', { ascending: false })
+    if (filters.offerId) q = q.eq('offer_id', filters.offerId)
+    return q
+  })
+  if (!data) return []
+  const rows = data.map(mapConversion).filter((c) => inRange(c.createdAt, filters))
   // conversions carries only affiliate_id — resolve a display code for
   // the admin table from affiliate_profiles (code) or profiles (email),
   // same as getPayouts.
@@ -455,11 +470,13 @@ export function getLedgerEntries(filters: ReportFilters = {}): Promise<Commissio
 
 async function getLedgerEntriesOnce(filters: ReportFilters = {}): Promise<CommissionLedgerEntry[]> {
   if (!isSupabaseConfigured || !supabase) return []
-  let q = supabase.from('commission_ledger').select('*').order('created_at', { ascending: false }).limit(500)
-  if (filters.offerId) q = q.eq('offer_id', filters.offerId)
-  const { data, error } = await q
-  if (error || !data) return []
-  return (data as Row[]).map(mapLedgerEntry)
+  const data = await fetchAllRows(() => {
+    let q = supabase!.from('commission_ledger').select('*').order('created_at', { ascending: false })
+    if (filters.offerId) q = q.eq('offer_id', filters.offerId)
+    return q
+  })
+  if (!data) return []
+  return data.map(mapLedgerEntry)
 }
 
 export async function getProfiles(): Promise<Profile[]> {
