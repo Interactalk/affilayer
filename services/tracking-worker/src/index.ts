@@ -319,9 +319,12 @@ function isMobideaLandingUrl(url: string): boolean {
  * S2S postback can return {subid} = this click (see
  * handleCpaleadPostback). CJ offers additionally receive the click id
  * as CJ's sid so CJ's commission reports can be reconciled back to
- * this click. LosPollos smartlinks additionally receive the click id
- * as their s1 sub-ID so their S2S postback returns it as {s1} (see
- * handleLospollosPostback). Mobidea offers additionally receive the
+ * this click. LosPollos smartlinks additionally receive t = affiliate
+ * code (source id), cid = click id and subid1 = affiliate code, per
+ * Anna's 3 Dec 2026 instruction (&t={SOURCEID}&cid={CLICKID}); the
+ * cabinet postback s1={subid1} therefore returns the affiliate code
+ * and cid={cid} returns the click id (see handleLospollosPostback).
+ * s1 = click id is kept for backward compatibility. Mobidea offers additionally receive the
  * click id as pub_click_id and the affiliate code as site, replacing
  * the placeholders in the stored link (see handleMobideaPostback).
  * All other offers get click_id only, exactly as before.
@@ -336,6 +339,9 @@ function redirectLocation(offer: Offer, clickId: string, affiliateCode: string):
     target = appendQuery(target, 'sid', clickId);
   }
   if (isLospollosLandingUrl(offer.landingUrl)) {
+    target = appendQuery(target, 't', affiliateCode);
+    target = appendQuery(target, 'cid', clickId);
+    target = appendQuery(target, 'subid1', affiliateCode);
     target = appendQuery(target, 's1', clickId);
   }
   if (isMobideaLandingUrl(offer.landingUrl)) {
@@ -1507,10 +1513,13 @@ const LOSPOLLOS_AFFILIATE_SHARE = 1.0;
  * GET /api/postbacks/lospollos — LosPollos S2S postback receiver.
  *
  * Registered Global Postback URL (LosPollos cabinet):
- *   https://go.affilayer.com/api/postbacks/lospollos?s1={s1}&sum={sum}&cid={cid}
+ *   https://go.affilayer.com/api/postbacks/lospollos?s1={subid1}&sum={sum}&cid={cid}
  *     &secret=<LOSPOLLOS_POSTBACK_SECRET>
- * s1 = the AffiLayer click id appended at click time; cid = LosPollos's
- * transaction id (dedupe key `lospollos:<cid>`, never attribution).
+ * Campaign link carries t=<affiliate code>&cid=<click id>&subid1=<affiliate
+ * code> (Anna, 3 Dec 2026), so s1 returns the affiliate code and cid
+ * returns the AffiLayer click id — attribution resolves via cid.
+ * Legacy postbacks with s1=<click id> still resolve via s1. cid is
+ * also the dedupe key (`lospollos:<cid>`).
  *
  * Caller validation: LOSPOLLOS_POSTBACK_SECRET only (audit 29 Nov, C1:
  * the cabinet URL used to carry the master POSTBACK_SECRET).
@@ -1527,11 +1536,14 @@ async function handleLospollosPostback(request: Request, env: Env, url: URL): Pr
     return json({ error: 'forbidden' }, 403);
   }
 
-  const clickId = url.searchParams.get('s1') ?? '';
+  const s1 = url.searchParams.get('s1') ?? '';
   const cid = url.searchParams.get('cid') ?? '';
-  if (!clickId || !cid) {
+  if (!s1 || !cid) {
     return json({ error: 's1 and cid are required' }, 400);
   }
+  // s1={subid1} returns the affiliate code (AFF-…); the click id then
+  // arrives as cid={cid}. Legacy s1=<click id> resolves directly.
+  const clickId = /^AFF-/i.test(s1) ? cid : s1;
   const reportedRaw = url.searchParams.get('sum');
   const reportedPayout = reportedRaw != null ? Number(reportedRaw) : Number.NaN;
   if (!Number.isFinite(reportedPayout) || reportedPayout <= 0 || reportedPayout > MAX_PAYOUT) {
