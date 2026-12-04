@@ -342,8 +342,12 @@ function redirectLocation(offer: Offer, clickId: string, affiliateCode: string):
   if (isLospollosLandingUrl(offer.landingUrl)) {
     target = appendQuery(target, 't', affiliateCode);
     target = appendQuery(target, 'cid', clickId);
-    target = appendQuery(target, 'subid1', affiliateCode);
-    target = appendQuery(target, 's1', clickId);
+    // Anna 4 Dec 2026: macro values must be passed beforehand using
+    // s1..s4 params — s1={subid1} returns affiliate code, s2={subid2}
+    // returns click id. {cid} alone returns LosPollos internal id,
+    // which caused unknown-click 404 on her test conversion.
+    target = appendQuery(target, 's1', affiliateCode);
+    target = appendQuery(target, 's2', clickId);
   }
   if (isMobideaLandingUrl(offer.landingUrl)) {
     target = target.replace('pub_click_id=ADD_CLICK_ID_HERE', `pub_click_id=${encodeURIComponent(clickId)}`);
@@ -1546,13 +1550,15 @@ async function handleLospollosPostback(request: Request, env: Env, url: URL): Pr
   }
 
   const s1 = url.searchParams.get('s1') ?? '';
+  const s2 = url.searchParams.get('s2') ?? '';
   const cid = url.searchParams.get('cid') ?? '';
   if (!s1 || !cid) {
     return json({ error: 's1 and cid are required' }, 400);
   }
-  // s1={subid1} returns the affiliate code (AFF-…); the click id then
-  // arrives as cid={cid}. Legacy s1=<click id> resolves directly.
-  const clickId = /^AFF-/i.test(s1) ? cid : s1;
+  // s1={subid1} returns affiliate code, s2={subid2} returns click id
+  // (Anna 4 Dec 2026). Legacy s1=<click id> resolves directly; cid
+  // fallback only when it carries our clk_ id.
+  const clickId = s2.startsWith('clk_') ? s2 : /^AFF-/i.test(s1) ? cid : s1;
   const reportedRaw = url.searchParams.get('sum');
   const reportedPayout = reportedRaw != null ? Number(reportedRaw) : Number.NaN;
   if (!Number.isFinite(reportedPayout) || reportedPayout <= 0 || reportedPayout > MAX_PAYOUT) {
