@@ -2584,9 +2584,10 @@ export function Offers() {
       </h1>
       <Slogan className="mt-4">Real rates, shown before you sign up.</Slogan>
       <p className="mt-4 max-w-3xl text-slate-300">
-        {OFFER_COUNTS.network} live offers in the network: {OFFER_COUNTS.publicCatalogue} mainstream
-        offers in the public catalogue, plus further offers inside your dashboard
-        after you sign in. The cards below are the featured offers, with the real rate on each one —
+        {OFFER_COUNTS.network} active offers in the network: {OFFER_COUNTS.publicCatalogue} mainstream
+        offers in the public catalogue below. Further offers are visible inside your dashboard
+        after you sign in; some need approval before you can promote them, and some are available on request only.
+        The cards below are the featured offers, with the real rate on each one —
         no login needed to see them. Payouts are in USDT or by bank transfer, $50 minimum, Net-30 on approved
         balance. Joining is free, and every application is checked once your email is confirmed — anything flagged is reviewed by a person on our team.
       </p>
@@ -2626,7 +2627,7 @@ export function Offers() {
       <p className="mt-6 max-w-3xl text-sm text-slate-400">
         Rates are the rates recorded in the network today, under the
         launch offer until 25 February 2027. If a rate changes, this
-        catalogue changes with it. {OFFER_COUNTS.network} offers live today — the
+        catalogue changes with it. {OFFER_COUNTS.network} offers are active today, {OFFER_COUNTS.publicCatalogue} of them in this public catalogue — the
         catalogue grows as new offers are verified.
       </p>
       <p className="mt-6 max-w-3xl text-sm text-slate-300">
@@ -2639,8 +2640,8 @@ export function Offers() {
         <Link to="/pricing" className="pill-btn-outline">How payouts work</Link>
       </div>
       <p className="mt-6 max-w-3xl text-sm text-slate-300">
-        <Link to="/verticals" className="font-semibold text-amber-300 underline">Browse offers by vertical →</Link>{' '}
-        tips, allowed sources and FAQ for each vertical we serve.
+        <Link to="/verticals" className="font-semibold text-amber-300 underline">Browse featured vertical guides →</Link>{' '}
+        tips, allowed sources and FAQ for 5 featured offers across 3 verticals. The full public catalogue is the {OFFER_COUNTS.publicCatalogue} offers above.
       </p>
       <MoneyLinks current="/offers" />
     </PublicLayout>
@@ -2658,10 +2659,11 @@ export function Verticals() {
       <h1 className="text-3xl font-bold text-white md:text-4xl">
         Browse by <span className="grad-text">vertical</span>
       </h1>
-      <Slogan className="mt-4">One page per vertical we serve — tips, allowed sources, answers.</Slogan>
+      <Slogan className="mt-4">Featured vertical guides — tips, allowed sources, answers.</Slogan>
       <p className="mt-4 max-w-3xl text-slate-300">
-        These are the verticals with live offers on AffiLayer today. Each page shows the live offers in that
-        vertical, how to run them, which traffic sources they allow, and the answers affiliates ask first.
+        These are featured vertical guides — 5 featured offers across 3 verticals. They are a starting point,
+        not the full catalogue: {OFFER_COUNTS.publicCatalogue} offers are in the public catalogue on the offers page.
+        Each guide shows its featured offers, how to run them, which traffic sources they allow, and the answers affiliates ask first.
       </p>
       <div className="mt-6 space-y-4">
         {VERTICAL_PAGES.map((v) => (

@@ -4,22 +4,24 @@
 > Global LLC, New Mexico, USA, and live since 7 November 2026.
 > Advertisers publish offers with a stated payout and conversion action;
 > affiliates promote those offers and earn commission on approved
-> conversions. There are 138 live offers in the network, 117 of them in
-> the public catalogue, across 195 countries. The public site is
+> conversions. There are 318 active offers in the network, 117 of them in
+> the public catalogue. Affiliates can join from most countries; each
+> offer shows the countries it accepts. The public site is
 > available in five languages — English, Spanish, Portuguese, French
 > and German; dashboards are in English. Affiliates are paid weekly
 > once payable, by USDT (TRC20) or bank transfer, with a $50 minimum
 > on Net-30 terms. Until 25 February 2027, affiliates earn 100% of the
 > published rate on standard offers. The referral programme pays 5% of
-> a referred affiliate's approved commissions, for life, while both
-> accounts stay in good standing. Contact: support@affilayer.com.
+> a referred affiliate's approved commissions, for as long as both
+> accounts stay in good standing; it is credited only on approval,
+> reversed if the underlying commission is reversed, and is one tier only. Contact: support@affilayer.com.
 
 ## Pages
 
 - [Home](https://affilayer.com/): what AffiLayer is, direct offers, SmartLink, benefits
 - [Offers](https://affilayer.com/offers): the public offer catalogue with real rates shown before sign-up
 - [Verticals](https://affilayer.com/verticals): offers by vertical, with tips, allowed sources and answers
-- [Countries](https://affilayer.com/geo): country pages for 195 countries, grouped by region
+- [Countries](https://affilayer.com/geo): featured country guides for 12 countries, grouped by region
 - [About](https://affilayer.com/about): the network, its operator, and its principles
 - [Advantages](https://affilayer.com/advantages): what AffiLayer does differently
 - [For advertisers](https://affilayer.com/advertisers): publish offers, approve affiliates, control spend
@@ -40,14 +42,14 @@
 ## Key facts
 
 - Payout models: CPA, CPL, CPS, CPC
-- Public verticals include Finance, Sweepstakes, Surveys, VPN & Security, Crypto Payments, Web Security and Entertainment
-- Offers: 138 live in the network, 117 in the public catalogue (checked 3 December 2026)
-- Countries: 195 country pages; affiliates can join from most countries
+- Featured vertical guides: VPN & Security, Crypto Payments and Web Security (5 featured offers); the full public catalogue holds 117 offers across further verticals
+- Offers: 318 active in the network, 117 in the public catalogue (checked 4 December 2026)
+- Countries: 12 featured country guides; affiliates can join from most countries
 - Guides: 37 published guides, launch notes and insights, plus the Academy
 - Languages: English, Spanish, Portuguese, French, German (public pages); dashboards in English
 - Payouts: $50 minimum, USDT (TRC20) or bank transfer, paid weekly once payable, Net-30 on approved balance
 - Launch offer: 100% of the published rate on standard offers until 25 February 2027
-- Referral programme: 5% of a referred affiliate's approved commissions, for life, while both accounts stay in good standing
+- Referral programme: 5% of a referred affiliate's approved commissions while both accounts stay in good standing; credited on approval, reversed with the underlying commission, one tier only, self-referral prohibited
 - SmartLink: one link that matches each visitor to an eligible offer for their country and device; no guaranteed earnings
 - Applications are checked once the email is confirmed; anything flagged is reviewed by a person
 - Chat traffic and incentivised traffic are not accepted; fraudulent traffic is prohibited

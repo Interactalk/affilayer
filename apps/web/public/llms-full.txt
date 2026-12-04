@@ -5,7 +5,7 @@
 > 7 November 2026. Advertisers publish offers with a stated payout and
 > conversion action; affiliates promote those offers and earn
 > commission on approved conversions. Contact: support@affilayer.com.
-> Facts below were checked on 3 December 2026.
+> Facts below were checked on 4 December 2026.
 
 ## What AffiLayer is
 
@@ -13,7 +13,7 @@ AffiLayer connects advertisers who need customers with affiliates who
 can reach them. Advertisers publish offers with a stated payout model
 (CPA, CPL, CPS or CPC), allowed countries, devices and traffic
 sources, and caps where they need them. Affiliates browse the public
-catalogue — 117 of the network's 138 live offers — see the real rate
+catalogue — 117 of the network's 318 active offers — see the real rate
 on each offer before signing up, and apply where approval is required.
 
 SmartLink is one link for an affiliate's traffic. Each visitor is
@@ -60,7 +60,7 @@ Portuguese, French and German. English lives at the root URLs
 (affilayer.com, affilayer.com/affiliates, …); the other languages
 under /es/, /pt/, /fr/ and /de/. Dashboards are in English.
 
-Country pages cover 195 countries, grouped by region at
+Featured country guides cover 12 countries, grouped by region at
 https://affilayer.com/geo, each with local facts and the join steps.
 AffiLayer is open to affiliates from most countries; individual offers
 carry their own country rules, shown on each offer.
@@ -69,11 +69,13 @@ The blog carries 37 published guides, launch notes and insights, and
 the Academy organises them into learning paths. A public trust page
 publishes the network's audit trail, including open items.
 
-## Public verticals
+## Featured vertical guides
 
-Finance, Sweepstakes, Surveys, VPN & Security, Crypto Payments, Web
-Security and Entertainment. Vertical pages with tips, allowed sources
-and answers are at https://affilayer.com/verticals.
+VPN & Security, Crypto Payments and Web Security — 5 featured offers,
+with tips, allowed sources and answers at
+https://affilayer.com/verticals. These guides are a starting point; the
+full public catalogue holds 117 offers across further verticals, listed
+at https://affilayer.com/offers.
 
 ## Pages
 
@@ -103,13 +105,14 @@ and answers are at https://affilayer.com/verticals.
 - What is AffiLayer? A CPA affiliate network: advertisers publish
   offers, affiliates promote them and earn commission on approved
   conversions.
-- How many offers are live? 138 in the network, 117 in the public
-  catalogue (checked 3 December 2026).
+- How many offers are live? 318 active in the network, 117 in the public
+  catalogue (checked 4 December 2026).
 - How and when do I get paid? $50 minimum, USDT (TRC20) or bank
   transfer, paid weekly once payable, Net-30 on approved balance.
 - Is there a referral programme? Yes — 5% of a referred affiliate's
-  approved commissions, for life, while both accounts stay in good
-  standing.
+  approved commissions, for as long as both accounts stay in good
+  standing; credited only on approval and reversed if the underlying
+  commission is reversed. One tier only; self-referral is prohibited.
 - What is the launch offer? 100% of the published rate on standard
   offers until 25 February 2027.
 - Which languages? English, Spanish, Portuguese, French and German on

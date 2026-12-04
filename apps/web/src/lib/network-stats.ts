@@ -45,14 +45,14 @@
  *   - Guides = ALL published posts in blog-data.ts (24 Guides + 7
  *     AdTech Insights + 3 Launch Notes = 34, == RSS item count).
  */
-export const STATS_PULLED_AT = '3 December 2026'
+export const STATS_PULLED_AT = '4 December 2026'
 
 /** Offer counts — the ONE place they live (audit FM5, 29 Nov 2026: the
  *  homepage, /offers and the dashboard disagreed). `publicCatalogue` is
  *  active offers minus Adult / Dating / Gambling (in-app only);
  *  `network` is every active offer. Re-pull both with the other stats
  *  and every page that quotes a count follows. */
-export const OFFER_COUNTS = { network: 138, publicCatalogue: 117 } as const
+export const OFFER_COUNTS = { network: 318, publicCatalogue: 117 } as const
 
 export interface NetworkStat {
   value: string
@@ -65,7 +65,7 @@ export interface NetworkStat {
 }
 
 export const NETWORK_STATS: NetworkStat[] = [
-  { value: '195', label: 'Countries live', sub: 'a country page with local facts and join steps for each', icon: 'compass' },
+  { value: '12', label: 'Country guides', sub: 'featured country pages with local facts and join steps', icon: 'compass' },
   { value: String(OFFER_COUNTS.publicCatalogue), label: 'Offers live', sub: 'in the public catalogue right now', icon: 'tag' },
   { value: '37', label: 'Guides published', sub: 'guides, launch notes and insights on the site', icon: 'file' },
   { value: '228', label: 'Clicks tracked', sub: 'written to the ledger since launch', icon: 'chart', public: false },
@@ -75,7 +75,7 @@ export const NETWORK_STATS: NetworkStat[] = [
 /** Shown under the strip wherever it renders. Describes ONLY the
  *  three public counters — no clicks or conversions in it. */
 export const ACTIVITY_DISCLOSURE =
-  'Countries are the country pages live on this site. ' +
+  'Country guides are the featured country pages live on this site; affiliates can join from most countries, and each offer shows the countries it accepts. ' +
   'Offers are the live offers in the public catalogue right now. ' +
   'Guides are the published posts on the site. ' +
   'We publish the counts exactly as they stand — no rounding up, no estimates.'

@@ -57,8 +57,8 @@ export const FAQ_GROUPS: { group: string; items: { q: string; a: string }[] }[] 
         a: 'SmartLink pays exactly like the offer the visitor was routed to — same payout model, same amount, same review process. There is no separate SmartLink rate.',
       },
       {
-        q: 'Are there bonuses or a referral program?',
-        a: 'Yes — the referral program pays you 5% of everything affiliates you refer earn, for life. Share your referral link from your dashboard; when someone registers through it and earns, your 5% is credited automatically and paid out with your normal balance. There is no separate bonus program.',
+        q: 'Are there bonuses or a referral programme?',
+        a: 'Yes — the referral programme pays you 5% of your referred affiliates’ approved commissions, for as long as both accounts stay in good standing. Share your referral link from your dashboard. Referral commission is credited only when the referred affiliate’s commission is approved, is reversed if that commission is reversed, and is paid out with your normal balance. One tier only — referrals of referrals earn nothing — and self-referral is prohibited. Full terms are in section 14 of the Terms. There is no separate bonus programme.',
       },
     ],
   },
@@ -301,7 +301,7 @@ export const HOME_FAQS: { q: string; a: string }[] = [
   { q: 'Do I need a website to join as an affiliate?', a: 'No. You need a traffic source you can describe and we can verify — a website, a YouTube or TikTok channel, a social page or a community. What is not accepted anywhere on the network: bots, incentivised clicks, forced clicks and misleading creatives.' },
   { q: 'How does approval work?', a: 'Once your email is confirmed, a person reviews your application — nothing is approved automatically. The decision arrives by email and on your approval page; if you are declined, the reason is stated and you can fix your profile and re-apply.' },
   { q: 'What is the minimum payout?', a: '$50. Payouts are made in USDT (TRC20) or by bank transfer and become payable Net-30 — 30 days after the end of the month in which the commissions were approved. You request a payout from your dashboard once your payable balance passes $50; payouts go out weekly (VPN and software offers can take up to a month after they become payable).' },
-  { q: 'Which offers are live?', a: '138 live offers in the network, 117 of them in the public catalogue, including NordVPN and Surfshark at 40% of the sale, NordPass at 30% of the sale, Sucuri at $57.25 per sale and a NOWPayments offer at 25% of the fees collected. Those are the full rates on standard offers until 25 February 2027; some categories carry their own published rates, shown on each offer. The full list is on the offers page, and the rate on every offer is shown on the offer before you promote it.' },
+  { q: 'Which offers are live?', a: '318 active offers in the network, 117 of them in the public catalogue, including NordVPN and Surfshark at 40% of the sale, NordPass at 30% of the sale, Sucuri at $57.25 per sale and a NOWPayments offer at 25% of the fees collected. Those are the full rates on standard offers until 25 February 2027; some categories carry their own published rates, shown on each offer. The full public list is on the offers page, and the rate on every offer is shown on the offer before you promote it, with the action that earns it and the countries and devices it accepts.' },
   { q: 'Is AffiLayer legit — does it actually pay?', a: 'Check the record before you trust the claim: the payout terms are published, the network stats page is public, and every click, conversion and payout decision is written to a ledger you can inspect. That is the standard we hold ourselves to — and the standard to hold any network to.' },
 ]
 

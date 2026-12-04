@@ -25,12 +25,12 @@ export function GeoIndex() {
         {t('geo.index.sub')}
       </p>
       <p className="mx-auto mt-2 max-w-2xl text-center text-sm font-semibold text-amber-400">
-        {t('geo.index.count', { n: String(COUNTRIES.length) })}
+        {t('geo.index.count', { n: '12' })}
       </p>
       <PageArt
         variant="geo"
-        label="Illustration: the AffiLayer hub connecting 195 country pages, one ledger and Net30 payouts"
-        nodes={['195 countries', 'One ledger', 'Net30 payouts', 'One network']}
+        label="Illustration: the AffiLayer hub connecting featured country guides, one ledger and Net-30 payouts"
+        nodes={['12 country guides', 'One ledger', 'Net-30 payouts', 'One network']}
         caption="one network, every country"
       />
       <PageHighlights

@@ -71,7 +71,7 @@ const EN: BrandStrings = {
   notDo: [
     'We do not run traffic ourselves, we do not buy traffic on your behalf, and we do not promise results to either side.',
     'We do not guarantee earnings. Performance depends on the offer, the audience and the traffic.',
-    'No bonus program. The referral program pays 5% of referred affiliates\u2019 earnings, for life.',
+    'No bonus programme. The referral programme pays 5% of referred affiliates\u2019 approved commissions, for as long as both accounts stay in good standing — one tier only; full terms in section 14 of the Terms.',
     'Chat traffic and incentivised traffic are not accepted.',
   ],
   identityH: 'Visual identity',

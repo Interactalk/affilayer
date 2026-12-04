@@ -81,7 +81,7 @@ ROUTES = {
     # Phase 4.5: one page per vertical with live offers. Markers are
     # contiguous serialised text — H1s split by the grad-text span and
     # "&" (serialised as &amp;) are both avoided.
-    "/verticals": ["One page per vertical we serve", "3 live offers", "VPN &amp; Security"],
+    "/verticals": ["Featured vertical guides", "3 live offers", "VPN &amp; Security"],
     "/verticals/vpn-security": ["VPNs and a password manager", "40% of every new subscription sale", "Tips for running VPN"],
     "/verticals/crypto-payments": ["crypto payment processor for online businesses", "25% of the profit", "You cannot refer your own business"],
     "/verticals/web-security": ["Sucuri is a website security platform", "$57.25 for each sale", "Tips for running Web Security"],

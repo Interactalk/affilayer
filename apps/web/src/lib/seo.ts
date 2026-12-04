@@ -324,13 +324,13 @@ const PAGES: Record<string, SeoMeta> = {
   '/trust': {
     title: 'Trust & Audits | AffiLayer — The CPA Network You Can Audit',
     description:
-      'AffiLayer publishes its forensic audit trail, its append-only ledger rules and its reconciliation — including the open items. 0 Critical, 0 High at the latest audit.',
+      'AffiLayer publishes its forensic audit trail, its append-only ledger rules and its reconciliation — including the open items. Latest published audit: 0 Critical, 1 High, 1 Medium, 3 Low.',
     jsonLd: webPage('/trust', 'Trust and audits', 'AffiLayer\u2019s published forensic audit trail, ledger rules and reconciliation.'),
   },
   '/verticals': {
     title: 'CPA Offers by Vertical | AffiLayer',
     description:
-      'AffiLayer offers by vertical — VPN & Security, Crypto Payments and Web Security — with tips, allowed sources and answers for each.',
+      'Featured AffiLayer vertical guides — VPN & Security, Crypto Payments and Web Security, 5 featured offers — with tips, allowed sources and answers. Full public catalogue: 117 offers.',
     jsonLd: webPage('/verticals', 'AffiLayer offers by vertical', 'AffiLayer offers by vertical, with tips, allowed sources and answers.'),
   },
 }
